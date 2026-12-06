@@ -222,6 +222,13 @@ public class AnimationManager extends SimplePreparableReloadListener<List<Resour
                     }
                 );
 
+		// Resource/datapack animations are reloaded from scratch (prepare dropped them), so restart their
+		// ids right after the registry ones. Continuing the counter instead gave them new ids on every
+		// reload (F3+T, resource/shader pack change, /reload), so client and server ids drifted apart:
+		// the server swung and dealt damage while the client resolved the animation id to null.
+		// Files are read in sorted order, so both sides assign the same ids again.
+		this.animationIdSource.set(this.animationById.values().stream().mapToInt(AnimationAccessor::id).max().orElse(0));
+
 		// Load animations that are not registered by AnimationRegistryEvent
         // Reads from /assets folder in physical client, /datapack in physical server.
         objects.stream()

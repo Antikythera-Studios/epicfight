@@ -65,6 +65,7 @@ import yesman.epicfight.world.capabilities.provider.CommonEntityPatchProvider;
 public class EpicFightFabricClient implements ClientModInitializer {
 
     private static boolean computeShaderChecked = false;
+    private static boolean terrainFractureWarmed = false;
 
     @Override
     public void onInitializeClient() {
@@ -172,6 +173,9 @@ public class EpicFightFabricClient implements ClientModInitializer {
                     ComputeShaderProvider.checkIfSupports();
                     if (yesman.epicfight.config.ClientConfig.combatCategorizedItems.isEmpty() && yesman.epicfight.config.ClientConfig.miningCategorizedItems.isEmpty()) {
                         yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen.resetItems();
+                    } else {
+                        // Saved lists predate newly installed mods: sort items missing from both lists.
+                        yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen.categorizeUnassignedItems();
                     }
                     if (ComputeShaderProvider.supportComputeShader() && ComputeShaderProvider.meshComputeVanilla == null) {
                         yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent evt =
@@ -181,6 +185,17 @@ public class EpicFightFabricClient implements ClientModInitializer {
                     }
                 } catch (Throwable e) {
                     EpicFight.LOGGER.warn("First-tick client setup failed", e);
+                }
+            }
+
+            // Warm the terrain-fracture path once a world is loaded so the
+            // first real ground slam doesn't hitch on class loading/JIT.
+            if (!terrainFractureWarmed && client.level != null && client.player != null) {
+                terrainFractureWarmed = true;
+                try {
+                    yesman.epicfight.client.ClientWarmup.warmTerrainFracture(client);
+                } catch (Throwable e) {
+                    EpicFight.LOGGER.warn("Terrain fracture warmup failed", e);
                 }
             }
         });

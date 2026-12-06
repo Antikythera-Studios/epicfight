@@ -88,15 +88,32 @@ public interface EpicFightClientBoundPayloadHandler {
 	}
 	
 	static void handleAnimatorControl(final SPAnimatorControl data, final yesman.epicfight.network.EpicFightPayloadContext context) {
-		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player().level().getEntity(data.entityId()), LivingEntityPatch.class).ifPresent(entitypatch -> {
-			data.animationVariables().forEach(animationVariable -> handleAnimationVariablePacket(animationVariable, context));
-			
-			if (data.action() == AbstractAnimatorControl.Action.PLAY_CLIENT && data.layer() != AbstractAnimatorControl.Layer.ANIMATION && data.priority() != AbstractAnimatorControl.Priority.ANIMATION) {
-				entitypatch.getClientAnimator().playAnimationAt(data.animation(), data.transitionTimeModifier(), data.layer(), data.priority());
-			} else {
-				data.commonProcess(entitypatch);
+		Entity entity = context.player().level().getEntity(data.entityId());
+		java.util.Optional<LivingEntityPatch> patch = EpicFightCapabilities.getUnparameterizedEntityPatch(entity, LivingEntityPatch.class);
+		
+		if (patch.isEmpty()) {
+			// Used to vanish silently: the server swings (and deals damage) while this client never animates.
+			yesman.epicfight.EpicFight.LOGGER.warn("[EpicFight] Dropped animator control {} {}: entity {} {}", data.action(), data.animation() == null ? "null" : data.animation().registryName(), data.entityId(), entity == null ? "not found on client" : "has no Epic Fight patch");
+			return;
+		}
+		
+		LivingEntityPatch<?> entitypatch = patch.get();
+		data.animationVariables().forEach(animationVariable -> handleAnimationVariablePacket(animationVariable, context));
+		
+		if (data.action() == AbstractAnimatorControl.Action.PLAY_CLIENT && data.layer() != AbstractAnimatorControl.Layer.ANIMATION && data.priority() != AbstractAnimatorControl.Priority.ANIMATION) {
+			if (yesman.epicfight.api.animation.AnimationManager.checkNull(data.animation())) {
+				yesman.epicfight.EpicFight.LOGGER.warn("[EpicFight] Skipping client-only playback of an empty animation for entity {}", data.entityId());
+				return;
 			}
-		});
+			
+			try {
+				entitypatch.getClientAnimator().playAnimationAt(data.animation(), data.transitionTimeModifier(), data.layer(), data.priority());
+			} catch (Exception e) {
+				yesman.epicfight.EpicFight.LOGGER.error("[EpicFight] Failed to play {} on entity {}", data.animation().registryName(), data.entityId(), e);
+			}
+		} else {
+			data.commonProcess(entitypatch);
+		}
 	}
 	
 	@SuppressWarnings("unchecked")

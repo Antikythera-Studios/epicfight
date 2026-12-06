@@ -329,7 +329,17 @@ public class RenderEngine implements IEventBasedEngine {
 
     public static boolean isLocalPlayerInFirstPerson(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
-        return entity.is(minecraft.player) && minecraft.screen == null && minecraft.options.getCameraType().isFirstPerson();
+        // The shader shadow pass is rendered from the sun, so the player must look the same as in third person (with a head).
+        return entity.is(minecraft.player) && minecraft.screen == null && minecraft.options.getCameraType().isFirstPerson() && !IrisShadowPass.isActive();
+    }
+
+    /// Holder class so Iris classes are only loaded when Iris is installed.
+    private static final class IrisShadowPass {
+        private static final boolean IRIS_LOADED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris");
+
+        static boolean isActive() {
+            return IRIS_LOADED && net.irisshaders.iris.api.v0.IrisApi.getInstance().isRenderingShadowPass();
+        }
     }
 
     public void addBossEventOwner(UUID uuid, BossPatch bosspatch) {
@@ -559,7 +569,12 @@ public class RenderEngine implements IEventBasedEngine {
             this.overlayManager.renderTick(window.getGuiScaledWidth(), window.getGuiScaledHeight());
 
             // Battle mode HUD — registered via RegisterGuiLayersEvent.registerAboveAll in NeoForge
-            // On Fabric, HudRenderCallback fires at the equivalent point
+            // On Fabric, HudRenderCallback fires at the equivalent point, but also while the GUI is hidden (F1);
+            // NeoForge skips mod layers then, so skip them here too
+            if (Minecraft.getInstance().options.hideGui) {
+                return;
+            }
+
             this.battleModeHUD.renderStaminaBar(guiGraphics, deltaTracker);
             this.battleModeHUD.renderNormalSkills(guiGraphics, deltaTracker);
             this.battleModeHUD.renderWeaponInnateSkill(guiGraphics, deltaTracker);

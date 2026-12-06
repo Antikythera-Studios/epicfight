@@ -98,6 +98,23 @@ public class ItemsPreferenceScreen extends Screen {
 		});
 	}
 	
+	/// Sorts items that are in neither list (e.g. items added by a mod installed after the lists were saved)
+	/// with the default rules. Without this such items are treated as non-combat, so left-clicking a block
+	/// with a newly added weapon mines instead of swinging. Existing choices are never changed.
+	public static void categorizeUnassignedItems() {
+		BuiltInRegistries.ITEM.forEach(item -> {
+			if (ClientConfig.combatCategorizedItems.contains(item) || ClientConfig.miningCategorizedItems.contains(item)) {
+				return;
+			}
+
+			if (judgeItemPreference(item)) {
+				ClientConfig.combatCategorizedItems.add(item);
+			} else {
+				ClientConfig.miningCategorizedItems.add(item);
+			}
+		});
+	}
+
 	public static void addWeaponCategorizedItemClass(Class<? extends Item> cls) {
 		WEAPON_CATEGORIZED_ITEM_CLASSES.add(cls);
 	}

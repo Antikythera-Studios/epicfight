@@ -31,3 +31,4 @@ repo
 local-maven/*
 /logs
 /src/test
+/run-client

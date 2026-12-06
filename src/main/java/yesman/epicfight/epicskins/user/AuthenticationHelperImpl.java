@@ -289,6 +289,10 @@ public class AuthenticationHelperImpl implements AuthenticationHelper {
 	}
 	
 	public PlayerInfo playerInfo() {
+		if (this.playerInfo == null) {
+			this.loadPlayerSkin();
+		}
+
 		return this.playerInfo;
 	}
 	
