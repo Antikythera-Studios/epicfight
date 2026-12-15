@@ -131,7 +131,7 @@ public class VanillaComputeShaderSetup extends ComputeShaderSetup {
 
 		// state trace
 		int currentBoundVao = GlStateManager._getInteger(GLConstants.GL_VERTEX_ARRAY_BINDING);
-		int currentBoundVbo = GlStateManager._getInteger(GLConstants.GL_VERTEX_ARRAY_BUFFER_BINDING);
+		int currentBoundVbo = GlStateManager._getInteger(GLConstants.GL_ARRAY_BUFFER_BINDING);
 
 		// setup state
 		GlStateManager._glBindVertexArray(this.arrayObjectId);
