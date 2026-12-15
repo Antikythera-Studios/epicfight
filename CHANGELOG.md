@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Right clicking in the third person camera no longer hits the wrong block with Valkyrien Skies (#2362).
 - Fixed a crash when looking at Automobility slopes with a tool in hand (#2090).
 - The ender dragon's eyes glow again (#2545).
+- Guard and shields now block vex and wither dashes coming from the front (#2057).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
