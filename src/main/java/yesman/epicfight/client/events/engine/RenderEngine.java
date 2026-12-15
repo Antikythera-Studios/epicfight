@@ -549,6 +549,12 @@ public class RenderEngine {
 				}
 				
 				if (entitypatch != null && entitypatch.overrideRender()) {
+					boolean isDrawnInGui = RenderSystem.getProjectionMatrix().m33() == 1.0F;
+					
+					if (!isDrawnInGui) {
+						event.getPoseStack().last().pose().getScale(entitypatch.getDrawnScale());
+					}
+					
 					renderEngine.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getMultiBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
 					
 					if (renderEngine.shouldRenderVanillaModel()) {

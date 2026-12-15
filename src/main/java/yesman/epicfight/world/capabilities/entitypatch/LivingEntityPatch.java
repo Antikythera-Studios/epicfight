@@ -8,6 +8,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 import org.jetbrains.annotations.ApiStatus;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import com.mojang.datafixers.util.Pair;
@@ -141,6 +142,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	
 	protected final Map<InteractionHand, Joint> parentJointOfHands = new HashMap<> ();
 	protected final EntityDecorations entityDecorations = new EntityDecorations();
+	private final Vector3f drawnScale = new Vector3f(1.0F);
 	
 	@Override
 	public void onConstructed(T entityIn) {
@@ -630,6 +632,11 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 		float correct = (pitch > 0) ? 0.03333F * (float)Math.pow(pitch, 2) : -0.03333F * (float)Math.pow(pitch, 2);
 		
 		return Mth.clamp(correct, -30.0F, 30.0F);
+	}
+	
+	/// The size other mods draw this entity at, on top of {@link #getModelMatrix}
+	public Vector3f getDrawnScale() {
+		return this.drawnScale;
 	}
 	
 	@Override
