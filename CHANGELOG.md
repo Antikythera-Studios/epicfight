@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a crash with the newest versions of 3D Skin Layers.
 - Armor glint now always follows your glint settings, and shows on see-through armor too.
 - Fixed garbage pixels on armor with trims.
+- Right clicking in the third person camera no longer hits the wrong block with Valkyrien Skies (#2362).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
