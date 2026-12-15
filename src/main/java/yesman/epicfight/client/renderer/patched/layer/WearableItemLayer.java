@@ -5,6 +5,7 @@ import java.util.Map;
 
 import javax.annotation.Nullable;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -15,6 +16,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -51,6 +53,7 @@ import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.mixin.client.MixinHumanoidArmorLayer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends HumanoidModel<E>, AM extends HumanoidMesh> extends ModelRenderLayer<E, T, M, HumanoidArmorLayer<E, M, M>, AM> {
@@ -70,6 +73,9 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	private static final Map<String, ResourceLocation> EPICFIGHT_OVERRIDING_TEXTURES = new HashMap<> ();
 
 	private static final Map<ResourceLocation, Boolean> HAND_RIGGED = new HashMap<> ();
+	
+	private static final VertexConsumer UNUSED_ARMOR_BUFFER = new BufferBuilder(256);
+	private static final VertexConsumer UNUSED_GLINT_BUFFER = new BufferBuilder(256);
 	
 	public static void clearModels() {
 		ARMOR_MODELS.values().forEach(mesh -> {
@@ -129,7 +135,38 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	}
 	
 	private void renderGlint(PoseStack poseStack, MultiBufferSource multiBufferSource, int packedLight, SkinnedMesh model, Armature armature, OpenMatrix4f[] poses) {
-		model.draw(poseStack, multiBufferSource, RenderType.armorEntityGlint(), packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+		RenderType glint = glintFromOtherMods(RenderType.armorEntityGlint(), ItemRenderer::getArmorFoilBuffer);
+		model.draw(poseStack, multiBufferSource, glint, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+		
+		if (model instanceof RebakedMesh rebaked && rebaked.hasDirectGlint()) {
+			RenderType directGlint = glintFromOtherMods(RenderType.entityGlintDirect(), ItemRenderer::getFoilBufferDirect);
+			model.draw(poseStack, multiBufferSource, directGlint, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+		}
+	}
+	
+	@FunctionalInterface
+	private interface FoilBufferGetter {
+		VertexConsumer get(MultiBufferSource multiBufferSource, RenderType renderType, boolean noEntity, boolean withGlint);
+	}
+	
+	/// Asks a vanilla foil buffer, which mods change to recolor the glint, and keeps the given glint if nobody did.
+	private static RenderType glintFromOtherMods(RenderType glint, FoilBufferGetter foilBufferGetter) {
+		RenderType armor = RenderType.solid();
+		RenderType[] result = { glint };
+		
+		foilBufferGetter.get(renderType -> {
+			if (renderType == armor) {
+				return UNUSED_ARMOR_BUFFER;
+			}
+			
+			if (renderType != RenderType.armorEntityGlint() && renderType != RenderType.entityGlintDirect()) {
+				result[0] = renderType;
+			}
+			
+			return UNUSED_GLINT_BUFFER;
+		}, armor, false, true);
+		
+		return result[0];
 	}
 	
 	private void renderTrim(PoseStack poseStack, MultiBufferSource multiBufferSource, int packedLight, SkinnedMesh model, Armature armature, ArmorMaterial armorMaterial, ArmorTrim armorTrim, EquipmentSlot slot, OpenMatrix4f[] poses) {
@@ -176,6 +213,12 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			
 			try {
 				M defaultModel = vanillaLayer.getArmorModel(slot);
+				
+				if (itemstack.hasFoil()) {
+					// Mods pick the glint color from the stack passed here
+					((MixinHumanoidArmorLayer)vanillaLayer).epicfight$getArmorModelHook(entityliving, itemstack, slot, defaultModel);
+				}
+				
 				Model armorModel = ForgeHooksClient.getArmorModel(entityliving, itemstack, slot, defaultModel);
 				SkinnedMesh armorMesh = this.getArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot);
 				

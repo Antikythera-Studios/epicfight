@@ -27,6 +27,7 @@ public class RebakedMesh extends SkinnedMesh {
 	private float[] tints;
 	private boolean coloursObserved;
 	private java.util.List<net.minecraft.client.renderer.RenderType> extraPasses = com.google.common.collect.Lists.newArrayList();
+	private boolean directGlint;
 
 	public RebakedMesh(Map<String, Number[]> arrayMap, Map<MeshPartDefinition, List<VertexBuilder>> partBuilders, @Nullable SkinnedMesh parent, RenderProperties properties) {
 		super(arrayMap, partBuilders, parent, properties);
@@ -193,6 +194,14 @@ public class RebakedMesh extends SkinnedMesh {
 
 	public boolean hasCapturedPasses() {
 		return !this.renderTypes.isEmpty();
+	}
+
+	public boolean hasDirectGlint() {
+		return this.directGlint;
+	}
+
+	void setDirectGlint(boolean directGlint) {
+		this.directGlint = directGlint;
 	}
 
 	public java.util.List<net.minecraft.client.renderer.RenderType> extraPasses() {

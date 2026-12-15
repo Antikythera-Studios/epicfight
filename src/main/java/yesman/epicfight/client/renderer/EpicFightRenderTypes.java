@@ -115,6 +115,12 @@ public final class EpicFightRenderTypes extends RenderType {
 			&& compositeRenderType.state.texturingState != DEFAULT_TEXTURING;
 	}
 	
+	public static boolean isDirectGlint(RenderType renderType) {
+		return renderType instanceof CompositeRenderType compositeRenderType
+			&& compositeRenderType.state.transparencyState == GLINT_TRANSPARENCY
+			&& compositeRenderType.state.layeringState == NO_LAYERING;
+	}
+	
 	public static RenderType getTriangulated(RenderType renderType) {
 		if (renderType.mode() != VertexFormat.Mode.TRIANGLES && carriesFrameState(renderType)) {
 			return triangulate((CompositeRenderType) renderType,

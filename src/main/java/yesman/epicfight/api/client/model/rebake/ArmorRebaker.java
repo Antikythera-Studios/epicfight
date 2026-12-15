@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.model.HumanoidModel;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 import yesman.epicfight.api.client.model.SkinnedMesh;
+import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.gameasset.Armatures;
 import yesman.epicfight.main.EpicFightMod;
 
@@ -121,6 +123,7 @@ public final class ArmorRebaker {
 	}
 	
 	private static boolean capturing;
+	private static boolean capturingGlint;
 	
 	public static void exportModels(java.io.File resourcePackDirectory) throws java.io.IOException {
 		java.io.File zipFile = new java.io.File(resourcePackDirectory, "epicfight_custom_armors.zip");
@@ -212,6 +215,7 @@ public final class ArmorRebaker {
 			RebakedMesh baked = bakeUncached(key, entity, stack, slot, defaultModel, armorModel, vanillaLayer);
 			
 			if (baked != null) {
+				baked.setDirectGlint(asksForDirectGlint(vanillaLayer, entity, stack, slot, armorModel));
 				CACHE.put(key, baked);
 				FAILURES.remove(key);
 				EMPTY_CAPTURES.remove(key);
@@ -227,6 +231,30 @@ public final class ArmorRebaker {
 		} finally {
 			capturing = false;
 		}
+	}
+
+	/// True while a piece is being recorded, when its glint and trim have to stay out of the mesh.
+	public static boolean isCapturing() {
+		return capturing && RenderSystem.isOnRenderThread();
+	}
+
+	/// Whether the recorded piece should look enchanted, which is only the case while looking for its glint.
+	public static boolean isCapturingGlint() {
+		return capturingGlint;
+	}
+
+	/// See-through armor is drawn without a depth offset, and asks for the glint without it.
+	private static boolean asksForDirectGlint(RenderLayer<?, ?> vanillaLayer, LivingEntity entity, ItemStack stack, EquipmentSlot slot, Model armorModel) {
+		CapturingVertexConsumer.Buffers buffers = new CapturingVertexConsumer.Buffers(new RawMesh());
+
+		try {
+			capturingGlint = true;
+			drawLayer(buffers, vanillaLayer, entity, stack, slot, armorModel, parentModelOf(vanillaLayer), false, null);
+		} finally {
+			capturingGlint = false;
+		}
+
+		return buffers.requestedTypes().stream().anyMatch(EpicFightRenderTypes::isDirectGlint);
 	}
 
 	private static void noteFailure(CacheKey key, ResourceLocation id, EquipmentSlot slot, String reason) {
@@ -843,8 +871,14 @@ public final class ArmorRebaker {
 			EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent, boolean muteTree,
 			@Nullable java.util.function.Consumer<HumanoidModel<?>> displace) {
 		RawMesh out = new RawMesh();
-		CapturingVertexConsumer.Buffers buffers = new CapturingVertexConsumer.Buffers(out);
+		drawLayer(new CapturingVertexConsumer.Buffers(out), vanillaLayer, entity, stack, slot, armorModel, parent, muteTree, displace);
 
+		return out;
+	}
+
+	private static void drawLayer(CapturingVertexConsumer.Buffers buffers, RenderLayer<?, ?> vanillaLayer, LivingEntity entity,
+			ItemStack stack, EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent, boolean muteTree,
+			@Nullable java.util.function.Consumer<HumanoidModel<?>> displace) {
 		SlotIsolation isolation = SlotIsolation.begin(entity, stack, slot);
 		ModelSnapshot armorBefore = ModelSnapshot.of(armorModel);
 		ModelSnapshot parentBefore = parent == null ? null : ModelSnapshot.of(parent);
@@ -882,8 +916,6 @@ public final class ArmorRebaker {
 				armorBefore.restore();
 			}
 		}
-
-		return out;
 	}
 
 	private static final float PROBE_NUDGE = 8.0F;

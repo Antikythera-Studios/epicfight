@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guard no longer gets stuck when attacking and letting go of guard quickly (#2074).
 - Fixed a crash on startup with the Better Lock On mod.
 - Fixed a crash with the newest versions of 3D Skin Layers.
+- Armor glint now always follows your glint settings, and shows on see-through armor too.
+- Fixed garbage pixels on armor with trims.
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.

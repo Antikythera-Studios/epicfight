@@ -2,6 +2,7 @@ package yesman.epicfight.api.client.model.rebake;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -145,6 +146,10 @@ public final class CapturingVertexConsumer implements VertexConsumer {
 			}
 
 			return this.consumers.computeIfAbsent(renderType, type -> new CapturingVertexConsumer(this.out, primitiveSizeOf(type)));
+		}
+
+		public Set<RenderType> requestedTypes() {
+			return this.consumers.keySet();
 		}
 
 		public void finish() {
