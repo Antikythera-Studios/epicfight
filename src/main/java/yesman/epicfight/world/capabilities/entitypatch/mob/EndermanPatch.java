@@ -203,11 +203,19 @@ public class EndermanPatch extends MobPatch<EnderMan> {
 		return this.original.getHealth() / this.original.getMaxHealth() < 0.33F;
 	}
 	
+	/// An enderman that joined the world with its AI disabled has no goals yet.
+	private void initAIIfAbsent() {
+		if (this.rageAttacks == null) {
+			this.initAI();
+		}
+	}
+	
 	protected void toRaging() {
 		this.onRage = true;
 		this.playAnimationSynchronized(Animations.ENDERMAN_CONVERT_RAGE, 0);
 		
 		if (!this.original.isNoAi()) {
+			this.initAIIfAbsent();
 			this.original.goalSelector.removeGoal(this.normalAttacks);
 			this.original.goalSelector.removeGoal(this.teleportAttacks);
 			this.original.goalSelector.addGoal(1, this.rageAttacks);
@@ -227,6 +235,7 @@ public class EndermanPatch extends MobPatch<EnderMan> {
 		this.onRage = false;
 		
 		if (!this.original.isNoAi()) {
+			this.initAIIfAbsent();
 			this.original.goalSelector.addGoal(1, this.normalAttacks);
 			this.original.goalSelector.addGoal(0, this.teleportAttacks);
 			this.original.goalSelector.removeGoal(this.rageAttacks);
