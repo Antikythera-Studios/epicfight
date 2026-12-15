@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crossbow reload animation now follows Quick Charge (#2606).
 - Fixed wrong skin textures on the legs, sleeves and hat (#2221).
 - Guard skill works again with two-handed weapons while holding a shield (#2552).
+- Fixed a crash with weapons that have no style (#2293).
 
 ## [20.15.2] - 2026-11-02
 ### Fixed

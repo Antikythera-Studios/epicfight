@@ -425,7 +425,7 @@ public class ControlEngine {
         
         if (this.playerPatch.isHoldingAny()) {
             shouldCancelGuard = true;
-        } else if (ShieldItem.class.isAssignableFrom(this.player.getMainHandItem().getItem().getClass()) || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass()) && this.playerPatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(this.playerPatch).canUseOffhand()) {
+        } else if (ShieldItem.class.isAssignableFrom(this.player.getMainHandItem().getItem().getClass()) || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass()) && this.playerPatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(this.playerPatch)) {
             shouldCancelGuard = true;
         }
         

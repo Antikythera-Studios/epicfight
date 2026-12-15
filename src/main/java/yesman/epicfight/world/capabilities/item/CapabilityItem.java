@@ -377,8 +377,14 @@ public class CapabilityItem {
 		return true;
 	}
 	
+	/// Style providers of other mods may return no style, which doesn't restrict the offhand.
+	public boolean canUseOffhand(LivingEntityPatch<?> entitypatch) {
+		Style style = this.getStyle(entitypatch);
+		return style == null || style.canUseOffhand();
+	}
+	
 	public boolean checkOffhandValid(LivingEntityPatch<?> entitypatch) {
-		return this.getStyle(entitypatch).canUseOffhand() && EpicFightCapabilities.getItemStackCapability(entitypatch.getOriginal().getOffhandItem()).canHoldInOffhandAlone();
+		return this.canUseOffhand(entitypatch) && EpicFightCapabilities.getItemStackCapability(entitypatch.getOriginal().getOffhandItem()).canHoldInOffhandAlone();
 	}
 	
 	public boolean canHoldInOffhandAlone() {

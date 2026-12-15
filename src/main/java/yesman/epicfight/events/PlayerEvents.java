@@ -127,7 +127,7 @@ public class PlayerEvents {
 			
 			if (!playerpatch.getEntityState().canUseItem()) {
 				event.setCanceled(true);
-			} else if (itemstack.getUseAnimation() == UseAnim.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+			} else if (itemstack.getUseAnimation() == UseAnim.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
 				boolean canceled = playerpatch.getEventListener().triggerEvents(EventType.SERVER_ITEM_USE_EVENT, new RightClickItemEvent<>(playerpatch));
 				
 				if (playerpatch.getEntityState().movementLocked()) {
@@ -147,7 +147,7 @@ public class PlayerEvents {
 			
 			if (!playerpatch.getEntityState().canUseItem()) {
 				event.setCanceled(true);
-			} else if (event.getItem() == playerpatch.getOriginal().getOffhandItem() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+			} else if (event.getItem() == playerpatch.getOriginal().getOffhandItem() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
 				event.setCanceled(true);
 			}
 			
