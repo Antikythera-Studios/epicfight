@@ -149,8 +149,6 @@ public class VengeanceSkill extends PassiveSkill {
 	@OnlyIn(Dist.CLIENT)
 	public void executeOnClient(SkillContainer container, FriendlyByteBuf args) {
 		container.activate();
-		// Playing sound twice fixes volume issue...
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(EpicFightSounds.VENGEANCE.get(), 1.0F, 1.0F));
 		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(EpicFightSounds.VENGEANCE.get(), 1.0F, 1.0F));
 	}
 	
