@@ -60,7 +60,6 @@
 	"damage_source.epicfight.stun_neutralize": "",
 
 	"effect.epicfight.stun_immunity": "スタン耐性",
-	"effect.epicfight.blooming": "ブルーミング",
 	"effect.epicfight.instability": "インスタビリティ",
 	
 	"entity.epicfight.wither_skeleton_minion": "ウィザーミニON",
@@ -251,10 +250,6 @@
 	"item.epicfight.skillbook": "スキルブック",
 	"item.epicfight.glove": "グローブ",
 	
-	"item.minecraft.potion.effect.blooming": "ブルーミング",
-	"item.minecraft.splash_potion.effect.blooming": "ブルーミングのスプラッシュポーション",
-	"item.minecraft.lingering_potion.effect.blooming": "ブルーミングの残留ポーション",
-	"item.minecraft.tipped_arrow.effect.blooming": "ブルーミングの矢",
 
 	"item.epicfight.uchigatana.tooltip": "5秒間何も操作しないと打刀を鞘に収め、次の攻撃が強化される。",
 	"itemGroup.epicfight.items": 	"epicfightアイテム",

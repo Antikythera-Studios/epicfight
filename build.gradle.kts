@@ -154,9 +154,7 @@ dependencies {
     // without it on this configuration the mixin extension has nothing to run and no refmap is produced.
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
 
-    // JEI (API for code, Runtime for testing)
-    modCompileOnly(libs.jei.common.api)
-    modCompileOnly(libs.jei.forge.api)
+    // JEI for testing
     modRuntimeOnly(libs.jei.forge.runtime)
 
     modCompileOnly(libs.female.gender)

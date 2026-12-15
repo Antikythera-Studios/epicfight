@@ -105,7 +105,6 @@ import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.provider.EntityPatchProvider;
 import yesman.epicfight.world.capabilities.provider.ItemCapabilityProvider;
 import yesman.epicfight.world.effect.EpicFightMobEffects;
-import yesman.epicfight.world.effect.EpicFightPotions;
 import yesman.epicfight.world.entity.EpicFightEntities;
 import yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes;
 import yesman.epicfight.world.entity.decoration.EpicFightPaintingVariants;
@@ -122,7 +121,6 @@ import yesman.epicfight.world.level.block.entity.EpicFightBlockEntities;
  *  Update language files (always)
  *  Add an alert function when an entity targeting the player tries grappling or execution attack
  *  Add UI for execution resistance
- *  Add functionality to blooming effect (resists wither effect)
  *  Add a screen for setting animation properties in datapack editor
  *  Enhance the stun system (maybe remove or barely leave knockback)
  *  
@@ -205,7 +203,6 @@ public class EpicFightMod {
         }
     	
     	EpicFightMobEffects.EFFECTS.register(bus);
-    	EpicFightPotions.POTIONS.register(bus);
         EpicFightAttributes.ATTRIBUTES.register(bus);
         EpicFightCreativeTabs.TABS.register(bus);
         EpicFightItems.ITEMS.register(bus);
@@ -312,7 +309,6 @@ public class EpicFightMod {
 	private void doCommonStuff(final FMLCommonSetupEvent event) {
 		event.enqueueWork(Armatures::registerEntityTypes);
 		event.enqueueWork(EpicFightCommandArgumentTypes::registerArgumentTypes);
-		event.enqueueWork(EpicFightPotions::addRecipes);
 		event.enqueueWork(EpicFightNetworkManager::registerPackets);
 		event.enqueueWork(ItemCapabilityProvider::registerWeaponTypesByClass);
 		event.enqueueWork(EntityPatchProvider::registerEntityPatches);

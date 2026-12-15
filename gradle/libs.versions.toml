@@ -32,8 +32,6 @@ modPublish = "1.1.0"
 
 embeddium = { module = "maven.modrinth:embeddium", version.ref = "embeddium" }
 
-jei-common-api = { group = "mezz.jei", name = "jei-1.20.1-common-api", version.ref = "jei" }
-jei-forge-api = { group = "mezz.jei", name = "jei-1.20.1-forge-api", version.ref = "jei" }
 jei-forge-runtime = { group = "mezz.jei", name = "jei-1.20.1-forge", version.ref = "jei" }
 
 kubejs = { group = "dev.latvian.mods", name = "kubejs-forge", version.ref = "kubejs" }

@@ -66,7 +66,6 @@
 	"damage_source.epicfight.stun_neutralize": "",
 
 	"effect.epicfight.stun_immunity": "Stun Immunity",
-	"effect.epicfight.blooming": "Blooming",
 	"effect.epicfight.instability": "Instability",
 
 	"entity.epicfight.wither_skeleton_minion": "Wither's Minion",
@@ -349,10 +348,6 @@
 	"item.epicfight.skillbook": "Skill Book",
 	"item.epicfight.glove": "Glove",
 
-	"item.minecraft.potion.effect.blooming": "Blooming",
-	"item.minecraft.splash_potion.effect.blooming": "Splash potion of Blooming",
-	"item.minecraft.lingering_potion.effect.blooming": "Lingering potion of Blooming",
-	"item.minecraft.tipped_arrow.effect.blooming": "Arrow of Blooming",
 
 	"item.epicfight.uchigatana.tooltip": "Sheathe Uchigatana after 5 seconds of inactivity and your next attack will be empowered.",
 	"itemGroup.epicfight.items": "EpicFight Items",

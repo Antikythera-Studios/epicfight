@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weapon stats no longer stay on you after putting some spears away.
 - Guard no longer gets stuck when attacking and letting go of guard quickly (#2074).
 
+### For Devs
+- Removed the unused Blooming effect leftovers and `EpicFightPotions`.
+- Removed unused classes: `AssassinationSkill`, `BlastParticle`, `ExtendedRarity`, `GrapplingHitAnimation`, `MultiLineCollider`, `PlaneCollider`, `ShaderParsingException`, `UniversalBlockEntityType` and the empty JEI plugin.
+
 ## [20.15.2] - 2026-11-02
 ### Fixed
 - Armor could bind to the wrong body part depending on how many mods were loaded.
