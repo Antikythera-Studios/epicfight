@@ -151,8 +151,8 @@ public class BerserkerSkill extends PassiveSkill {
 	@OnlyIn(Dist.CLIENT)
 	@Override
 	public List<Object> getTooltipArgsOfScreen(List<Object> list) {
-		list.add(String.format("%.1f", this.speedBonus));
 		list.add(String.format("%.1f", this.damageBonus));
+		list.add(String.format("%.1f", this.speedBonus));
 		
 		return list;
 	}
