@@ -128,14 +128,7 @@ public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer
 			Matrix4f lastPose = new Matrix4f(poseStack.last().pose());
 			poseStack.setIdentity();
 			
-			float correction = 0.0F; 
-			
-			if (entity.isVisuallySwimming()) {
-				correction = 0.25F;
-			} else if (entity.isFallFlying()) {
-				correction = 100.0F;
-			}
-			
+			float correction = entity.isVisuallySwimming() ? 0.25F : 0.0F;
 			float standingEyeHeight = entity.getStandingEyeHeight(net.minecraft.world.entity.Pose.STANDING, entity.getDimensions(net.minecraft.world.entity.Pose.STANDING));
 			poseStack.translate(0.0F, -standingEyeHeight - 0.05F, correction);
 			poseStack.mulPoseMatrix(lastPose);

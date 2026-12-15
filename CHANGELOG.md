@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a crash when looking at Automobility slopes with a tool in hand (#2090).
 - The ender dragon's eyes glow again (#2545).
 - Guard and shields now block vex and wither dashes coming from the front (#2057).
+- First person attacks are visible again while gliding with an elytra (#1994).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
