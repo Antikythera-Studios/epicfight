@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guard and shields now block vex and wither dashes coming from the front (#2057).
 - First person attacks are visible again while gliding with an elytra (#1994).
 - You can dig with weapons again in vanilla mode (#2062).
+- Fixed stamina staying at zero with First Aid (#1759, #2008).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.

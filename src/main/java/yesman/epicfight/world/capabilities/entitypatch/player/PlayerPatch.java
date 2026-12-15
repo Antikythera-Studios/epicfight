@@ -431,7 +431,13 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public float getStamina() {
-		return this.getMaxStamina() <= 0.0F ? 0.0F : this.original.getEntityData().hasItem(STAMINA) ? this.original.getEntityData().get(STAMINA) : 0.0F;
+		return this.getMaxStamina() > 0.0F && this.hasStaminaData() ? this.original.getEntityData().get(STAMINA) : 0.0F;
+	}
+	
+	/// Mods can wrap the player's synced data without forwarding {@link SynchedEntityData#hasItem}, so only vanilla's answer is trusted
+	private boolean hasStaminaData() {
+		SynchedEntityData entityData = this.original.getEntityData();
+		return entityData.getClass() != SynchedEntityData.class || entityData.hasItem(STAMINA);
 	}
 	
 	public float getModifiedStaminaConsume(float amount) {
@@ -446,7 +452,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public void setStamina(float value) {
-		if (this.original.getEntityData().hasItem(STAMINA)) {
+		if (this.hasStaminaData()) {
 			float f1 = Mth.clamp(value, 0.0F, this.getMaxStamina());
 			this.original.getEntityData().set(STAMINA, f1);
 		}
