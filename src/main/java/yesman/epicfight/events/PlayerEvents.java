@@ -151,8 +151,8 @@ public class PlayerEvents {
 				event.setCanceled(true);
 			}
 			
-			if (itemCap.getUseAnimation(playerpatch) == UseAnim.BLOCK) {
-				event.setDuration(event.getItem().getUseDuration());
+			if (itemCap.getUseAnimation(playerpatch) == UseAnim.BLOCK && event.getItem().getUseDuration() <= 0) {
+				event.setDuration(Integer.MAX_VALUE);
 			}
 		});
 	}
