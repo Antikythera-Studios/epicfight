@@ -45,7 +45,10 @@ public class AnimationPlayer {
 			this.elapsedTime = time.getSecond();
 		}
 		
-		if (this.elapsedTime > currentPlay.getTotalTime()) {
+		if (currentPlay.isRepeat() && currentPlay.getTotalTime() <= 0.0F) {
+			this.prevElapsedTime = 0.0F;
+			this.elapsedTime = 0.0F;
+		} else if (this.elapsedTime > currentPlay.getTotalTime()) {
 			if (currentPlay.isRepeat()) {
 				this.prevElapsedTime = this.prevElapsedTime - currentPlay.getTotalTime();
 				this.elapsedTime %= currentPlay.getTotalTime();
