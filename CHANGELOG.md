@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed twisted heads and bodies after switching to vanilla mode (#1415).
 - The uchigatana sheath now follows the sword's custom model data (#1601).
 - The Vengeance sound no longer plays twice (#2566).
+- Fixed blocks turning gray when looking at them with shaders (#2126).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
