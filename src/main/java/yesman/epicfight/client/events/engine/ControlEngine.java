@@ -551,6 +551,11 @@ public class ControlEngine {
     @SuppressWarnings("DeprecatedIsStillUsed")
     @Deprecated(forRemoval = true)
 	private void reserveKey(SkillSlot slot, KeyMapping keyMapping) {
+		// The held skill would lose track of its key and never get released
+		if (this.currentHoldingKey != null) {
+			return;
+		}
+		
 		this.reservedKey = keyMapping;
 		this.reservedOrHoldingSkillSlot = slot;
 		this.reserveCounter = 8;
