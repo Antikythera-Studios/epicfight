@@ -53,6 +53,7 @@ public class FakeLevel extends ClientLevel {
 	}
 	
 	private final ClientLevel refLevel;
+	private final Map<BlockPos, BlockState> simulatedBlockStates = new HashMap<>();
 	
 	public FakeLevel(ClientLevel refLevel, Minecraft minecraft) {
 		super(
@@ -156,7 +157,13 @@ public class FakeLevel extends ClientLevel {
 	
 	@Override
 	public BlockState getBlockState(BlockPos bPos) {
-		return this.refLevel.getBlockState(bPos);
+		BlockState simulatedBlockState = this.simulatedBlockStates.get(bPos);
+		return simulatedBlockState != null ? simulatedBlockState : this.refLevel.getBlockState(bPos);
+	}
+	
+	/// Discards the block changes kept by the previous simulation.
+	public void clearSimulatedBlockStates() {
+		this.simulatedBlockStates.clear();
 	}
 	
 	@Override
@@ -190,12 +197,11 @@ public class FakeLevel extends ClientLevel {
 		}
 	}
 	
-	/**
-	 * Writer methods does nothing in general
-	 */
+	/// Keeps the change in this level only, so a block reads back its own change without touching the real level.
 	@Override
 	public boolean setBlock(BlockPos pPos, BlockState pState, int pFlags, int pRecursionLeft) {
-		return false;
+		this.simulatedBlockStates.put(pPos.immutable(), pState);
+		return true;
 	}
 	
 	@Override

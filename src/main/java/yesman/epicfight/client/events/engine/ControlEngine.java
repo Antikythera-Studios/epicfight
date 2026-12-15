@@ -1061,6 +1061,7 @@ public class ControlEngine {
 									BlockState blockstate = controlEngine.minecraft.level.getBlockState(blockpos);
 									FakeLevel fakeLevelForSimulation = FakeLevel.getFakeLevel(controlEngine.minecraft.level);
 									FakeLevel.FakeClientPlayer fakePlayerForSimulation = FakeLevel.getFakePlayer(controlEngine.minecraft.player.getGameProfile());
+									fakeLevelForSimulation.clearSimulatedBlockStates();
 									
 									yield blockstate.use(fakeLevelForSimulation, fakePlayerForSimulation, event.getHand(), blockHitResult);
 								}
