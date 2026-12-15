@@ -520,7 +520,6 @@ public final class EpicFightRenderTypes extends RenderType {
 				.setShaderState(RENDERTYPE_TRANSLUCENT_SHADER)
 				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
 				.setDepthTestState(EQUAL_DEPTH_TEST)
-				//.setDepthTestState(NO_DEPTH_TEST)
 				.createCompositeState(false)
 		);
 

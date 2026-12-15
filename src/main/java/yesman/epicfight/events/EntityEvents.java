@@ -110,25 +110,6 @@ public class EntityEvents {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(event.getSource().getEntity(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
 			playerpatch.getEventListener().triggerEvents(EventType.PLAYER_KILLED_EVENT, new PlayerKilledEvent(playerpatch, event.getEntity(), event.getSource()));
 		});
-		
-		/** Chicken explosion code 
-		if (event.getEntity() instanceof Chicken) {
-			Vec3 pos = event.getEntity().position();
-			
-			for (int i = -1; i <= 1; i+=2) {
-				for (int j = -1; j <= 1; j+=2) {
-					for (int k = 0; k < 8; k++) {
-						float power = 0.4F;
-						float powerX = event.getEntityLiving().getRandom().nextFloat() * power;
-						float powerY = (event.getEntityLiving().getRandom().nextFloat() + 0.5F) * power;
-						float powerZ = event.getEntityLiving().getRandom().nextFloat() * power;
-						
-						event.getEntity().level.addParticle( EpicFightParticles.FEATHER.get(), pos.x, pos.y, pos.z
-								                           , i * powerX, powerY, j * powerZ);
-					}
-				}
-			}
-		}**/
 	}
 	
 	@SubscribeEvent

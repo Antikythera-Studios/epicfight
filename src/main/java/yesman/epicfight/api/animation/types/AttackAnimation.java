@@ -467,9 +467,6 @@ public class AttackAnimation extends ActionAnimation {
 		public final InteractionHand hand;
 		public JointColliderPair[] colliders;
 		
-		//public final Joint first;
-		//public final Collider second;
-		
 		public final boolean noStateBind;
 		
 		public Phase(float start, float antic, float contact, float recovery, float end, Joint joint, Collider collider) {

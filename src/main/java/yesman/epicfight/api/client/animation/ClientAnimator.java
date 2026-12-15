@@ -203,14 +203,6 @@ public class ClientAnimator extends Animator {
 	
 	@Override
 	public void tick() {
-		/**
-		// Layer debugging
-		for (Layer layer : this.getAllLayers()) {
-			System.out.println(layer);
-		}
-		System.out.println();
-		**/
-		
 		if (this.hardPaused) {
 			return;
 		}

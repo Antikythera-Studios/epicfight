@@ -321,12 +321,6 @@ public class WildfireFGMCompat implements ICompatModule {
                         renderBox(armor, poseStack, overlayVertexConsumer, light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
                     }
 
-//                    ArmorTrim.getTrim(entity.getOriginal().level().registryAccess(), armorStack).ifPresent((trim) -> {
-//                        ArmorMaterial armorMaterial = armorItem.getMaterial();
-//                        TextureAtlasSprite sprite = this.armorTrimAtlas.getSprite(trim.outerTexture(armorMaterial));
-//                        VertexConsumer trimVertexConsumer = sprite.wrap(bufferSource.getBuffer(Sheets.armorTrimsSheet()));
-//                        renderBox(armor, poseStack, trimVertexConsumer, packedLightIn, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-//                    });
                     if (armorStack.hasFoil()) {
                         renderBox(armor, poseStack, bufferSource.getBuffer(RenderType.armorEntityGlint()), light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
                     }

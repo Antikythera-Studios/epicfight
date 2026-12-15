@@ -213,27 +213,4 @@ public class FakeLevel extends ClientLevel {
 	public boolean destroyBlock(BlockPos pPos, boolean pDropBlock, @Nullable Entity pEntity, int pRecursionLeft) {
 		return false;
 	}
-	
-	/* Due to the workaround specified in constructor of FakeLevel this class is no longer needed.
-     * Maybe revert the change when significant issue is found
-     *
-	private static class FakeClientPacketListener extends ClientPacketListener {
-		private static final Connection DUMMY_CONNECTION = new Connection(PacketFlow.CLIENTBOUND);
-		private RegistryAccess registryAccess;
-		
-		public FakeClientPacketListener(Minecraft minecraft, RegistryAccess registryAccess) {
-			super(minecraft, null, DUMMY_CONNECTION, null, null, null);
-			this.registryAccess = registryAccess;
-		}
-		
-		@Override
-		public void close() {
-		}
-		
-		@Override
-		public RegistryAccess registryAccess() {
-			return this.registryAccess;
-		}
-	}
-	*/
 }

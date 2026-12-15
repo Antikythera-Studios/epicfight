@@ -150,7 +150,6 @@ public class InstantiateInvoker {
 			
 			constructor = hint.getConstructor(oArgClss);
 		} catch (NoSuchMethodException e) {
-			//EpicFightMod.LOGGER.debug("Can't find the matching constructor for the hint class " + hint + ". Use the given class " + type);
 			constructor = type.getConstructor(oArgClss);
 		}
 		

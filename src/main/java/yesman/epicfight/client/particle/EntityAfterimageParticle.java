@@ -92,18 +92,6 @@ public class EntityAfterimageParticle extends CustomModelParticle<SkinnedMesh> {
 		float z = (float) (Mth.lerp(partialTick, this.zo, this.z) - cameraPosition.z());
 		poseStack.translate(x, y, z);
 		Quaternionf rotation = new Quaternionf(0.0F, 0.0F, 0.0F, 1.0F);
-		/**
-		 * rotate the particle by entity's model matrix
-		 * uncomment and revert to this code when problem occurs with model matrix
-		 */
-		/**
-		float roll = Mth.rotLerp(partialTick, this.oRoll, this.roll);
-		float pitch = Mth.rotLerp(partialTick, this.pitchO, this.pitch);
-		float yaw = Mth.rotLerp(partialTick, this.yawO, this.yaw);
-		rotation.mul((Quaternionfc)QuaternionUtils.YP.rotationDegrees(180.0F - this.yaw));
-		rotation.mul((Quaternionfc) QuaternionUtils.XP.rotationDegrees(pitch));
-		rotation.mul((Quaternionfc) QuaternionUtils.ZP.rotationDegrees(roll));
-		**/
 		rotation.mul((Quaternionfc)QuaternionUtils.YP.rotationDegrees(180.0F));
 		poseStack.mulPose(rotation);
 		poseStack.mulPoseMatrix(OpenMatrix4f.exportToMojangMatrix(this.entitySnapshot.getModelMatrix()));

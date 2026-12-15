@@ -137,7 +137,6 @@ public class EpicFightServerConnectionHelper {
 	
 	private enum SupportedOS {
 		LINUX("linux", ".so"),
-        //SOLARIS("solaris", ".so"),
         WINDOWS("windows", ".dll"),
         OSX("osx", ".dylib"),
         MAC("mac", ".dylib")

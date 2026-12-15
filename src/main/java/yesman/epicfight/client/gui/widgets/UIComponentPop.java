@@ -216,15 +216,11 @@ public class UIComponentPop<T extends UIComponent> extends Screen implements Con
 					startY = 0;
 					width = 36 / 255.0F;
 					height = 36 / 255.0F;
-					
-					//GuiComponent.blit(poseStack, this.x, this.y, this.width, this.height, 132, 0, 36, 36, 255, 255);
 				} else {
 					startX = 97 / 255.0F;
 					startY = 2 / 255.0F;
 					width = 31 / 255.0F;
 					height = 31 / 255.0F;
-					
-					//GuiComponent.blit(poseStack, this.x, this.y, this.width, this.height, 97, 2, 31, 31, 255, 255);
 				}
 				
 				Vec2 uv0 = new Vec2(startX, startY);

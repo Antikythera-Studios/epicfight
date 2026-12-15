@@ -316,11 +316,9 @@ public abstract class AnimationProperty<T> {
 	
 	public static class AttackPhaseProperty<T> {
 		public AttackPhaseProperty(String rl, @Nullable Codec<? extends T> codecs) {
-			//super(rl, codecs);
 		}
 		
 		public AttackPhaseProperty() {
-			//this(null, null);
 		}
 		
 		public static final AttackPhaseProperty<ValueModifier> MAX_STRIKES_MODIFIER = new AttackPhaseProperty<ValueModifier> ("max_strikes", ValueModifier.CODEC);

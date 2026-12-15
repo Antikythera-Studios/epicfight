@@ -170,27 +170,6 @@ public class OBBCollider extends Collider {
 			}
 		}
 		
-		//Detects if lines are collide to opponent obb lines, but disabled for better performance
-		/** 
-		for(Vector3f norm1 : this.rotatedNormal)
-		{
-			for(Vector3f norm2 : opponent.rotatedNormal)
-			{
-				Vector3f seperateAxis = Vector3f.cross(norm1, norm2, null);
-				
-				if(seperateAxis.x + seperateAxis.y + seperateAxis.z == 0)
-				{
-					continue;
-				}
-				
-				if(!collisionLogic(seperateAxis, toOpponent, this, opponent))
-				{
-					return false;
-				}
-			}
-		}
-		**/
-		
 		return true;
 	}
 	
