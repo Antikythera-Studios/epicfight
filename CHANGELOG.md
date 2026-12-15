@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [20.15.3] - 2026-12-14
+### Fixed
+- Holding the use key no longer spams item use with guard skills (#2550).
+- Fixed a freeze caused by empty looping animations (#2625).
+- Unbound Epic Fight keys no longer spam GL errors in the log (#2558).
+- Fixed OpenGL error spam on some graphics cards (#2556).
+- Fixed a crash when watching replays (#2599).
+- Liechtenauer now cancels when you press the skill key again (#2208).
+- Berserker's tooltip no longer swaps attack damage and attack speed (#2229).
+- Mob health bars no longer show hidden effects (#2607).
+- Fixed old players staying in memory after respawning or changing worlds (#2596).
+- Fixed a crash when guarding at Create's double sliding doors (#2471).
+- Crossbow reload animation now follows Quick Charge (#2606).
+- Fixed wrong skin textures on the legs, sleeves and hat (#2221).
+- Guard skill works again with two-handed weapons while holding a shield (#2552).
+
 ## [20.15.2] - 2026-11-02
 ### Fixed
 - Armor could bind to the wrong body part depending on how many mods were loaded.
