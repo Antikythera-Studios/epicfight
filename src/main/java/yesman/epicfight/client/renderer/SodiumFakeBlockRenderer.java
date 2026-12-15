@@ -56,13 +56,14 @@ public class SodiumFakeBlockRenderer implements FakeBlockRenderer {
 		VertexConsumer buffer = buffers.getBuffer(EpicFightRenderTypes.blockHighlight());
 		BlockRenderDispatcher blockrenderdispatcher = Minecraft.getInstance().getBlockRenderer();
 		var model = blockrenderdispatcher.getBlockModel(bs);
+		ModelData modelData = FakeBlockRenderer.getModelData(level, bp, bs, model);
 		BlockPos.MutableBlockPos mutablepos = bp.mutable();
 		int originX = (bp.getX() & 15);
 		int originY = (bp.getY() & 15);
 		int originZ = (bp.getZ() & 15);
 		
 		for (Direction d : DIRECTIONS) {
-			List<BakedQuad> culledFaces = model.getQuads(bs, d, randomsource, ModelData.EMPTY, null);
+			List<BakedQuad> culledFaces = model.getQuads(bs, d, randomsource, modelData, null);
 			mutablepos.setWithOffset(bp, d);
 			
 			if (Block.shouldRenderFace(bs, level, bp, d, mutablepos)) {
@@ -70,7 +71,7 @@ public class SodiumFakeBlockRenderer implements FakeBlockRenderer {
 			}
 		}
 		
-		this.renderPreviewBlocks(buffer, level, model.getQuads(bs, null, randomsource, ModelData.EMPTY, null), originX, originY, originZ, offset, r, g, b, a);
+		this.renderPreviewBlocks(buffer, level, model.getQuads(bs, null, randomsource, modelData, null), originX, originY, originZ, offset, r, g, b, a);
 		
 		RenderSystem.getModelViewStack().pushPose();
 		RenderSystem.getModelViewStack().mulPoseMatrix(poseStack.last().pose());
