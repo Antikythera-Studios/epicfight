@@ -29,10 +29,10 @@ public class SPPotion {
 
 	public static SPPotion fromBytes(FriendlyByteBuf buf) {
 		MobEffect effect = MobEffect.byId(buf.readInt());
-		MobEffectInstance effectInstance = new MobEffectInstance(effect, 0, buf.readInt());
-		
+		int amplifier = buf.readInt();
 		int entityId = buf.readInt();
 		Action action = buf.readEnum(Action.class);
+		MobEffectInstance effectInstance = new MobEffectInstance(effect, 0, amplifier, buf.readBoolean(), buf.readBoolean(), buf.readBoolean());
 		
 		return new SPPotion(effectInstance, action, entityId);
 	}
@@ -42,6 +42,9 @@ public class SPPotion {
 		buf.writeInt(msg.effectInstance.getAmplifier());
 		buf.writeInt(msg.entityId);
 		buf.writeEnum(msg.action);
+		buf.writeBoolean(msg.effectInstance.isAmbient());
+		buf.writeBoolean(msg.effectInstance.isVisible());
+		buf.writeBoolean(msg.effectInstance.showIcon());
 	}
 	
 	public static void handle(SPPotion msg, Supplier<NetworkEvent.Context> ctx) {
