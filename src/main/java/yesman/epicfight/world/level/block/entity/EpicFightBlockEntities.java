@@ -15,5 +15,5 @@ public class EpicFightBlockEntities {
 	public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, EpicFightMod.MODID);
 	
 	public static final RegistryObject<BlockEntityType<FractureBlockEntity>> FRACTURE = BLOCK_ENTITIES.register("fracture_block", () -> 
-		new UniversalBlockEntityType<FractureBlockEntity>(FractureBlockEntity::new, ImmutableSet.of(EpicFightBlocks.FRACTURE.get()), Util.fetchChoiceType(References.BLOCK_ENTITY, "fracture_block")));
+		new BlockEntityType<FractureBlockEntity>(FractureBlockEntity::new, ImmutableSet.of(EpicFightBlocks.FRACTURE.get()), Util.fetchChoiceType(References.BLOCK_ENTITY, "fracture_block")));
 }

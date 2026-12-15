@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a crash with weapons that have no style (#2293).
 - Fixed a crash when an enderman gets enraged after its AI was turned on late (#2574).
 - Saving a datapack in the editor no longer removes mob combat behaviors and weapon trails (#2344, #2091).
+- Fixed a crash with Create blocks in Lost Cities worlds (#2575).
 
 ## [20.15.2] - 2026-11-02
 ### Fixed
