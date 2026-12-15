@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed stamina staying at zero with First Aid (#1759, #2008).
 - Weapon trails now match the size of resized players and mobs (#1594, #2473).
 - Fixed a crash when turning into a werewolf with the Werewolves mod (#1851).
+- Fixed twisted heads and bodies after switching to vanilla mode (#1415).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.

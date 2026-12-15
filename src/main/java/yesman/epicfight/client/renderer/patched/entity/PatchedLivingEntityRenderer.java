@@ -38,6 +38,7 @@ import net.minecraftforge.common.MinecraftForge;
 import yesman.epicfight.api.client.forgeevent.PatchedRenderersEvent;
 import yesman.epicfight.api.client.forgeevent.PrepareModelEvent;
 import yesman.epicfight.api.client.model.SkinnedMesh;
+import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
 import yesman.epicfight.api.client.model.rebake.VanillaPoseSync;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.MathUtils;
@@ -180,6 +181,7 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 		this.mulPoseStack(poseStack, armature, entity, entitypatch, partialTicks);
 		this.prepareVanillaModel(entity, renderer.getModel(), renderer, partialTicks);
 		this.setArmaturePose(entitypatch, armature, partialTicks);
+		ModelSnapshot vanillaPose = ModelSnapshot.of(renderer.getModel());
 		this.syncVanillaModelPose(renderer.getModel(), armature);
 		
 		if (renderType != null) {
@@ -210,6 +212,10 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 		
 		if (!entity.isSpectator()) {
 			this.renderLayer(renderer, entitypatch, entity, armature.getPoseMatrices(), buffer, poseStack, packedLight, partialTicks);
+		}
+		
+		if (vanillaPose != null) {
+			vanillaPose.restore();
 		}
 		
 		if (renderType != null) {
