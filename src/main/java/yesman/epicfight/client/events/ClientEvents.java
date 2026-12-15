@@ -17,11 +17,13 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
+import yesman.epicfight.api.client.model.SoftBodyTranslatable;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.provider.EntityPatchProvider;
@@ -170,6 +172,7 @@ public class ClientEvents {
 			((ConfigurableGameRule<Object, ?, ?>)gamerule).setRuleValue(event.getNewPlayer().level(), val);
 		});
 		
+		SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(subject -> subject == oldCap);
 		ClientEngine.getInstance().controlEngine.setPlayerPatch(newCap);
 		ClientEngine.getInstance().renderEngine.initHUD();
 	}
@@ -184,5 +187,8 @@ public class ClientEvents {
 			ClientEngine.getInstance().renderEngine.clear();
 			FractureBlockState.reset();
 		}
+		
+		SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(subject -> subject instanceof EntityPatch<?> || subject.invalid());
+		ClientEngine.getInstance().controlEngine.setPlayerPatch(null);
 	}
 }

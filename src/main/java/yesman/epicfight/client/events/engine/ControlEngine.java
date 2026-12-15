@@ -118,13 +118,14 @@ public class ControlEngine {
 		this.options = this.minecraft.options;
 	}
 	
-	public void setPlayerPatch(LocalPlayerPatch playerPatch) {
+	/// Sets the controlled player, `null` when leaving a world.
+	public void setPlayerPatch(@Nullable LocalPlayerPatch playerPatch) {
 		this.weaponInnatePressCounter = 0;
 		this.weaponInnatePressToggle = false;
 		this.sneakPressCounter = 0;
 		this.sneakPressToggle = false;
 		this.attackLightPressToggle = false;
-		this.player = playerPatch.getOriginal();
+		this.player = playerPatch == null ? null : playerPatch.getOriginal();
 		this.playerPatch = playerPatch;
 	}
 	
