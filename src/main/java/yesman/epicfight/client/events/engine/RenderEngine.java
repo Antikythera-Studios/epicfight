@@ -524,7 +524,7 @@ public class RenderEngine {
 				return;
 			}
 			
-			if (renderEngine.hasRendererFor(livingentity)) {
+			if (renderEngine.hasRendererFor(livingentity) && renderEngine.getEntityRenderer(livingentity).canReplace(event.getRenderer())) {
 				LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(livingentity, LivingEntityPatch.class);
 				float originalYRot = 0.0F;
 

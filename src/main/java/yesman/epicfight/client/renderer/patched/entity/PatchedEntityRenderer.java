@@ -31,6 +31,11 @@ public abstract class PatchedEntityRenderer<E extends LivingEntity, T extends Li
 		}
 	}
 	
+	/// Whether this can draw in place of the given renderer, since mods may draw an entity with a renderer of their own
+	public boolean canReplace(EntityRenderer<?> renderer) {
+		return true;
+	}
+	
 	public void mulPoseStack(PoseStack poseStack, Armature armature, E entity, T entitypatch, float partialTicks) {
 		OpenMatrix4f modelMatrix = entitypatch.getModelMatrix(partialTicks);
         poseStack.mulPose(QuaternionUtils.YP.rotationDegrees(180.0F));
