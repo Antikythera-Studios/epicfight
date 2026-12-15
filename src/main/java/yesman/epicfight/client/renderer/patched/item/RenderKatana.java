@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -18,6 +19,8 @@ import yesman.epicfight.world.item.EpicFightItems;
 import java.util.Objects;
 
 public class RenderKatana extends RenderItemBase {
+	private static final String CUSTOM_MODEL_DATA = "CustomModelData";
+	
 	private final ItemStack sheathStack;
 	
 	public RenderKatana(JsonElement jsonElement) {
@@ -39,10 +42,22 @@ public class RenderKatana extends RenderItemBase {
         poseStack.popPose();
         
 		modelMatrix = this.getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
+		this.copyCustomModelData(stack);
 		
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
 		itemRenderer.renderStatic(this.sheathStack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, null, 0);
         poseStack.popPose();
     }
+	
+	/// Lets resource packs give the sheath a model that matches a retextured katana
+	private void copyCustomModelData(ItemStack katana) {
+		CompoundTag tag = katana.getTag();
+		
+		if (tag != null && tag.contains(CUSTOM_MODEL_DATA)) {
+			this.sheathStack.getOrCreateTag().put(CUSTOM_MODEL_DATA, tag.get(CUSTOM_MODEL_DATA));
+		} else {
+			this.sheathStack.removeTagKey(CUSTOM_MODEL_DATA);
+		}
+	}
 }
