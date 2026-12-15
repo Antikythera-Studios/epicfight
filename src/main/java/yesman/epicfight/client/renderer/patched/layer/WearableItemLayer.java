@@ -175,105 +175,100 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			}
 			
 			try {
-				this.renderPiece(entitypatch, entityliving, vanillaLayer, poseStack, buf, packedLight, poses, bob, yRot, xRot, partialTicks, slot, itemstack, armorItem, firstPersonChest);
+				M defaultModel = vanillaLayer.getArmorModel(slot);
+				Model armorModel = ForgeHooksClient.getArmorModel(entityliving, itemstack, slot, defaultModel);
+				SkinnedMesh armorMesh = this.getArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot);
+				
+				if (armorMesh == null) {
+					continue;
+				}
+				
+				yesman.epicfight.api.client.model.rebake.ModelSnapshot snapshot =
+					yesman.epicfight.api.client.model.rebake.ModelSnapshot.of(armorModel);
+				
+				driveSourceAnimation(armorModel, entityliving, vanillaLayer, bob, yRot, xRot, partialTicks);
+				
+				if (armorMesh instanceof RebakedMesh rebaked && armorModel instanceof HumanoidModel<?> animationSource) {
+					rebaked.bindAnimationSource(animationSource);
+				}
+				
+				poseStack.pushPose();
+				
+				try {
+					armorMesh.initialize();
+					
+					if (firstPersonChest) {
+						hideAllButArms(armorMesh);
+					}
+					
+					float r = 1.0F;
+					float g = 1.0F;
+					float b = 1.0F;
+					
+					boolean coloursItself = armorMesh instanceof RebakedMesh watched && watched.coloursObserved();
+					
+					if (armorItem instanceof DyeableLeatherItem dyeableItem && !coloursItself) {
+						int colour = dyeableItem.getColor(itemstack);
+						r = (float) (colour >> 16 & 255) / 255.0F;
+						g = (float) (colour >> 8 & 255) / 255.0F;
+						b = (float) (colour & 255) / 255.0F;
+					}
+
+					ResourceLocation plainSheet = withEpicFightOverride(getArmorResource(entityliving, itemstack, slot, "overlay"));
+					
+					if (armorMesh instanceof RebakedMesh rebaked && rebaked.hasCapturedPasses()) {
+						for (net.minecraft.client.renderer.RenderType pass : rebaked.capturedPasses()) {
+							boolean[] visibility = rebaked.restrictToPass(pass);
+							boolean dyed = takesTheDye(plainSheet, pass);
+							float pr = dyed ? r : 1.0F;
+							float pg = dyed ? g : 1.0F;
+							float pb = dyed ? b : 1.0F;
+							
+							try {
+								armorMesh.draw(poseStack, buf, pass, packedLight, pr, pg, pb, 1.0F,
+									OverlayTexture.NO_OVERLAY, entitypatch.getArmature(), poses);
+							} finally {
+								rebaked.restoreVisibility(visibility);
+							}
+						}
+						
+						if (rebaked.hasUnrecordedParts()) {
+							drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
+								itemstack, entityliving, slot, defaultModel);
+						}
+					} else if (armorMesh instanceof RebakedMesh rebaked && !rebaked.extraPasses().isEmpty()) {
+						drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
+							itemstack, entityliving, slot, defaultModel);
+					} else {
+						ResourceLocation texture = this.getArmorTexture(itemstack, entityliving, armorMesh, slot, null, defaultModel);
+						
+						this.renderArmor(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), r, g, b, texture, poses);
+						
+						if (armorItem instanceof DyeableLeatherItem && !coloursItself) {
+							this.renderArmor(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), 1.0F, 1.0F, 1.0F, this.getArmorTexture(itemstack, entityliving, armorMesh, slot, "overlay", defaultModel), poses);
+						}
+					}
+					
+					ArmorTrim.getTrim(entityliving.level().registryAccess(), itemstack).ifPresent((armorTrim) -> {
+						this.renderTrim(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), armorItem.getMaterial(), armorTrim, slot, poses);
+					});
+					
+					if (itemstack.hasFoil()) {
+						this.renderGlint(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), poses);
+					}
+				} finally {
+					poseStack.popPose();
+					
+					if (snapshot != null) {
+						snapshot.restore();
+					}
+				}
 			} catch (Exception e) {
 				EpicFightMod.LOGGER.debug("{} in {} failed to draw: {}", ForgeRegistries.ITEMS.getKey(armorItem), slot, e.toString());
 			}
 		}
 		
 		BodyDeformation.endFrame();
-	}
-	
-	private void renderPiece(T entitypatch, E entityliving, HumanoidArmorLayer<E, M, M> vanillaLayer, PoseStack poseStack, MultiBufferSource buf, int packedLight,
-			OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks, EquipmentSlot slot, ItemStack itemstack, ArmorItem armorItem, boolean firstPersonChest) {
-		M defaultModel = vanillaLayer.getArmorModel(slot);
-		Model armorModel = ForgeHooksClient.getArmorModel(entityliving, itemstack, slot, defaultModel);
-		SkinnedMesh armorMesh = this.getArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot);
-		
-		if (armorMesh == null) {
-			return;
-		}
-		
-		yesman.epicfight.api.client.model.rebake.ModelSnapshot snapshot =
-			yesman.epicfight.api.client.model.rebake.ModelSnapshot.of(armorModel);
-		
-		driveSourceAnimation(armorModel, entityliving, vanillaLayer, bob, yRot, xRot, partialTicks);
-		
-		if (armorMesh instanceof RebakedMesh rebaked && armorModel instanceof HumanoidModel<?> animationSource) {
-			rebaked.bindAnimationSource(animationSource);
-		}
-		
-		poseStack.pushPose();
-		
-		try {
-			armorMesh.initialize();
-			
-			if (firstPersonChest) {
-				hideAllButArms(armorMesh);
-			}
-			
-			float r = 1.0F;
-			float g = 1.0F;
-			float b = 1.0F;
-			
-			boolean coloursItself = armorMesh instanceof RebakedMesh watched && watched.coloursObserved();
-			
-			if (armorItem instanceof DyeableLeatherItem dyeableItem && !coloursItself) {
-				int colour = dyeableItem.getColor(itemstack);
-				r = (float) (colour >> 16 & 255) / 255.0F;
-				g = (float) (colour >> 8 & 255) / 255.0F;
-				b = (float) (colour & 255) / 255.0F;
-			}
-
-			ResourceLocation plainSheet = withEpicFightOverride(getArmorResource(entityliving, itemstack, slot, "overlay"));
-			
-			if (armorMesh instanceof RebakedMesh rebaked && rebaked.hasCapturedPasses()) {
-				for (net.minecraft.client.renderer.RenderType pass : rebaked.capturedPasses()) {
-					boolean[] visibility = rebaked.restrictToPass(pass);
-					boolean dyed = takesTheDye(plainSheet, pass);
-					float pr = dyed ? r : 1.0F;
-					float pg = dyed ? g : 1.0F;
-					float pb = dyed ? b : 1.0F;
-					
-					try {
-						armorMesh.draw(poseStack, buf, pass, packedLight, pr, pg, pb, 1.0F,
-							OverlayTexture.NO_OVERLAY, entitypatch.getArmature(), poses);
-					} finally {
-						rebaked.restoreVisibility(visibility);
-					}
-				}
-				
-				if (rebaked.hasUnrecordedParts()) {
-					drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
-						itemstack, entityliving, slot, defaultModel);
-				}
-			} else if (armorMesh instanceof RebakedMesh rebaked && !rebaked.extraPasses().isEmpty()) {
-				drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
-					itemstack, entityliving, slot, defaultModel);
-			} else {
-				ResourceLocation texture = this.getArmorTexture(itemstack, entityliving, armorMesh, slot, null, defaultModel);
-				
-				this.renderArmor(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), r, g, b, texture, poses);
-				
-				if (armorItem instanceof DyeableLeatherItem && !coloursItself) {
-					this.renderArmor(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), 1.0F, 1.0F, 1.0F, this.getArmorTexture(itemstack, entityliving, armorMesh, slot, "overlay", defaultModel), poses);
-				}
-			}
-			
-			ArmorTrim.getTrim(entityliving.level().registryAccess(), itemstack).ifPresent((armorTrim) -> {
-				this.renderTrim(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), armorItem.getMaterial(), armorTrim, slot, poses);
-			});
-			
-			if (itemstack.hasFoil()) {
-				this.renderGlint(poseStack, buf, packedLight, armorMesh, entitypatch.getArmature(), poses);
-			}
-		} finally {
-			poseStack.popPose();
-			
-			if (snapshot != null) {
-				snapshot.restore();
-			}
-		}
 	}
 	
 	private static void driveSourceAnimation(Model armorModel, LivingEntity entityliving,

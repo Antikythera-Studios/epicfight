@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed a crash when a mob's offhand weapon changes (#2477).
 - Weapon stats no longer stay on you after putting some spears away.
 - Guard no longer gets stuck when attacking and letting go of guard quickly (#2074).
+- Fixed a crash on startup with the Better Lock On mod.
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
