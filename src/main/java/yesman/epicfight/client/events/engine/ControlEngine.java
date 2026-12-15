@@ -998,7 +998,14 @@ public class ControlEngine {
                 return;
             }
             
+			LocalPlayerPatch playerpatch = EpicFightCapabilities.getEntityPatch(controlEngine.minecraft.player, LocalPlayerPatch.class);
+			
+			if (playerpatch == null) {
+				return;
+			}
+			
 			if (
+                playerpatch.isEpicFightMode() &&
                 triggeredAction == MinecraftInputAction.ATTACK_DESTROY &&
                 InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.ATTACK, MinecraftInputAction.ATTACK_DESTROY) &&
 				controlEngine.minecraft.hitResult.getType() == HitResult.Type.BLOCK &&
@@ -1012,12 +1019,6 @@ public class ControlEngine {
 					event.setSwingHand(false);
 					event.setCanceled(true);
 				}
-			}
-			
-			LocalPlayerPatch playerpatch = EpicFightCapabilities.getEntityPatch(controlEngine.minecraft.player, LocalPlayerPatch.class);
-			
-			if (playerpatch == null) {
-				return;
 			}
 			
 			if (playerpatch.isVanillaMode() && triggeredAction == MinecraftInputAction.ATTACK_DESTROY) {

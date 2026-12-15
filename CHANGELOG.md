@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The ender dragon's eyes glow again (#2545).
 - Guard and shields now block vex and wither dashes coming from the front (#2057).
 - First person attacks are visible again while gliding with an elytra (#1994).
+- You can dig with weapons again in vanilla mode (#2062).
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.
