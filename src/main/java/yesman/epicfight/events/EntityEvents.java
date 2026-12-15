@@ -442,6 +442,10 @@ public class EntityEvents {
 		if (event.getSlot() != EquipmentSlot.OFFHAND) {
 			if (fromCap != null) {
 				event.getEntity().getAttributes().removeAttributeModifiers(fromCap.getAttributeModifiers(event.getSlot(), entitypatch));
+				
+				if (event.getSlot() == EquipmentSlot.MAINHAND) {
+					event.getEntity().getAttributes().removeAttributeModifiers(fromCap.getAllAttributeModifiers(event.getSlot()));
+				}
 			}
 			
 			if (toCap != null) {

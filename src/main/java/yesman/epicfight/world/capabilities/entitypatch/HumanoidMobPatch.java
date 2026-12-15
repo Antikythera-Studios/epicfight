@@ -1,11 +1,14 @@
 package yesman.epicfight.world.capabilities.entitypatch;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import com.google.common.collect.HashMultimap;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
+import com.google.common.collect.Multimap;
 import com.google.common.collect.Sets;
 import com.mojang.datafixers.util.Pair;
 
@@ -15,6 +18,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
@@ -159,27 +165,41 @@ public abstract class HumanoidMobPatch<T extends PathfinderMob> extends MobPatch
 			if (!from.isEmpty()) {
 				from.getAttributeModifiers(EquipmentSlot.MAINHAND).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get())::removeModifier);
 			}
+			
 			if (!fromCap.isEmpty()) {
-				fromCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get())::removeModifier);
-				fromCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.ARMOR_NEGATION.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get())::removeModifier);
-				fromCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.IMPACT.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT.get())::removeModifier);
-				fromCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.MAX_STRIKES.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES.get())::removeModifier);
+				Multimap<Attribute, AttributeModifier> modifiers = HashMultimap.create(fromCap.getAllAttributeModifiers(EquipmentSlot.MAINHAND));
+				modifiers.putAll(fromCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this));
+				modifiers.get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get())::removeModifier);
+				modifiers.get(EpicFightAttributes.ARMOR_NEGATION.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get())::removeModifier);
+				modifiers.get(EpicFightAttributes.IMPACT.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT.get())::removeModifier);
+				modifiers.get(EpicFightAttributes.MAX_STRIKES.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES.get())::removeModifier);
 			}
 			
 			if (!to.isEmpty()) {
-				to.getAttributeModifiers(EquipmentSlot.MAINHAND).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get())::addTransientModifier);
+				this.replaceModifiers(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get(), to.getAttributeModifiers(EquipmentSlot.MAINHAND).get(Attributes.ATTACK_SPEED));
 			}
+			
 			if (!toCap.isEmpty()) {
-				toCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get())::addTransientModifier);
-				toCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.ARMOR_NEGATION.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get())::addTransientModifier);
-				toCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.IMPACT.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT.get())::addTransientModifier);
-				toCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this).get(EpicFightAttributes.MAX_STRIKES.get()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES.get())::addTransientModifier);
+				Multimap<Attribute, AttributeModifier> modifiers = toCap.getAttributeModifiers(EquipmentSlot.MAINHAND, this);
+				this.replaceModifiers(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get(), modifiers.get(Attributes.ATTACK_SPEED));
+				this.replaceModifiers(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get(), modifiers.get(EpicFightAttributes.ARMOR_NEGATION.get()));
+				this.replaceModifiers(EpicFightAttributes.OFFHAND_IMPACT.get(), modifiers.get(EpicFightAttributes.IMPACT.get()));
+				this.replaceModifiers(EpicFightAttributes.OFFHAND_MAX_STRIKES.get(), modifiers.get(EpicFightAttributes.MAX_STRIKES.get()));
 			}
 		}
 		
 		this.modifyLivingMotionByCurrentItem(false);
 		
 		super.updateHeldItem(fromCap, toCap, from, to, hand);
+	}
+	
+	private void replaceModifiers(Attribute attribute, Collection<AttributeModifier> modifiers) {
+		AttributeInstance attributeInstance = this.original.getAttribute(attribute);
+		
+		modifiers.forEach((modifier) -> {
+			attributeInstance.removeModifier(modifier.getId());
+			attributeInstance.addTransientModifier(modifier);
+		});
 	}
 	
 	public void modifyLivingMotionByCurrentItem(boolean onStartTracking) {
