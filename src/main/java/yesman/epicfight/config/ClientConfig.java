@@ -80,6 +80,7 @@ public class ClientConfig {
 	public static final IntValue LONG_PRESS_COUNTER = BUILDER.defineInRange("ingame.long_press_count", 2, 1, 10);
 	public static final BooleanValue AUTO_SWITCH_CAMERA = BUILDER.define("ingame.camera_auto_switch", () -> false);
 	public static final BooleanValue LOCK_ON_QUICK_SHIFT = BUILDER.define("ingame.camera.lock_on_quick_shift", () -> true);
+	public static final BooleanValue DODGE_BACKWARD_BY_DEFAULT = BUILDER.define("ingame.dodge_backward_by_default", () -> false);
 	public static final EnumValue<KeyConflictResolveScope> KEY_CONFLICT_RESOLVE_SCOPE = BUILDER.defineEnum("ingame.key_conflict_resolve_scope", KeyConflictResolveScope.INTERACTION);
 	public static final EnumValue<PreferenceWork> PREFERENCE_WORK = BUILDER.defineEnum("ingame.preference_work", PreferenceWork.ADAPTIVE);
     public static final EnumValue<CameraPerspectiveToggleMode> CAMERA_PERSPECTIVE_TOGGLE_MODE = BUILDER
@@ -161,6 +162,7 @@ public class ClientConfig {
 	public static int longPressCounter;
 	public static boolean autoSwitchCamera;
 	public static boolean lockOnQuickShift;
+	public static boolean dodgeBackwardByDefault;
 	public static KeyConflictResolveScope keyConflictResolveScope;
 	public static PreferenceWork preferenceWork;
     public static CameraPerspectiveToggleMode cameraPerspectiveToggleMode;
@@ -225,6 +227,7 @@ public class ClientConfig {
 		longPressCounter = LONG_PRESS_COUNTER.get();
 		autoSwitchCamera = AUTO_SWITCH_CAMERA.get();
 		lockOnQuickShift = LOCK_ON_QUICK_SHIFT.get();
+		dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get();
 		
 		keyConflictResolveScope = KEY_CONFLICT_RESOLVE_SCOPE.get();
 		preferenceWork = PREFERENCE_WORK.get();
@@ -342,6 +345,9 @@ public class ClientConfig {
 		if (lockOnQuickShift != LOCK_ON_QUICK_SHIFT.get())
 			saveWorks.add(() -> LOCK_ON_QUICK_SHIFT.set(lockOnQuickShift));
 		
+		if (dodgeBackwardByDefault != DODGE_BACKWARD_BY_DEFAULT.get())
+			saveWorks.add(() -> DODGE_BACKWARD_BY_DEFAULT.set(dodgeBackwardByDefault));
+		
 		if (keyConflictResolveScope != KEY_CONFLICT_RESOLVE_SCOPE.get())
 			saveWorks.add(() -> KEY_CONFLICT_RESOLVE_SCOPE.set(keyConflictResolveScope));
 		
@@ -448,6 +454,7 @@ public class ClientConfig {
 		if (longPressCounter != LONG_PRESS_COUNTER.get()) LONG_PRESS_COUNTER.set(longPressCounter);
 		if (autoSwitchCamera != AUTO_SWITCH_CAMERA.get()) AUTO_SWITCH_CAMERA.set(autoSwitchCamera);
 		if (lockOnQuickShift != LOCK_ON_QUICK_SHIFT.get()) LOCK_ON_QUICK_SHIFT.set(lockOnQuickShift);
+		if (dodgeBackwardByDefault != DODGE_BACKWARD_BY_DEFAULT.get()) DODGE_BACKWARD_BY_DEFAULT.set(dodgeBackwardByDefault);
 		if (keyConflictResolveScope != KEY_CONFLICT_RESOLVE_SCOPE.get()) KEY_CONFLICT_RESOLVE_SCOPE.set(keyConflictResolveScope);
 		if (preferenceWork != PREFERENCE_WORK.get()) PREFERENCE_WORK.set(preferenceWork);
         if (cameraPerspectiveToggleMode != CAMERA_PERSPECTIVE_TOGGLE_MODE.get()) { CAMERA_PERSPECTIVE_TOGGLE_MODE.set(cameraPerspectiveToggleMode); CAMERA_PERSPECTIVE_TOGGLE_MODE.save(); }

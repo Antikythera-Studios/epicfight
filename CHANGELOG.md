@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [20.15.3] - 2026-12-14
+### Added
+- Option to dodge backward when no direction is held (#2582).
+
 ### Fixed
 - Legs stay bent and on the ground while attacking and moving (#2624).
 - Holding the use key no longer spams item use with guard skills (#2550).

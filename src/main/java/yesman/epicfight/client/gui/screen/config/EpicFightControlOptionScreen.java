@@ -184,6 +184,22 @@ public class EpicFightControlOptionScreen extends EpicFightOptionSubScreen {
 		this.optionsList.addSmall(itemPreferenceButton, preferenceWorkButton);
 		buttonHeight += 24;
 		
+		Button dodgeBackwardButton =
+			Button.builder(
+				Component.translatable(EpicFightMod.format("gui.%s.dodge_backward_by_default." + (ClientConfig.dodgeBackwardByDefault ? "on" : "off"))),
+				button -> {
+					ClientConfig.dodgeBackwardByDefault = !ClientConfig.dodgeBackwardByDefault;
+					button.setMessage(Component.translatable(EpicFightMod.format("gui.%s.dodge_backward_by_default." + (ClientConfig.dodgeBackwardByDefault ? "on" : "off"))));
+				}
+			)
+			.pos(this.width / 2 - 165, this.height / 4 + buttonHeight)
+			.size(160, 20)
+			.tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.dodge_backward_by_default.tooltip"))))
+			.build();
+		
+		this.optionsList.addSmall(dodgeBackwardButton, null);
+		buttonHeight += 24;
+		
 		this.addWidget(this.optionsList);
 	}
 	
