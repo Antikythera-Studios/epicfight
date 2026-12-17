@@ -73,6 +73,7 @@ import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.IForgeRegistry;
@@ -129,6 +130,7 @@ import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.provider.EntityPatchProvider;
 import yesman.epicfight.world.capabilities.provider.ExtraEntryProvider;
 import yesman.epicfight.world.damagesource.StunType;
+import yesman.epicfight.world.entity.EpicFightEntities;
 
 public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	public static final Component GUI_EXPORT = Component.translatable("gui.epicfight.export");
@@ -2218,7 +2220,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				tag.putString("preset", EntityType.getKey(entityType).toString());
 			}
 			
-			this.rearrangeComponents(false, entityType == null ? false : true, tag.getBoolean("isHumanoid"));
+			this.rearrangeComponents(tag, false, entityType == null ? false : true, tag.getBoolean("isHumanoid"));
 			
 			if (entityType == null) {
 				this.bindTag(tag);
@@ -2232,7 +2234,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			boolean preset = tag.contains("preset", Tag.TAG_STRING) && !StringUtil.isNullOrEmpty(tag.getString("preset"));
 			boolean isHumanoid = tag.getBoolean("isHumanoid");
 			
-			this.rearrangeComponents(value, preset, isHumanoid);
+			this.rearrangeComponents(tag, value, preset, isHumanoid);
 			
 			if (!value) {
 				this.bindTag(tag);
@@ -2245,9 +2247,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			CompoundTag tag = this.packList.get(this.packListGrid.getRowposition()).getValue();
 			tag.putBoolean("isHumanoid", value);
 			
-			this.rearrangeComponents(false, false, value);
+			this.rearrangeComponents(tag, false, false, value);
 			this.bindTag(tag);
 		};
+		
+		private final ResizableEditBox bloodColorR = this.createBloodColorBox("r");
+		private final ResizableEditBox bloodColorG = this.createBloodColorBox("g");
+		private final ResizableEditBox bloodColorB = this.createBloodColorBox("b");
+		private final ColorPreviewWidget bloodColorPreview = new ColorPreviewWidget(0, 12, 0, 12, HorizontalSizing.LEFT_WIDTH, null, Component.translatable("datapack_edit.mob_patch.blood_color"));
 		
 		private final Map<String, ParameterEditor> attributeEditors = Maps.newLinkedHashMap();
 		
@@ -2256,7 +2263,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		public MobCapabilityTab() {
 			super(Component.translatable(EpicFightMod.format("gui.%s.tab.datapack.mob_patch")), MobPatchReloadListener.DIRECTORY, ForgeRegistries.ENTITY_TYPES, (entityType) -> {
-				return entityType.getCategory() != MobCategory.MISC && entityType != EntityType.ENDER_DRAGON;
+				return entityType != EntityType.PLAYER && entityType != EntityType.ARMOR_STAND && entityType != EntityType.ENDER_DRAGON && entityType != EpicFightEntities.DODGE_LOCATION_INDICATOR.get() && (entityType.getCategory() != MobCategory.MISC || DefaultAttributes.hasSupplier(entityType));
 			});
 			
 			this.inputComponentsList = new InputComponentList<>(DatapackEditScreen.this, 0, 0, 0, 0, 30) {
@@ -2271,7 +2278,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					boolean isHumanoid = tag.getBoolean("isHumanoid");
 					
-					MobCapabilityTab.this.rearrangeComponents(disabled, preset, isHumanoid);
+					MobCapabilityTab.this.rearrangeComponents(tag, disabled, preset, isHumanoid);
 					this.setComponentsActive(true);
 					
 					if (preset) {
@@ -2353,7 +2360,58 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.attributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), stunArmorBox));
 		}
 		
-		private void rearrangeComponents(boolean disable, boolean usePreset, boolean isHumanoid) {
+		private ResizableEditBox createBloodColorBox(String channel) {
+			ResizableEditBox editBox = new ResizableEditBox(font, 0, 26, 0, 15, Component.translatable("datapack_edit.item_capability.trail.color." + channel), HorizontalSizing.LEFT_WIDTH, null);
+			editBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || (ParseUtil.isParsable(context, Integer::parseInt) && ParseUtil.parseOrGet(context, Integer::parseInt, 0) < 256));
+			
+			return editBox;
+		}
+		
+		private void updateBloodColor() {
+			CompoundTag tag = this.packList.get(this.packListGrid.getRowposition()).getValue();
+			ListTag rgb = new ListTag();
+			
+			for (ResizableEditBox editBox : List.of(this.bloodColorR, this.bloodColorG, this.bloodColorB)) {
+				rgb.add(IntTag.valueOf(ParseUtil.parseOrGet(editBox.getValue(), Integer::valueOf, 0)));
+			}
+			
+			if (this.bloodColorR.getValue().isEmpty() && this.bloodColorG.getValue().isEmpty() && this.bloodColorB.getValue().isEmpty()) {
+				tag.remove("blood_color");
+			} else {
+				tag.put("blood_color", rgb);
+			}
+			
+			this.bloodColorPreview.setColor(rgb.getInt(0), rgb.getInt(1), rgb.getInt(2));
+		}
+		
+		private static String getBloodColor(CompoundTag tag, int channel) {
+			ListTag rgb = tag.getList("blood_color", Tag.TAG_INT);
+			return rgb.size() == 3 ? String.valueOf(rgb.getInt(channel)) : "";
+		}
+		
+		private void addBloodColorRow(CompoundTag tag) {
+			Screen parentScreen = DatapackEditScreen.this;
+			ScreenRectangle screen = getRectangle();
+			ListTag rgb = tag.getList("blood_color", Tag.TAG_INT);
+			this.bloodColorPreview.setColor(rgb.getInt(0), rgb.getInt(1), rgb.getInt(2));
+			
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.blood_color"));
+			this.inputComponentsList.addComponentCurrentRow(this.bloodColorPreview.relocateX(screen, this.inputComponentsList.nextStart(5)));
+			
+			int channel = 0;
+			
+			for (ResizableEditBox editBox : List.of(this.bloodColorR, this.bloodColorG, this.bloodColorB)) {
+				editBox._setResponder(null);
+				editBox._setValue(getBloodColor(tag, channel));
+				editBox._setResponder((input) -> this.updateBloodColor());
+				
+				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 8, 0, 15, HorizontalSizing.LEFT_WIDTH, null, Component.literal("RGB".charAt(channel++) + ": ")));
+				this.inputComponentsList.addComponentCurrentRow(editBox.relocateX(screen, this.inputComponentsList.nextStart(3)));
+			}
+		}
+		
+		private void rearrangeComponents(CompoundTag tag, boolean disable, boolean usePreset, boolean isHumanoid) {
 			Screen parentScreen = DatapackEditScreen.this;
 			final ScreenRectangle screen = getRectangle();
 			
@@ -2367,11 +2425,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.inputComponentsList.newRow();
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.disabled"));
 				this.inputComponentsList.addComponentCurrentRow(this.disableCheckBox.relocateX(screen, this.inputComponentsList.nextStart(5)));
+				this.addBloodColorRow(tag);
 			} else if (usePreset) {
 				this.inputComponentsList.newRow();
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.preset"));
 				this.inputComponentsList.addComponentCurrentRow(this.presetCombo.relocateX(screen, this.inputComponentsList.nextStart(5)));
 				this.presetCombo._setResponder(this.presetResponder);
+				this.addBloodColorRow(tag);
 			} else {
 				this.disableCheckBox._setResponder(null);
 				this.disableCheckBox._setValue(false);
@@ -2385,6 +2445,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.preset"));
 				this.inputComponentsList.addComponentCurrentRow(this.presetCombo.relocateX(screen, this.inputComponentsList.nextStart(5)));
 				this.presetCombo._setResponder(this.presetResponder);
+				this.addBloodColorRow(tag);
 				
 				this.inputComponentsList.newRow();
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.model"));
@@ -2646,6 +2707,9 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.inputComponentsList.setDataBindingComponenets(new Object[] {
 				false,
 				EntityType.byString(tag.getString("preset")).orElse(null),
+				getBloodColor(tag, 0),
+				getBloodColor(tag, 1),
+				getBloodColor(tag, 2),
 				DatapackEditScreen.getMesh(tag.getString("model")),
 				DatapackEditScreen.getArmature(tag.getString("armature")),
 				StringUtil.isNullOrEmpty(tag.getString("renderer")) ? null : ResourceLocation.parse(tag.getString("renderer")),
@@ -2742,6 +2806,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
 				try {
 					CompoundTag packCompound = packEntry.getValue().copy();
+					Tag bloodColor = packCompound.get("blood_color");
 					
 					if (packCompound.getBoolean("disabled")) {
 						packCompound.tags.clear();
@@ -2750,8 +2815,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						String preset = packCompound.getString("preset");
 						packCompound.tags.clear();
 						packCompound.putString("preset", preset);
+					} else if (MobPatchReloadListener.isBloodColorOnly(packCompound)) {
+						packCompound.tags.clear();
 					} else {
 						packCompound.remove("disabled");
+					}
+					
+					if (bloodColor != null) {
+						packCompound.put("blood_color", bloodColor);
 					}
 					
 					if (packCompound.getBoolean("isHumanoid")) {

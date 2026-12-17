@@ -27,6 +27,7 @@ import yesman.epicfight.client.particle.AirBurstParticle;
 import yesman.epicfight.client.particle.AnimationTrailParticle;
 import yesman.epicfight.client.particle.AshDirectionalParticle;
 import yesman.epicfight.client.particle.BladeRushParticle;
+import yesman.epicfight.client.particle.BloodCutParticle;
 import yesman.epicfight.client.particle.BloodParticle;
 import yesman.epicfight.client.particle.CatharsisParticle;
 import yesman.epicfight.client.particle.CutParticle;
@@ -70,6 +71,7 @@ public class ClientModBusEvent {
     	event.registerSpriteSet(EpicFightParticles.DUST_CONTRACTIVE.get(), DustParticle.ContractiveDustProvider::new);
     	event.registerSpecial(EpicFightParticles.EVISCERATE.get(), new EviscerateParticle.Provider());
     	event.registerSpriteSet(EpicFightParticles.BLOOD.get(), BloodParticle.Provider::new);
+    	event.registerSpriteSet(EpicFightParticles.BLOOD_CUT.get(), BloodCutParticle.Provider::new);
     	event.registerSpriteSet(EpicFightParticles.BLADE_RUSH_SKILL.get(), BladeRushParticle.Provider::new);
     	event.registerSpecial(EpicFightParticles.GROUND_SLAM.get(), new GroundSlamParticle.Provider());
     	event.registerSpriteSet(EpicFightParticles.BREATH_FLAME.get(), EnderParticle.BreathFlameProvider::new);

@@ -663,6 +663,8 @@
 	"datapack_edit.mob_patch.hit_sound.tooltip": "Defines a hit sound when an entity holds nothing in hands\n(optional)",
 	"datapack_edit.mob_patch.hit_particle": "Hit Particle",
 	"datapack_edit.mob_patch.hit_particle.tooltip": "Defines a hit particle when an entity holds nothing in hands\n(optional)",
+	"datapack_edit.mob_patch.blood_color": "Blood Color",
+	"datapack_edit.mob_patch.blood_color.tooltip": "Defines the blood color of an entity. If nothing else is set, the entity keeps its current patch\n(optional)",
 	"datapack_edit.mob_patch.attributes": "Attributes",
 	"datapack_edit.mob_patch.attributes.tooltip": "Defines attributes of an entity\n(mandatory)",
 	"datapack_edit.mob_patch.default_livingmotions": "Living Animations",

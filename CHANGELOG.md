@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Option to dodge backward when no direction is held (#2582).
 - Option to pick your own color for charged weapon skill icons (#2595).
 - Seven skill books that had no source, like Meteor Slam and Revelation, now drop from bosses, mobs and chests (#1536).
+- Mobs now have their own blood color, like purple for endermen and green for zombies.
+  You can set it for any mob, even from other mods, in the datapack editor (#1474).
 
 ### Changed
 - Weapon skill icons are gray while charging and show their own colors when ready (#2595).

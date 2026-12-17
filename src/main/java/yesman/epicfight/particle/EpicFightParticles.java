@@ -12,6 +12,7 @@ public class EpicFightParticles {
 	
 	public static final RegistryObject<SimpleParticleType> ASH_DIRECTIONAL = PARTICLES.register("ash_directional", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> BLOOD = PARTICLES.register("blood", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> BLOOD_CUT = PARTICLES.register("blood_cut", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> CATHARSIS = PARTICLES.register("catharsis", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> CUT = PARTICLES.register("cut", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> DUST_EXPANSIVE = PARTICLES.register("dust_expansive", () -> new SimpleParticleType(true));
@@ -34,7 +35,7 @@ public class EpicFightParticles {
 	
 	public static final RegistryObject<HitParticleType> AIR_BURST = PARTICLES.register("air_burst", () -> new HitParticleType(true, HitParticleType.MIDDLE_OF_ENTITIES, HitParticleType.ATTACKER_Y_ROTATION));
 	public static final RegistryObject<HitParticleType> HIT_BLUNT = PARTICLES.register("hit_blunt", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
-	public static final RegistryObject<HitParticleType> HIT_BLADE = PARTICLES.register("hit_blade", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
-	public static final RegistryObject<HitParticleType> EVISCERATE = PARTICLES.register("eviscerate", () -> new HitParticleType(true, HitParticleType.CENTER_OF_TARGET, HitParticleType.ATTACKER_XY_ROTATION));
+	public static final RegistryObject<HitParticleType> HIT_BLADE = PARTICLES.register("hit_blade", () -> new BloodHitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
+	public static final RegistryObject<HitParticleType> EVISCERATE = PARTICLES.register("eviscerate", () -> new BloodHitParticleType(true, HitParticleType.CENTER_OF_TARGET, HitParticleType.ATTACKER_XY_ROTATION));
 	public static final RegistryObject<HitParticleType> BLADE_RUSH_SKILL = PARTICLES.register("blade_rush", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
 }
