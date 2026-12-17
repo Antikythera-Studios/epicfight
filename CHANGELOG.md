@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Option to dodge backward when no direction is held (#2582).
 - Option to pick your own color for charged weapon skill icons (#2595).
+- Seven skill books that had no source, like Meteor Slam and Revelation, now drop from bosses, mobs and chests (#1536).
 
 ### Changed
 - Weapon skill icons are gray while charging and show their own colors when ready (#2595).
@@ -58,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Vengeance sound no longer plays twice (#2566).
 - Fixed blocks turning gray when looking at them with shaders (#2126).
 - Skill books and uchigatanas no longer show up twice as often as intended in chests.
+- The ender dragon's skill books fall on the ground when your inventory is full.
 
 ### For Devs
 - Removed the unused Blooming effect leftovers and `EpicFightPotions`.

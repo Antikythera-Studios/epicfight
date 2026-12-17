@@ -69,6 +69,7 @@ import yesman.epicfight.gameasset.EpicFightSkills;
 import yesman.epicfight.gameasset.EpicFightSounds;
 import yesman.epicfight.network.EntityPairingPacketTypes;
 import yesman.epicfight.network.server.SPEntityPairingPacket;
+import yesman.epicfight.skill.Skill;
 import yesman.epicfight.world.capabilities.entitypatch.MobPatch;
 import yesman.epicfight.world.capabilities.entitypatch.boss.BossPatch;
 import yesman.epicfight.world.damagesource.StunType;
@@ -339,21 +340,19 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		super.onDeath(event);
 
 		for (Player player : this.contributors.keySet()) {
-			ItemStack skillbook = new ItemStack(EpicFightItems.SKILLBOOK.get());
-			ItemStack modified = SetSkillFunction.builder(EpicFightSkills.DEMOLITION_LEAP.getRegistryName().toString())
-				.build()
-				.apply(skillbook,
-					new LootContext.Builder(
-						new LootParams.Builder(((ServerPlayer)player).serverLevel())
-							.withParameter(LootContextParams.THIS_ENTITY, this.original)
-							.withParameter(LootContextParams.ORIGIN, player.position())
-							.create(LootContextParamSets.ADVANCEMENT_ENTITY)
-					)
-					.create(null)
-				);
+			LootContext lootContext = new LootContext.Builder(
+				new LootParams.Builder(((ServerPlayer)player).serverLevel())
+					.withParameter(LootContextParams.THIS_ENTITY, this.original)
+					.withParameter(LootContextParams.ORIGIN, player.position())
+					.create(LootContextParamSets.ADVANCEMENT_ENTITY)
+			).create(null);
 			
-			if (!modified.is(Items.AIR)) {
-				player.addItem(modified);
+			for (Skill skill : List.of(EpicFightSkills.DEMOLITION_LEAP, EpicFightSkills.METEOR_STRIKE)) {
+				ItemStack skillbook = SetSkillFunction.builder(skill.getRegistryName().toString()).build().apply(new ItemStack(EpicFightItems.SKILLBOOK.get()), lootContext);
+				
+				if (!skillbook.is(Items.AIR) && !player.addItem(skillbook)) {
+					player.drop(skillbook, false);
+				}
 			}
 		}
 	}

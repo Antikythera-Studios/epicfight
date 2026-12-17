@@ -177,6 +177,13 @@ public class EpicFightLootTables {
     				"epicfight:phantom_ascent"
     			))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
     		.build());
+    		
+    		event.getTable().addPool(LootPool.lootPool().when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.2F))
+    			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+    				"epicfight:adrenaline_fiend",
+    				"epicfight:catharsis"
+    			)))
+    		.build());
     	}
     	
     	if (event.getName().equals(BuiltInLootTables.BASTION_OTHER)) {
@@ -193,6 +200,13 @@ public class EpicFightLootTables {
     				"epicfight:roll",
     				"epicfight:phantom_ascent"
     			))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
+    		.build());
+    		
+    		event.getTable().addPool(LootPool.lootPool().when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.2F))
+    			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+    				"epicfight:vengeance",
+    				"epicfight:bonebreaker"
+    			)))
     		.build());
     	}
     }

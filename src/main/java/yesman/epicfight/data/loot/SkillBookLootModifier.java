@@ -194,6 +194,11 @@ public class SkillBookLootModifier extends LootModifier {
 			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
 					"epicfight:death_harvest",
 					"epicfight:emergency_escape"
+			)))).withPool(
+			LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+					"epicfight:adrenaline_fiend",
+					"epicfight:catharsis"
 			)))
     	));
 		lootTableRegistryEvent.put(EntityType.PIGLIN, LootTable.lootTable().withPool(
@@ -213,6 +218,11 @@ public class SkillBookLootModifier extends LootModifier {
 					"epicfight:parrying",
 					"epicfight:endurance",
 					"epicfight:impact_guard"
+			)))).withPool(
+			LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+					"epicfight:vengeance",
+					"epicfight:bonebreaker"
 			)))
     	));
 		lootTableRegistryEvent.put(EntityType.ZOMBIFIED_PIGLIN, LootTable.lootTable().withPool(
@@ -236,10 +246,20 @@ public class SkillBookLootModifier extends LootModifier {
 					0.75F, "epicfight:death_harvest"
 			)))
     	));
+		lootTableRegistryEvent.put(EntityType.ELDER_GUARDIAN, LootTable.lootTable().withPool(
+			LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.1F * dropChanceModifier))
+			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+					"epicfight:adaptive_skin"
+			)))
+    	));
 		lootTableRegistryEvent.put(EntityType.WITHER, LootTable.lootTable().withPool(
 			LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
 			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
 					"epicfight:death_harvest"
+			)))).withPool(
+			LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+			.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+					"epicfight:revelation"
 			)))
     	));
 		
