@@ -594,6 +594,10 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	
 	@OnlyIn(Dist.CLIENT)
 	public static void processServerPacket(SPDatapackSync packet) {
+		if (Minecraft.getInstance().hasSingleplayerServer()) {
+			return;
+		}
+		
 		for (CompoundTag tag : packet.getTags()) {
 			boolean disabled = false;
 			
