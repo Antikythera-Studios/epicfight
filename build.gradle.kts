@@ -144,7 +144,7 @@ repositories {
     strictMaven("https://echoellet.github.io/Controlify/", null, "dev.echoellet")
 
     flatDir {
-        dir("./libs")
+        dir("gradle/libs")
     }
     mavenCentral()
 }
@@ -255,69 +255,7 @@ val apiSourcesJar: TaskProvider<Jar> = tasks.register<Jar>("apiSourcesJar") {
     }
 }
 
-val TaskContainer.jar: TaskProvider<Jar>
-    get() = named<Jar>("jar")
-
-publishMods {
-    val readme: File = project.file("CHANGELOG.md")
-    val readmeContent: String = readme.readText()
-
-    val pattern: Regex = """(?s)## \[$mod_version\] - \d{4}-\d{2}-\d{2}\R(.*?)(?=\R### For Devs|\R## \[.*?\] |\Z)""".toRegex()
-    val matchResult: MatchResult = pattern.find(readmeContent) ?: throw RuntimeException("No changelog found for version $mod_version in CHANGELOG.md file")
-
-    val latestChangelog: String = matchResult.groupValues[1]
-    dryRun = false
-
-    changelog.set("""
-        |$latestChangelog
-        |
-        |**Tested against:**
-        |- **Forge:** $forge_version
-        |- **Minecraft:** $minecraft_version
-    """.trimMargin().trim())
-
-    // The name of the mod loader
-    modLoaders.add("forge")
-
-    // Type of the release: ALPHA, BETA, STABLE
-    type = BETA
-
-    // The name of the file appeared in publishing websites
-    displayName = getFullModVersion()
-
-    file.set(tasks.named<Jar>("reobfJar").flatMap { it.archiveFile })
-    additionalFiles.from(tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile }, apiJar, apiSourcesJar)
-
-    // Curseforge publishing info
-    curseforge {
-        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-        projectId = "405076"
-        minecraftVersions.add("1.20.1")
-        clientRequired = true
-        serverRequired = true
-        projectSlug = "epic-fight-mod"
-    }
-    // Modrinth publishing info
-    modrinth {
-        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
-        projectId = "vu3NZ5Ma"
-        minecraftVersions.add("1.20.1")
-    }
-    // Discord webhook and notification settings
-    discord {
-        webhookUrl = providers.environmentVariable("DISCORD_WEBHOOK")
-        dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
-        username = "Update Notification"
-        avatarUrl = "https://i.imgur.com/FrxDviN.png"
-        content = changelog.map { "<@&1074034800849059930>\n# Epic Fight ${mod_version} is out!\nMinecraft version: ${minecraft_version}\nForge version: ${forge_version}\n" + latestChangelog }
-
-        style {
-            look = "MODERN"
-            link = "EMBED"
-            thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/epicfight/1.20.1/icon.png"
-        }
-    }
-}
+apply(from = "gradle/publishing.gradle")
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"

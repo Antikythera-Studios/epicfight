@@ -1,0 +1,81 @@
+def releaseVersion = "${mod_version}-mc${minecraft_version}-forge".toString()
+def changelogUrl = "https://github.com/Antikythera-Studios/epicfight/blob/${minecraft_version}/CHANGELOG.md".toString()
+def discordLimit = 2000
+
+def findChangelog = {
+    def text = rootProject.file("CHANGELOG.md").getText("UTF-8")
+    def matcher = text =~ /(?s)## \[\Q${mod_version}\E\] - \d{4}-\d{2}-\d{2}\R(.*?)(?=\R### For Devs|\R## \[.*?\] |\Z)/
+
+    if (!matcher.find()) {
+        throw new GradleException("No changelog found for version ${mod_version} in CHANGELOG.md file")
+    }
+
+    return matcher.group(1).trim()
+}
+
+def shorten = { String text, int limit ->
+    if (text.length() <= limit) return text
+
+    def footer = "\n\n[See the full changelog](<${changelogUrl}>)".toString()
+    def result = new StringBuilder()
+
+    for (String entry : text.split(/\n(?! )/)) {
+        if (result.length() + entry.length() + 1 + footer.length() > limit) break
+        result.append(entry).append("\n")
+    }
+
+    return result.toString().trim() + footer
+}
+
+def latestChangelog = findChangelog()
+
+publishMods {
+    dryRun = providers.gradleProperty("publishDryRun").map { it.toBoolean() }.orElse(false)
+    type = BETA
+    displayName = releaseVersion
+    modLoaders.add("forge")
+
+    changelog = """${latestChangelog}
+
+**Tested against:**
+- **Forge:** ${forge_version}
+- **Minecraft:** ${minecraft_version}""".toString()
+
+    file = tasks.named("reobfJar").flatMap { it.archiveFile }
+    additionalFiles.from(
+        tasks.named("sourcesJar").flatMap { it.archiveFile },
+        tasks.named("apiJar"),
+        tasks.named("apiSourcesJar")
+    )
+
+    curseforge {
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        projectId = "405076"
+        projectSlug = "epic-fight-mod"
+        minecraftVersions.add(minecraft_version)
+        clientRequired = true
+        serverRequired = true
+    }
+
+    modrinth {
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        projectId = "vu3NZ5Ma"
+        minecraftVersions.add(minecraft_version)
+    }
+
+    discord {
+        webhookUrl = providers.environmentVariable("DISCORD_WEBHOOK")
+        dryRunWebhookUrl = providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK")
+        username = "Update Notification"
+        avatarUrl = "https://i.imgur.com/FrxDviN.png"
+
+        def header = "<@&1074034800849059930>\n# Epic Fight ${mod_version} is out!\nMinecraft version: ${minecraft_version}\nForge version: ${forge_version}\n".toString()
+        content = header + shorten(latestChangelog, discordLimit - header.length())
+
+        style {
+            look = "MODERN"
+            link = "EMBED"
+            thumbnailUrl = "https://raw.githubusercontent.com/Antikythera-Studios/epicfight/1.20.1/icon.png"
+        }
+    }
+}
