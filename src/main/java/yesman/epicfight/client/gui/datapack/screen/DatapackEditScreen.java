@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -131,6 +132,7 @@ import yesman.epicfight.world.damagesource.StunType;
 
 public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	public static final Component GUI_EXPORT = Component.translatable("gui.epicfight.export");
+	private static final Pattern NUMBER_ARRAY = Pattern.compile("\\[\\s+(-?\\d[^\\[\\]{}\"]*?)\\s+\\]");
 	private static DatapackEditScreen workingPackScreen;
 	
 	public static DatapackEditScreen getCurrentScreen() {
@@ -714,8 +716,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			root.add("constructor", constructorInfo);
 			root.add("animation", animation.getRawAnimationJson());
 			
+			byte[] animationBytes = NUMBER_ARRAY.matcher(gson.toJson(root)).replaceAll(match -> "[" + match.group(1).replaceAll("\\s+", " ") + "]").getBytes();
+			
 			out.putNextEntry(asResource);
-			out.write(gson.toJson(root).getBytes());
+			out.write(animationBytes);
 			out.closeEntry();
 			
 			if (animation.getPropertiesJson().size() > 0) {
@@ -725,7 +729,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			}
 			
 			out.putNextEntry(asData);
-			out.write(gson.toJson(root).getBytes());
+			out.write(animationBytes);
 			out.closeEntry();
 		}
 	}

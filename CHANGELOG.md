@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - You can attack while riding any saddled mount, like pigs and striders (#2561).
 - Worlds load much faster in big modpacks with lots of loot tables (#2609).
 - Mobs given Epic Fight's custom renderer are no longer see-through or black with shaders (#1921).
+- Animations exported from the datapack editor are no longer twice the size (#2321).
 - Holding the use key no longer spams item use with guard skills (#2550).
 - Fixed a freeze caused by empty looping animations (#2625).
 - Unbound Epic Fight keys no longer spam GL errors in the log (#2558).
