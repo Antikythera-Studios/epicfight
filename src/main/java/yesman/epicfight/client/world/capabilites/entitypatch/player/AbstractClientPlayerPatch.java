@@ -77,7 +77,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 			if (original.isFallFlying() || original.isAutoSpinAttack()) {
 				currentLivingMotion = LivingMotions.FLY;
 			} else if (original.getVehicle() != null) {
-				if (original.getVehicle() instanceof PlayerRideableJumping)
+				if (original.getVehicle() instanceof PlayerRideableJumping || this.isOnDriveableMount())
 					currentLivingMotion = LivingMotions.MOUNT;
 				else
 					currentLivingMotion = LivingMotions.SIT;

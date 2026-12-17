@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Legs stay bent and on the ground while attacking and moving (#2624).
+- You can attack while riding any saddled mount, like pigs and striders (#2561).
 - Holding the use key no longer spams item use with guard skills (#2550).
 - Fixed a freeze caused by empty looping animations (#2625).
 - Unbound Epic Fight keys no longer spam GL errors in the log (#2558).
