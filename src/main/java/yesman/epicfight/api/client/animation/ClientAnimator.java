@@ -18,6 +18,8 @@ import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.AnimationPlayer;
 import yesman.epicfight.api.animation.Animator;
@@ -44,6 +46,10 @@ import yesman.epicfight.network.common.AnimatorControlPacket;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public class ClientAnimator extends Animator {
+	private static final float MIN_WALK_SPEED = 0.05F;
+	private static final float LEG_WEIGHT_STEP = 0.2F;
+	private static final float GROUND_WEIGHT_STEP = 0.5F;
+	
 	public static Animator getAnimator(LivingEntityPatch<?> entitypatch) {
 		return entitypatch.isLogicalClient() ? new ClientAnimator(entitypatch) : ServerAnimator.getAnimator(entitypatch);
 	}
@@ -55,6 +61,10 @@ public class ClientAnimator extends Animator {
 	private LivingMotion currentMotion;
 	private LivingMotion currentCompositeMotion;
 	private boolean hardPaused;
+	private float livingLegWeight;
+	private float livingLegWeightO;
+	private float groundedWeight;
+	private float groundedWeightO;
 	
 	public ClientAnimator(LivingEntityPatch<?> entitypatch) {
 		this(entitypatch, Layer.BaseLayer::new);
@@ -207,6 +217,7 @@ public class ClientAnimator extends Animator {
 			return;
 		}
 		
+		this.updateLegWeights();
 		this.baseLayer.update(this.entitypatch);
 		
 		if (this.baseLayer.animationPlayer.isEnd() && this.baseLayer.nextAnimation == null && this.currentMotion != LivingMotions.DEATH) {
@@ -248,6 +259,28 @@ public class ClientAnimator extends Animator {
 		
 		this.currentMotion = this.entitypatch.currentLivingMotion;
 		this.currentCompositeMotion = this.entitypatch.currentCompositeMotion;
+	}
+	
+	private void updateLegWeights() {
+		LivingEntity entity = this.entitypatch.getOriginal();
+		boolean grounded = entity.onGround() && !entity.isPassenger() && !entity.isVisuallySwimming();
+		boolean floating = entity.isPassenger() || entity.isInWater() || entity.onClimbable() || entity.isFallFlying() || entity instanceof Player player && player.getAbilities().flying;
+		boolean followLivingMotion = grounded ? entity.walkAnimation.speed() > MIN_WALK_SPEED : floating;
+		
+		this.livingLegWeightO = this.livingLegWeight;
+		this.groundedWeightO = this.groundedWeight;
+		this.livingLegWeight = Mth.approach(this.livingLegWeight, followLivingMotion ? 1.0F : 0.0F, LEG_WEIGHT_STEP);
+		this.groundedWeight = Mth.approach(this.groundedWeight, grounded ? 1.0F : 0.0F, GROUND_WEIGHT_STEP);
+	}
+	
+	/// How much the legs follow the living motion over the action being played
+	public float getLivingLegWeight(float partialTick) {
+		return Mth.lerp(partialTick, this.livingLegWeightO, this.livingLegWeight);
+	}
+	
+	/// How much the feet are bound to the ground
+	public float getGroundedWeight(float partialTick) {
+		return Mth.lerp(partialTick, this.groundedWeightO, this.groundedWeight);
 	}
 	
 	@Override

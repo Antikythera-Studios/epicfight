@@ -24,7 +24,19 @@ public class JointMaskEntry {
 		JointMask.of("Elbow_L"), JointMask.of("Tool_L")
 	);
 	
-	public static final JointMaskEntry BASIC_ATTACK_MASK = JointMaskEntry.builder().defaultMask(JointMaskEntry.BIPED_UPPER_JOINTS_WITH_ROOT).create();
+	public static final JointMaskSet BIPED_JOINTS_WITH_ADAPTIVE_LEGS = JointMaskSet.of(
+		JointMask.of("Root", JointMask.ADAPT_LEGS), JointMask.of("Torso"),
+		JointMask.of("Thigh_R"), JointMask.of("Leg_R"), JointMask.of("Knee_R"),
+		JointMask.of("Thigh_L"), JointMask.of("Leg_L"), JointMask.of("Knee_L"),
+		JointMask.of("Chest"), JointMask.of("Head"),
+		JointMask.of("Shoulder_R"), JointMask.of("Arm_R"),
+		JointMask.of("Hand_R"), JointMask.of("Elbow_R"),
+		JointMask.of("Tool_R"), JointMask.of("Shoulder_L"),
+		JointMask.of("Arm_L"), JointMask.of("Hand_L"),
+		JointMask.of("Elbow_L"), JointMask.of("Tool_L")
+	);
+	
+	public static final JointMaskEntry BASIC_ATTACK_MASK = JointMaskEntry.builder().defaultMask(JointMaskEntry.BIPED_JOINTS_WITH_ADAPTIVE_LEGS).create();
 	
 	private final Map<LivingMotion, JointMaskSet> masks = Maps.newHashMap();
 	private final JointMaskSet defaultMask;

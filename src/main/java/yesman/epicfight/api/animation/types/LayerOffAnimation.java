@@ -2,6 +2,8 @@ package yesman.epicfight.api.animation.types;
 
 import java.util.Optional;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -20,6 +22,7 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 public class LayerOffAnimation extends DynamicAnimation implements AnimationAccessor<LayerOffAnimation> {
 	private AssetAccessor<? extends DynamicAnimation> lastAnimation;
 	private Pose lastPose;
+	private JointMaskEntry lastJointMask;
 	private final Priority layerPriority;
 	
 	public LayerOffAnimation(Priority layerPriority) {
@@ -49,12 +52,17 @@ public class LayerOffAnimation extends DynamicAnimation implements AnimationAcce
 	
 	@Override
 	public Optional<JointMaskEntry> getJointMaskEntry(LivingEntityPatch<?> entitypatch, boolean useCurrentMotion) {
-		return this.lastAnimation.get().getJointMaskEntry(entitypatch, useCurrentMotion);
+		return this.lastJointMask != null ? Optional.of(this.lastJointMask) : this.lastAnimation.get().getJointMaskEntry(entitypatch, useCurrentMotion);
 	}
 	
 	@Override
 	public <V> Optional<V> getProperty(AnimationProperty<V> propertyType) {
 		return this.lastAnimation.get().getProperty(propertyType);
+	}
+	
+	/// Keeps the mask of the last animation since it can depend on the layer it was played at
+	public void setLastJointMask(@Nullable JointMaskEntry jointMask) {
+		this.lastJointMask = jointMask;
 	}
 	
 	public void setLastAnimation(AssetAccessor<? extends DynamicAnimation> animation) {
