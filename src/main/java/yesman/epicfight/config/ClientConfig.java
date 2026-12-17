@@ -52,6 +52,8 @@ public class ClientConfig {
 	public static final EnumValue<HealthBarVisibility> HEALTH_BAR_VISIBILITY = BUILDER.defineEnum("ingame.health_bar_show_option", HealthBarVisibility.HURT);
 	public static final BooleanValue SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP = BUILDER.define("ingame.show_epicfight_attributes", () -> true);
 	public static final DoubleValue TARGET_OUTLINE_COLOR = BUILDER.defineInRange("ingame.target_outline_color", 0.0D, 0.0D, 1.0D);
+	public static final BooleanValue CUSTOM_CHARGED_SKILL_COLOR = BUILDER.define("ingame.custom_charged_skill_color", () -> false);
+	public static final DoubleValue CHARGED_SKILL_COLOR = BUILDER.defineInRange("ingame.charged_skill_color", 2.0D / 3.0D, 0.0D, 1.0D);
 	public static final EnumValue<BlockGuideOptions> MINE_BLOCK_GUIDE_OPTION = BUILDER.defineEnum("ingame.mine_block_guide_option", BlockGuideOptions.CROSSHAIR);
 	public static final BooleanValue ENABLE_TARGET_ENTITY_GUIDE = BUILDER.define("ingame.enable_target_entity_guide", () -> true);
 	
@@ -146,6 +148,8 @@ public class ClientConfig {
 	// Graphic Config Values
 	public static int maxStuckProjectiles;
 	public static double targetOutlineColor;
+	public static boolean customChargedSkillColor;
+	public static double chargedSkillColor;
 	public static int packedTargetOutlineColor = 0xFFFFFFFF;
 	public static boolean bloodEffects;
 	public static boolean groundSlams;
@@ -208,6 +212,8 @@ public class ClientConfig {
 		maxStuckProjectiles = MAX_STUCK_PROJECTILES.get();
 		targetOutlineColor = TARGET_OUTLINE_COLOR.get();
 		packedTargetOutlineColor = ColorSlider.rgbColor(targetOutlineColor);
+		customChargedSkillColor = CUSTOM_CHARGED_SKILL_COLOR.get();
+		chargedSkillColor = CHARGED_SKILL_COLOR.get();
 		bloodEffects = BLOOD_EFFECTS.get();
 		groundSlams = GROUND_SLAMS.get();
 		showEpicFightAttributesInTooltip = SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP.get();
@@ -290,6 +296,12 @@ public class ClientConfig {
 		
 		if (targetOutlineColor != TARGET_OUTLINE_COLOR.get())
 			saveWorks.add(() -> {TARGET_OUTLINE_COLOR.set(targetOutlineColor); packedTargetOutlineColor = ColorSlider.rgbColor(targetOutlineColor);});
+		
+		if (customChargedSkillColor != CUSTOM_CHARGED_SKILL_COLOR.get())
+			saveWorks.add(() -> CUSTOM_CHARGED_SKILL_COLOR.set(customChargedSkillColor));
+		
+		if (chargedSkillColor != CHARGED_SKILL_COLOR.get())
+			saveWorks.add(() -> CHARGED_SKILL_COLOR.set(chargedSkillColor));
 		
 		if (bloodEffects != BLOOD_EFFECTS.get())
 			saveWorks.add(() -> BLOOD_EFFECTS.set(bloodEffects));
@@ -436,6 +448,8 @@ public class ClientConfig {
 	public static void saveChanges() {
 		if (maxStuckProjectiles != MAX_STUCK_PROJECTILES.get()) MAX_STUCK_PROJECTILES.set(maxStuckProjectiles);
 		if (targetOutlineColor != TARGET_OUTLINE_COLOR.get()) { TARGET_OUTLINE_COLOR.set(targetOutlineColor); packedTargetOutlineColor = ColorSlider.rgbColor(targetOutlineColor); }
+		if (customChargedSkillColor != CUSTOM_CHARGED_SKILL_COLOR.get()) CUSTOM_CHARGED_SKILL_COLOR.set(customChargedSkillColor);
+		if (chargedSkillColor != CHARGED_SKILL_COLOR.get()) CHARGED_SKILL_COLOR.set(chargedSkillColor);
 		if (bloodEffects != BLOOD_EFFECTS.get()) BLOOD_EFFECTS.set(bloodEffects);
 		if (groundSlams != GROUND_SLAMS.get()) GROUND_SLAMS.set(groundSlams);
 		if (showEpicFightAttributesInTooltip != SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP.get()) SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP.set(showEpicFightAttributesInTooltip);

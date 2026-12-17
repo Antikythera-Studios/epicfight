@@ -18,6 +18,7 @@ import yesman.epicfight.client.renderer.shader.compute.loader.ComputeShaderProvi
 import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.generated.LangKeys;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.skill.weaponinnate.WeaponInnateSkill;
 
 import java.io.File;
 import java.io.IOException;
@@ -268,7 +269,35 @@ public class EpicFightGraphicOptionScreen extends EpicFightOptionSubScreen {
 			.tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.ground_slams.tooltip"))))
 			.build();
 		
-		this.optionsList.addSmall(groundSlamsButton, null);
+		ColorSlider chargedSkillColorSlider =
+			new ColorSlider(
+				this.font,
+				this.width / 2 - 150,
+				this.height / 4 + buttonHeight + 60,
+				300,
+				20,
+				Component.translatable(EpicFightMod.format("gui.%s.charged_skill_color")),
+				ColorSlider.Style.CLASSIC,
+				ClientConfig.chargedSkillColor,
+				(position, color) -> ClientConfig.chargedSkillColor = position,
+				WeaponInnateSkill.CHARGED_ICON_COLORS
+			);
+		chargedSkillColorSlider.active = ClientConfig.customChargedSkillColor;
+		
+		Button customChargedSkillColorButton =
+			Button.builder(Component.translatable(EpicFightMod.format("gui.%s.custom_charged_skill_color." + (ClientConfig.customChargedSkillColor ? "on" : "off"))),
+				button -> {
+					ClientConfig.customChargedSkillColor = !ClientConfig.customChargedSkillColor;
+					button.setMessage(Component.translatable(EpicFightMod.format("gui.%s.custom_charged_skill_color." + (ClientConfig.customChargedSkillColor ? "on" : "off"))));
+					chargedSkillColorSlider.active = ClientConfig.customChargedSkillColor;
+				}
+			)
+			.pos(this.width / 2 + 5, this.height / 4 + buttonHeight)
+			.size(160, 20)
+			.tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.custom_charged_skill_color.tooltip"))))
+			.build();
+		
+		this.optionsList.addSmall(groundSlamsButton, customChargedSkillColorButton);
 		buttonHeight += 30;
 		
 		this.optionsList.addBig(
@@ -284,6 +313,9 @@ public class EpicFightGraphicOptionScreen extends EpicFightOptionSubScreen {
 				(position, color) -> ClientConfig.targetOutlineColor = position
 			)
 		);
+		buttonHeight += 30;
+		
+		this.optionsList.addBig(chargedSkillColorSlider);
 		
 		this.addWidget(this.optionsList);
 

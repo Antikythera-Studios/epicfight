@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [20.15.3] - 2026-12-14
 ### Added
 - Option to dodge backward when no direction is held (#2582).
+- Option to pick your own color for charged weapon skill icons (#2595).
+
+### Changed
+- Weapon skill icons are gray while charging and show their own colors when ready (#2595).
 
 ### Fixed
 - Legs stay bent and on the ground while attacking and moving (#2624).
