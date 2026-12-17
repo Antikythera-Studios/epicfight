@@ -31,7 +31,7 @@ def latestChangelog = findChangelog()
 
 publishMods {
     dryRun = providers.gradleProperty("publishDryRun").map { it.toBoolean() }.orElse(false)
-    type = BETA
+    type = STABLE
     displayName = releaseVersion
     modLoaders.add("forge")
 
