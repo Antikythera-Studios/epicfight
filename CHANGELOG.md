@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Legs stay bent and on the ground while attacking and moving (#2624).
 - You can attack while riding any saddled mount, like pigs and striders (#2561).
+- Worlds load much faster in big modpacks with lots of loot tables (#2609).
 - Mobs given Epic Fight's custom renderer are no longer see-through or black with shaders (#1921).
 - Holding the use key no longer spams item use with guard skills (#2550).
 - Fixed a freeze caused by empty looping animations (#2625).

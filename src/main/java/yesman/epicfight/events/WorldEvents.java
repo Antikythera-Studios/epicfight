@@ -17,7 +17,6 @@ import yesman.epicfight.api.data.reloader.MobPatchReloadListener;
 import yesman.epicfight.api.data.reloader.SkillManager;
 import yesman.epicfight.client.world.util.FakeLevel;
 import yesman.epicfight.data.loot.EpicFightLootTables;
-import yesman.epicfight.data.loot.SkillBookLootModifier;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.EpicFightNetworkManager.PayloadBundleBuilder;
@@ -35,7 +34,6 @@ public class WorldEvents {
 	@SubscribeEvent
 	public static void onLootTableRegistry(final LootTableLoadEvent event) {
 		EpicFightLootTables.modifyVanillaLootPools(event);
-		SkillBookLootModifier.createSkillLootTable();
     }
 	
 	@SubscribeEvent
