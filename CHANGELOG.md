@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Weapon skill icons are gray while charging and show their own colors when ready (#2595).
+- A successful parry now interrupts melee attackers and pushes them away (#2043).
 
 ### Fixed
 - Legs stay bent and on the ground while attacking and moving (#2624).
