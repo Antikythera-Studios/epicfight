@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Switching hands now has its own motion: the player passes the weapon over and steps into the new stance.
 - Datapack weapons that need both hands can allow this with `can_lead_from_offhand`.
 - The datapack editor can now change how fast attack animations play (#1787).
+- Imported animations can now be removed in the datapack editor, without a restart (#2324).
 - KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
 - KubeJS scripts can now use categories from addons and play animations by their id.
 - New armor enchantments: Lightweight (less weight) and Unshakable (more stun armor) (#2570).
