@@ -475,7 +475,7 @@ public final class EpicFightCameraAPI {
 
         Vec3 fromEyeToDest = this.crosshairHitResult.getLocation().subtract(this.minecraft.player.getEyePosition());
         float xRot = (float)MathUtils.getXRotOfVector(fromEyeToDest);
-        float yRot = (float)MathUtils.getYRotOfVector(fromEyeToDest);
+        float yRot = this.getYRotToward(fromEyeToDest);
 
         this.minecraft.player.setXRot(xRot);
         this.minecraft.player.setYRot(yRot);
@@ -499,6 +499,11 @@ public final class EpicFightCameraAPI {
             );
         }
     }
+	
+	/// Returns the y rotation toward the crosshair's destination, or the camera's when it looks almost straight up or down
+	private float getYRotToward(Vec3 toDestination) {
+		return Math.abs(this.cameraXRot) > 80.0F ? this.cameraYRot : (float)MathUtils.getYRotOfVector(toDestination);
+	}
 	
 	/**
 	 * Returns a rotated movement vector for @param relative, scaled by @param magnitude
@@ -820,7 +825,7 @@ public final class EpicFightCameraAPI {
 						
 						toHitResult = toHitResult.subtract(localPlayer.getEyePosition());
 						desiredXRot = (float)MathUtils.getXRotOfVector(toHitResult);
-						desiredYRot = shouldCoupling ? (Math.abs(this.cameraXRot) > 80.0F ? this.cameraYRot : (float)MathUtils.getYRotOfVector(toHitResult)) : this.cameraYRot;
+						desiredYRot = shouldCoupling ? this.getYRotToward(toHitResult) : this.cameraYRot;
 					}
 				} else {
 					desiredXRot = 0.0F;
