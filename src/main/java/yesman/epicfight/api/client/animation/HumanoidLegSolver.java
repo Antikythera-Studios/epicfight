@@ -132,8 +132,8 @@ public final class HumanoidLegSolver {
 			this.length = leg.getLocalTransform().toTranslationVector().length();
 			this.minReach = reach(MAX_KNEE_BEND);
 			this.maxReach = reach(MIN_KNEE_BEND);
-			this.legParent = rotationOf(leg.getLocalTransform());
-			this.thighParent = rotationOf(armature.getBoundTransformFor(actionPose, armature.searchJointByName(ROOT))).mul(rotationOf(thigh.getLocalTransform()));
+			this.legParent = LimbSolver.rotationOf(leg.getLocalTransform());
+			this.thighParent = LimbSolver.rotationOf(armature.getBoundTransformFor(actionPose, armature.searchJointByName(ROOT))).mul(LimbSolver.rotationOf(thigh.getLocalTransform()));
 			
 			OpenMatrix4f actionThigh = armature.getBoundTransformFor(actionPose, thigh);
 			OpenMatrix4f livingThigh = armature.getBoundTransformFor(livingPose, thigh);
@@ -148,19 +148,14 @@ public final class HumanoidLegSolver {
 			livingFoot.add(this.hip.x - livingHip.x, 0.0F, this.hip.z - livingHip.z);
 			this.target = actionFoot.lerp(livingFoot, livingWeight);
 			
-			this.thighRotation = rotationOf(actionThigh).slerp(rotationOf(livingThigh), livingWeight);
-			Quaternionf actionKnee = rotationOf(actionThigh).conjugate().mul(rotationOf(actionLeg));
-			Quaternionf livingKnee = rotationOf(livingThigh).conjugate().mul(rotationOf(livingLeg));
+			this.thighRotation = LimbSolver.rotationOf(actionThigh).slerp(LimbSolver.rotationOf(livingThigh), livingWeight);
+			Quaternionf actionKnee = LimbSolver.rotationOf(actionThigh).conjugate().mul(LimbSolver.rotationOf(actionLeg));
+			Quaternionf livingKnee = LimbSolver.rotationOf(livingThigh).conjugate().mul(LimbSolver.rotationOf(livingLeg));
 			this.kneeRotation = actionKnee.slerp(livingKnee, livingWeight);
 		}
 		
-		/// [OpenMatrix4f] stores the conjugate of the joml rotation
-		private static Quaternionf rotationOf(OpenMatrix4f matrix) {
-			return new OpenMatrix4f(matrix).removeScale().toQuaternion().conjugate().normalize();
-		}
-		
 		private Vector3f footOf(OpenMatrix4f legMatrix) {
-			return legMatrix.toTranslationVector().toMojangVector().add(rotationOf(legMatrix).transform(new Vector3f(0.0F, this.length, 0.0F)));
+			return legMatrix.toTranslationVector().toMojangVector().add(LimbSolver.rotationOf(legMatrix).transform(new Vector3f(0.0F, this.length, 0.0F)));
 		}
 		
 		private float reach(float kneeBend) {
@@ -198,13 +193,8 @@ public final class HumanoidLegSolver {
 		}
 		
 		private void store(Pose pose) {
-			rotate(pose, this.thighName, new Quaternionf(this.thighParent).conjugate().mul(this.thighRotation));
-			rotate(pose, this.legName, new Quaternionf(this.legParent).conjugate().mul(this.kneeRotation));
-		}
-		
-		private static void rotate(Pose pose, String jointName, Quaternionf rotation) {
-			JointTransform transform = pose.orElseEmpty(jointName);
-			pose.putJointData(jointName, new JointTransform(transform.translation().copy(), rotation.conjugate(), transform.scale().copy()));
+			LimbSolver.rotate(pose, this.thighName, new Quaternionf(this.thighParent).conjugate().mul(this.thighRotation));
+			LimbSolver.rotate(pose, this.legName, new Quaternionf(this.legParent).conjugate().mul(this.kneeRotation));
 		}
 	}
 }

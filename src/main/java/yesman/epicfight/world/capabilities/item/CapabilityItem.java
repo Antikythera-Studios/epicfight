@@ -384,11 +384,21 @@ public class CapabilityItem {
 	}
 	
 	public boolean checkOffhandValid(LivingEntityPatch<?> entitypatch) {
-		return this.canUseOffhand(entitypatch) && EpicFightCapabilities.getItemStackCapability(entitypatch.getOriginal().getOffhandItem()).canHoldInOffhandAlone();
+		return this.canUseOffhand(entitypatch) && entitypatch.getHoldingItemCapability(InteractionHand.OFF_HAND).canHoldInOffhandAlone();
 	}
 	
 	public boolean canHoldInOffhandAlone() {
 		return true;
+	}
+	
+	/// Whether the item lets a weapon in the offhand lead while it's in the main hand
+	public boolean yieldsToOffhand(ItemStack itemstack) {
+		return this.isEmpty() && !itemstack.getAttributeModifiers(EquipmentSlot.MAINHAND).containsKey(Attributes.ATTACK_DAMAGE);
+	}
+	
+	/// Whether the item can be fought with from the offhand, see [LivingEntityPatch#isMirrorMode]
+	public boolean canLeadFromOffhand() {
+		return false;
 	}
 	
 	public float getReach() {

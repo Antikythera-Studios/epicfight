@@ -164,7 +164,7 @@ public class BladeRushSkill extends WeaponInnateSkill {
 	@OnlyIn(Dist.CLIENT)
 	@Override
 	public void validationFeedback(SkillContainer container) {
-		Skill skill = container.getExecutor().getHoldingItemCapability(InteractionHand.MAIN_HAND).getInnateSkill(container.getExecutor(), container.getExecutor().getOriginal().getItemInHand(InteractionHand.MAIN_HAND));
+		Skill skill = container.getExecutor().getHoldingItemCapability(InteractionHand.MAIN_HAND).getInnateSkill(container.getExecutor(), container.getExecutor().getHoldingItemStack(InteractionHand.MAIN_HAND));
 		
 		if (this.equals(skill) && !this.checkExecuteCondition(container)) {
 			if (container.getExecutor().getTarget() == null || !container.getExecutor().getTarget().isAlive()) {

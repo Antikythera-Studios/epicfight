@@ -33,6 +33,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -241,7 +242,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
 		if (pose.hasTransform("Head") && this.armature.hasJoint("Head")) {
 			if (animation.doesHeadRotFollowEntityHead()) {
-				float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.original.yBodyRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.original.yBodyRot - this.original.yHeadRot));
+				float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.original.yBodyRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.original.yBodyRot - this.original.yHeadRot)) * this.getMirrorSign();
 				OpenMatrix4f toOriginalRotation = new OpenMatrix4f(this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"))).removeScale().removeTranslation().invert();
 				Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);
 				Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, null);
@@ -430,8 +431,43 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 		}
 	}
 	
+	/// Whether the weapon in the offhand leads, which plays every animation on the other side of the body.
+	///
+	/// The hands taken by this class are the hands of the animations: [InteractionHand#MAIN_HAND] is always the one with the leading weapon.
+	/// Use [#mirrorHand] to get the hand of the entity.
+	public boolean isMirrorMode() {
+		return false;
+	}
+	
+	/// Turns a sideways amount of the entity, like the yaw of the head, to the side of the animations
+	public float getMirrorSign() {
+		return this.isMirrorMode() ? -1.0F : 1.0F;
+	}
+	
+	/// Converts a hand of the animations to a hand of the entity, and the other way around
+	public InteractionHand mirrorHand(InteractionHand hand) {
+		if (!this.isMirrorMode()) {
+			return hand;
+		}
+		
+		return hand == InteractionHand.OFF_HAND ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+	}
+	
+	/// The hand of the entity that holds the leading weapon
+	public InteractionHand getPrimaryHand() {
+		return this.mirrorHand(InteractionHand.MAIN_HAND);
+	}
+	
+	public CapabilityItem getPrimaryItemCapability() {
+		return this.getHoldingItemCapability(InteractionHand.MAIN_HAND);
+	}
+	
+	public ItemStack getHoldingItemStack(InteractionHand hand) {
+		return this.original.getItemInHand(this.mirrorHand(hand));
+	}
+	
 	public CapabilityItem getHoldingItemCapability(InteractionHand hand) {
-		return EpicFightCapabilities.getItemStackCapability(this.original.getItemInHand(hand));
+		return EpicFightCapabilities.getItemStackCapability(this.getHoldingItemStack(hand));
 	}
 	
 	/**
@@ -447,9 +483,9 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	
 	public ItemStack getAdvancedHoldingItemStack(InteractionHand hand) {
 		if (hand == InteractionHand.MAIN_HAND) {
-			return this.original.getItemInHand(hand);
+			return this.getHoldingItemStack(hand);
 		} else {
-			return this.isOffhandItemValid() ? this.original.getItemInHand(hand) : ItemStack.EMPTY;
+			return this.isOffhandItemValid() ? this.getHoldingItemStack(hand) : ItemStack.EMPTY;
 		}
 	}
 	
@@ -459,7 +495,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 				.setAnimation(animation)
 				.setBaseArmorNegation(this.getArmorNegation(hand))
 				.setBaseImpact(this.getImpact(hand))
-				.setUsedItem(this.original.getItemInHand(hand));
+				.setUsedItem(this.getHoldingItemStack(hand));
 	}
 	
 	public AttackResult tryHurt(DamageSource damageSource, float amount) {
@@ -990,32 +1026,24 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	}
 
 	public int getMaxStrikes(InteractionHand hand) {
-		return (int) (hand == InteractionHand.MAIN_HAND ? this.original.getAttributeValue(EpicFightAttributes.MAX_STRIKES.get()) : 
-			this.isOffhandItemValid() ? this.original.getAttributeValue(EpicFightAttributes.OFFHAND_MAX_STRIKES.get()) : this.original.getAttribute(EpicFightAttributes.MAX_STRIKES.get()).getBaseValue());
+		return (int) this.getHandAttributeValue(hand, EpicFightAttributes.MAX_STRIKES.get(), EpicFightAttributes.OFFHAND_MAX_STRIKES.get());
 	}
 	
 	public float getArmorNegation(InteractionHand hand) {
-		return (float) (hand == InteractionHand.MAIN_HAND ? this.original.getAttributeValue(EpicFightAttributes.ARMOR_NEGATION.get()) : 
-			this.isOffhandItemValid() ? this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get()) : this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION.get()).getBaseValue());
+		return (float) this.getHandAttributeValue(hand, EpicFightAttributes.ARMOR_NEGATION.get(), EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get());
 	}
 	
 	public float getImpact(InteractionHand hand) {
-		float impact;
-		int i = 0;
-		
-		if (hand == InteractionHand.MAIN_HAND) {
-			impact = (float)this.original.getAttributeValue(EpicFightAttributes.IMPACT.get());
-			i = this.getOriginal().getMainHandItem().getEnchantmentLevel(Enchantments.KNOCKBACK);
-		} else {
-			if (this.isOffhandItemValid()) {
-				impact = (float)this.original.getAttributeValue(EpicFightAttributes.OFFHAND_IMPACT.get());
-				i = this.getOriginal().getOffhandItem().getEnchantmentLevel(Enchantments.KNOCKBACK);
-			} else {
-				impact = (float)this.original.getAttribute(EpicFightAttributes.IMPACT.get()).getBaseValue();
-			}
+		float impact = (float) this.getHandAttributeValue(hand, EpicFightAttributes.IMPACT.get(), EpicFightAttributes.OFFHAND_IMPACT.get());
+		return impact * (1.0F + this.getAdvancedHoldingItemStack(hand).getEnchantmentLevel(Enchantments.KNOCKBACK) * 0.12F);
+	}
+	
+	protected double getHandAttributeValue(InteractionHand hand, Attribute mainhandAttribute, Attribute offhandAttribute) {
+		if (hand == InteractionHand.OFF_HAND && !this.isOffhandItemValid()) {
+			return this.original.getAttributeBaseValue(mainhandAttribute);
 		}
 		
-		return impact * (1.0F + i * 0.12F);
+		return this.original.getAttributeValue(this.mirrorHand(hand) == InteractionHand.MAIN_HAND ? mainhandAttribute : offhandAttribute);
 	}
 	
 	public float getReach(InteractionHand hand) {
@@ -1023,11 +1051,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	}
 	
 	public ItemStack getValidItemInHand(InteractionHand hand) {
-		if (hand == InteractionHand.MAIN_HAND) {
-			return this.original.getItemInHand(hand);
-		} else {
-			return this.isOffhandItemValid() ? this.original.getItemInHand(hand) : ItemStack.EMPTY;
-		}
+		return this.getAdvancedHoldingItemStack(hand);
 	}
 	
 	public boolean isOffhandItemValid() {

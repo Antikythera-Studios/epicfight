@@ -767,7 +767,7 @@ public class ControlEngine {
         if (playerPatch == null) {
             return false;
         }
-        return playerPatch.getEntityState().inaction() || (!playerPatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canBePlacedOffhand());
+        return playerPatch.getEntityState().inaction() || !playerPatch.canSwapHandItems();
     }
 
 

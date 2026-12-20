@@ -10,10 +10,12 @@ import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.types.DynamicAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.animation.HumanoidLegSolver;
 import yesman.epicfight.api.client.animation.Layer;
+import yesman.epicfight.api.client.animation.MirroredChest;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
@@ -54,6 +56,11 @@ public class JointMask {
 		HumanoidLegSolver.solve(entitypatch, baseLayerPose, result);
 	};
 	
+	/// Turns the chest to the other side from the hips of the living motion
+	public static final BindModifier MIRROR_CHEST = (entitypatch, baseLayerPose, result, livingMotion, wholeEntry, priority, joint, poses) -> {
+		MirroredChest.turn(entitypatch, result, priority, joint, poses);
+	};
+	
 	public static JointMask of(String jointName, BindModifier bindModifier) {
 		return new JointMask(jointName, bindModifier);
 	}
@@ -79,6 +86,18 @@ public class JointMask {
 		
 		public BindModifier getBindModifier(String jointName) {
 			return this.masks.get(jointName);
+		}
+		
+		/// Exchanges the joints of the left and right side
+		public JointMaskSet mirror() {
+			JointMaskSet mirrored = new JointMaskSet();
+			this.masks.forEach((jointName, bindModifier) -> mirrored.masks.put(PoseMirror.mirrorJoint(jointName), bindModifier));
+			
+			if (mirrored.contains("Chest") && !mirrored.contains("Root")) {
+				mirrored.masks.put("Chest", MIRROR_CHEST);
+			}
+			
+			return mirrored.masks.equals(this.masks) ? this : mirrored;
 		}
 		
 		public static JointMaskSet of(JointMask... masks) {

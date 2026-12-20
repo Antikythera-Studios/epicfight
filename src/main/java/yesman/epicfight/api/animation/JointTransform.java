@@ -63,6 +63,19 @@ public class JointTransform {
 		return JointTransform.empty().copyFrom(this);
 	}
 	
+	/// Reflects the transform and everything applied to it across the plane that splits the model into left and right
+	public JointTransform mirror() {
+		JointTransform mirrored = new JointTransform(
+			new Vec3f(-this.translation.x, this.translation.y, this.translation.z),
+			new Quaternionf(this.rotation.x, -this.rotation.y, -this.rotation.z, this.rotation.w),
+			this.scale.copy()
+		);
+		
+		this.entries.forEach((name, entry) -> mirrored.entries.put(name, new TransformEntry(entry.multiplyFunction, entry.transform.mirror())));
+		
+		return mirrored;
+	}
+	
 	public JointTransform copyFrom(JointTransform jt) {
 		Vec3f newV = jt.translation();
 		Quaternionf newQ = jt.rotation();

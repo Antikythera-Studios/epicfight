@@ -6,8 +6,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -24,7 +26,6 @@ import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerP
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
-import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.provider.EntityPatchProvider;
 import yesman.epicfight.world.capabilities.provider.ItemCapabilityProvider;
@@ -45,9 +46,7 @@ public class ClientEvents {
 			Slot slot = ((AbstractContainerScreen<?>)event.getScreen()).getSlotUnderMouse();
 			
 			if (slot != null) {
-				CapabilityItem cap = EpicFightCapabilities.getItemStackCapability(MINECRAFT.player.containerMenu.getCarried());
-				
-				if (!cap.canBePlacedOffhand()) {
+				if (!canPlaceInOffhand(MINECRAFT.player.containerMenu.getCarried())) {
 					if (slot.getNoItemIcon() != null && slot.getNoItemIcon().equals(OFFHAND_TEXTURE)) {
 						event.setCanceled(true);
 					}
@@ -62,9 +61,7 @@ public class ClientEvents {
 			Slot slot = ((AbstractContainerScreen<?>)event.getScreen()).getSlotUnderMouse();
 			
 			if (slot != null) {
-				CapabilityItem cap = EpicFightCapabilities.getItemStackCapability(MINECRAFT.player.containerMenu.getCarried());
-				
-				if (!cap.canBePlacedOffhand()) {
+				if (!canPlaceInOffhand(MINECRAFT.player.containerMenu.getCarried())) {
 					if (slot.getNoItemIcon() != null && slot.getNoItemIcon().equals(OFFHAND_TEXTURE)) {
 						event.setCanceled(true);
 					}
@@ -75,8 +72,6 @@ public class ClientEvents {
 	
 	@SubscribeEvent
 	public static void presssKeyInGui(ScreenEvent.KeyPressed.Pre event) {
-		CapabilityItem itemCapability = CapabilityItem.EMPTY;
-
         // TODO: (INPUT_SYSTEM_REFACTOR) This only disables putting the item to offhand inventory slot for key inputs (defaults to F).
         //  Explore a universal solution that also supports controllers and other input systems.
         //  https://github.com/Epic-Fight/epicfight/issues/2135
@@ -85,9 +80,7 @@ public class ClientEvents {
 				Slot slot = ((AbstractContainerScreen<?>)event.getScreen()).getSlotUnderMouse();
 				
 				if (slot != null && slot.hasItem()) {
-					itemCapability = EpicFightCapabilities.getItemStackCapability(slot.getItem());
-					
-					if (!itemCapability.canBePlacedOffhand()) {
+					if (!canPlaceInOffhand(slot.getItem())) {
 						event.setCanceled(true);
 					}
 				}
@@ -97,14 +90,16 @@ public class ClientEvents {
 				Slot slot = ((AbstractContainerScreen<?>)event.getScreen()).getSlotUnderMouse();
 				
 				if (slot != null && slot.getNoItemIcon() != null && slot.getNoItemIcon().equals(OFFHAND_TEXTURE)) {
-					itemCapability = EpicFightCapabilities.getItemStackCapability(MINECRAFT.player.getInventory().getItem(event.getKeyCode() - 49));
-					
-					if (!itemCapability.canBePlacedOffhand()) {
+					if (!canPlaceInOffhand(MINECRAFT.player.getInventory().getItem(event.getKeyCode() - 49))) {
 						event.setCanceled(true);
 					}
 				}
 			}
 		}
+	}
+	
+	private static boolean canPlaceInOffhand(ItemStack itemstack) {
+		return EpicFightCapabilities.getPlayerPatchAsOptional(MINECRAFT.player).map(playerpatch -> playerpatch.canPlaceInOffhand(itemstack)).orElse(true);
 	}
 	
 	@SubscribeEvent
@@ -119,7 +114,7 @@ public class ClientEvents {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(event.getEntity(), LocalPlayerPatch.class).ifPresent(playerpatch -> {
 			if (!playerpatch.getEntityState().canUseItem()) {
 				event.setCanceled(true);
-			} else if (playerpatch.getOriginal().getOffhandItem().getUseAnimation() == UseAnim.NONE) {
+			} else if (playerpatch.getHoldingItemStack(InteractionHand.OFF_HAND).getUseAnimation() == UseAnim.NONE) {
 				boolean canceled = playerpatch.getEventListener().triggerEvents(EventType.CLIENT_ITEM_USE_EVENT, new RightClickItemEvent<> (playerpatch));
 				
 				if (playerpatch.getEntityState().movementLocked()) {

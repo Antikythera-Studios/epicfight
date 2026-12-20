@@ -1,5 +1,6 @@
 package yesman.epicfight.world.capabilities.item;
 
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
@@ -14,7 +15,7 @@ public class GloveCapability extends WeaponCapability {
 	
 	@Override
 	public boolean checkOffhandValid(LivingEntityPatch<?> entitypatch) {
-		ItemStack offhandItme = entitypatch.getOriginal().getOffhandItem();
+		ItemStack offhandItme = entitypatch.getHoldingItemStack(InteractionHand.OFF_HAND);
 		CapabilityItem itemCap = EpicFightCapabilities.getItemStackCapability(offhandItme);
 		boolean isFist = itemCap.getWeaponCategory() == WeaponCategories.FIST;
 		return isFist || !(offhandItme.getItem() instanceof SwordItem || offhandItme.getItem() instanceof DiggerItem);

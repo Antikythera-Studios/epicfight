@@ -26,8 +26,8 @@ import net.minecraft.client.renderer.entity.layers.SpinAttackEffectLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
-import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.client.model.SkinnedMesh.SkinnedMeshPart;
@@ -59,6 +59,11 @@ public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer
 	public void render(LocalPlayer entity, LocalPlayerPatch localPlayerPatch, LivingEntityRenderer<LocalPlayer, PlayerModel<LocalPlayer>> renderer, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
 		if (localPlayerPatch.getPovSettings() != null) {
 			Pose pose = localPlayerPatch.getFirstPersonLayer().getEnabledPose(localPlayerPatch, true, partialTicks);
+			
+			if (localPlayerPatch.isPovMirrored()) {
+				pose = PoseMirror.mirror(pose);
+			}
+			
 			OpenMatrix4f[] poses = localPlayerPatch.getArmature().getPoseAsTransformMatrix(pose, false);
 			poseStack.pushPose();
 			Matrix4f lastPose = new Matrix4f(poseStack.last().pose());
@@ -67,16 +72,7 @@ public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer
 			poseStack.setIdentity();
 			
 			if (localPlayerPatch.hasCameraAnimation()) {
-				float time = Mth.lerp(partialTicks, localPlayerPatch.getFirstPersonLayer().animationPlayer.getPrevElapsedTime(), localPlayerPatch.getFirstPersonLayer().animationPlayer.getElapsedTime());
-				JointTransform cameraTransform;
-				
-				if (localPlayerPatch.getFirstPersonLayer().animationPlayer.getAnimation().get().isLinkAnimation() || localPlayerPatch.getPovSettings() == null) {
-					cameraTransform = localPlayerPatch.getFirstPersonLayer().getLinkCameraTransform().getInterpolatedTransform(time);
-				} else {
-					cameraTransform = localPlayerPatch.getPovSettings().cameraTransform().getInterpolatedTransform(time);
-				}
-				
-				MathUtils.mulStack(poseStack, cameraTransform.toMatrix().invert());
+				MathUtils.mulStack(poseStack, localPlayerPatch.getCameraTransform(partialTicks).toMatrix().invert());
 			}
 			
 			switch (localPlayerPatch.getPovSettings().rootTransformation()) {
@@ -104,8 +100,10 @@ public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer
 				boolean defaultVisibility = localPlayerPatch.getPovSettings().visibilityOthers();
 				
 				for (Map.Entry<String, SkinnedMeshPart> entry : mesh.getPartEntry()) {
-					if (visibilities.containsKey(entry.getKey())) {
-						entry.getValue().setHidden(!visibilities.get(entry.getKey()));
+					String partName = localPlayerPatch.isPovMirrored() ? mirrorPart(entry.getKey()) : entry.getKey();
+					
+					if (visibilities.containsKey(partName)) {
+						entry.getValue().setHidden(!visibilities.get(partName));
 					} else {
 						entry.getValue().setHidden(!defaultVisibility);
 					}
@@ -156,6 +154,10 @@ public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer
 			
 			poseStack.popPose();
 		}
+	}
+	
+	private static String mirrorPart(String partName) {
+		return partName.startsWith("left") ? "right" + partName.substring(4) : partName.startsWith("right") ? "left" + partName.substring(5) : partName;
 	}
 	
 	@Override

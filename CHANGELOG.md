@@ -6,7 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [20.15.5] - 2026-12-19
+### Added
+- Weapons can now be used from either hand. Attacks, guards, skills and bows are mirrored when the weapon is in the offhand.
+- Switching hands now has its own motion: the player passes the weapon over and steps into the new stance.
+- Datapack weapons that need both hands can allow this with `can_lead_from_offhand`.
+
+### Changed
+- Eating, drinking, the spyglass, shields and mining now share one animation for both hands.
+
 ### Fixed
+- Bows and crossbows in the offhand are no longer invisible in first person while being used.
+- Tachis and spears in the offhand are now held the same way as in the main hand.
 - Weapons from datapacks no longer fall back to the sword moveset when the weapon type has capital letters in its name.
 - One broken weapon type in a datapack no longer stops everyone from joining the server.
 - Servers no longer fail to start when a datapack weapon uses a skill from a missing addon.

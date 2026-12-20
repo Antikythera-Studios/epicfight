@@ -22,7 +22,8 @@ public class RenderTwoHandedRangedWeapon extends RenderItemBase {
 		
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
-		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, poseStack, buffer, packedLight);
+		ItemDisplayContext transformType = mirrorDisplay(entitypatch, stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
+		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack, buffer, packedLight);
 		poseStack.popPose();
 	}
 }

@@ -27,6 +27,7 @@ import yesman.epicfight.api.animation.TransformSheet;
 import yesman.epicfight.api.animation.property.AnimationProperty.ActionAnimationProperty;
 import yesman.epicfight.api.animation.types.ActionAnimation;
 import yesman.epicfight.api.animation.types.AttackAnimation;
+import yesman.epicfight.api.animation.types.DirectMirroredAnimation;
 import yesman.epicfight.api.animation.types.DirectStaticAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
@@ -69,6 +70,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 	private int prevChargingAmount;
 	
 	private AnimationSubFileReader.PovSettings povSettings;
+	private boolean povAnimationMirrored;
 	private FirstPersonLayer firstPersonLayer = new FirstPersonLayer();
 	
 	@Override
@@ -124,6 +126,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 				if (!povAnimation.equals(currentPlaying.get())) {
 					this.firstPersonLayer.playAnimation(povAnimation, layer.animationPlayer.getRealAnimation(), this, 0.0F);
 					this.povSettings = optPovSettings.get();
+					this.povAnimationMirrored = layer.animationPlayer.getRealAnimation().get() instanceof DirectMirroredAnimation;
 				}
 			});
 			
@@ -229,6 +232,19 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 	
 	public boolean hasCameraAnimation() {
 		return this.povSettings != null && this.povSettings.cameraTransform() != null;
+	}
+	
+	public JointTransform getCameraTransform(float partialTicks) {
+		float time = Mth.lerp(partialTicks, this.firstPersonLayer.animationPlayer.getPrevElapsedTime(), this.firstPersonLayer.animationPlayer.getElapsedTime());
+		boolean linking = this.firstPersonLayer.animationPlayer.getAnimation().get().isLinkAnimation() || this.povSettings == null;
+		JointTransform cameraTransform = (linking ? this.firstPersonLayer.getLinkCameraTransform() : this.povSettings.cameraTransform()).getInterpolatedTransform(time);
+		
+		return this.isPovMirrored() ? cameraTransform.mirror() : cameraTransform;
+	}
+	
+	/// Whether the first person animation was made for the other side of the body
+	public boolean isPovMirrored() {
+		return this.isMirrorMode() != this.povAnimationMirrored;
 	}
 	
 	/// The body isn't drawn in first person, so its size comes from the player's height instead
@@ -445,7 +461,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 		super.updateHeldItem(mainHandCap, offHandCap);
 		
 		if (!ClientConfig.preferenceWork.checkHitResult()) {
-			if (ClientConfig.combatPreferredItems.contains(this.original.getMainHandItem().getItem())) {
+			if (ClientConfig.combatPreferredItems.contains(this.getHoldingItemStack(InteractionHand.MAIN_HAND).getItem())) {
 				this.toEpicFightMode(true); 
 			} else if (ClientConfig.miningPreferredItems.contains(this.original.getMainHandItem().getItem())) {
 				this.toVanillaMode(true);

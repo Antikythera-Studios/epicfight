@@ -65,6 +65,14 @@ public class JointMaskEntry {
 		return this.defaultMask;
 	}
 	
+	/// Exchanges the joints of the left and right side in every mask
+	public JointMaskEntry mirror() {
+		return new JointMaskEntry(
+			this.defaultMask == null ? null : this.defaultMask.mirror(),
+			this.masks.entrySet().stream().map(entry -> Pair.of(entry.getKey(), entry.getValue().mirror())).toList()
+		);
+	}
+	
 	public boolean isValid() {
 		return this.defaultMask != null;
 	}

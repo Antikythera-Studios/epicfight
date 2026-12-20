@@ -63,6 +63,8 @@ public class MoveCoordFunctions {
 		JointTransform jt = coord.getInterpolatedTransform(elapsedTime);
 		Vec4f prevpos = new Vec4f(oJt.translation());
 		Vec4f currentpos = new Vec4f(jt.translation());
+		prevpos.x *= entitypatch.getMirrorSign();
+		currentpos.x *= entitypatch.getMirrorSign();
 		
 		OpenMatrix4f rotationTransform = entitypatch.getModelMatrix(1.0F).removeTranslation().removeScale();
 		OpenMatrix4f localTransform = entitypatch.getArmature().searchJointByName("Root").getLocalTransform().removeTranslation();

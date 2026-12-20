@@ -25,6 +25,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -685,15 +686,7 @@ public class RenderEngine {
 					}
 					
 					if (playerpatch.hasCameraAnimation()) {
-						float time = Mth.lerp(partialTick, playerpatch.getFirstPersonLayer().animationPlayer.getPrevElapsedTime(), playerpatch.getFirstPersonLayer().animationPlayer.getElapsedTime());
-						JointTransform cameraTransform;
-						
-						if (playerpatch.getFirstPersonLayer().animationPlayer.getAnimation().get().isLinkAnimation() || playerpatch.getPovSettings() == null) {
-							cameraTransform = playerpatch.getFirstPersonLayer().getLinkCameraTransform().getInterpolatedTransform(time);
-						} else {
-							cameraTransform = playerpatch.getPovSettings().cameraTransform().getInterpolatedTransform(time);
-						}
-						
+						JointTransform cameraTransform = playerpatch.getCameraTransform((float)partialTick);
 						float xRot = playerpatch.getOriginal().getXRot();
 						float yRot = playerpatch.getOriginal().getYRot();
 						
@@ -771,7 +764,7 @@ public class RenderEngine {
 					boolean useEpicFightModel = (mainhandItemSkin == null || !mainhandItemSkin.forceVanillaFirstPerson()) && (offhandItemSkin == null || !offhandItemSkin.forceVanillaFirstPerson());
 					
 					if (useEpicFightModel) {
-						if (event.getHand() == InteractionHand.MAIN_HAND) {
+						if (event.getHand() == getFirstRenderedHand(playerpatch.getOriginal())) {
 							renderEngine.firstPersonRenderer.render(
 								  playerpatch.getOriginal()
 								, playerpatch
@@ -787,6 +780,12 @@ public class RenderEngine {
 					}
 				}
 			}
+		}
+		
+		/// Vanilla draws nothing but the offhand while a bow or a crossbow is used with it
+		private static InteractionHand getFirstRenderedHand(LocalPlayer player) {
+			boolean onlyUsedHand = player.isUsingItem() && (player.getUseItem().is(Items.BOW) || player.getUseItem().is(Items.CROSSBOW));
+			return onlyUsedHand ? player.getUsedItemHand() : InteractionHand.MAIN_HAND;
 		}
 		
 		@SubscribeEvent

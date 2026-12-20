@@ -42,6 +42,11 @@ public class RangedWeaponCapability extends CapabilityItem {
 	}
 	
 	@Override
+	public boolean canLeadFromOffhand() {
+		return true;
+	}
+	
+	@Override
 	public ZoomInType getZoomInType() {
 		return this.zoomInType;
 	}

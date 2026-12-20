@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -157,7 +158,7 @@ public class LiechtenauerSkill extends WeaponInnateSkill {
 	
 	@Override
 	public boolean canExecute(SkillContainer container) {
-		ItemStack itemstack = container.getExecutor().getOriginal().getMainHandItem();
+		ItemStack itemstack = container.getExecutor().getHoldingItemStack(InteractionHand.MAIN_HAND);
 		
 		return EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this && container.getExecutor().getOriginal().getVehicle() == null;
 	}

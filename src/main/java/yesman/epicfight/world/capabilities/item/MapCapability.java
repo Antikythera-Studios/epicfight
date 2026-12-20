@@ -22,7 +22,7 @@ public class MapCapability extends CapabilityItem {
 		AnimationAccessor<? extends StaticAnimation> holdMoveAnimation;
 		
 		if (hand == InteractionHand.MAIN_HAND) {
-			if (playerpatch.getOriginal().getOffhandItem().isEmpty()) {
+			if (playerpatch.getHoldingItemStack(InteractionHand.OFF_HAND).isEmpty()) {
 				holdAnimation = Animations.BIPED_HOLD_MAP_TWOHAND;
 				holdMoveAnimation = Animations.BIPED_HOLD_MAP_TWOHAND_MOVE;
 			} else {

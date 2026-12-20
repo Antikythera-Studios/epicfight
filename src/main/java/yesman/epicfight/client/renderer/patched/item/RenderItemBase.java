@@ -1,5 +1,7 @@
 package yesman.epicfight.client.renderer.patched.item;
 
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import java.util.Map;
 
 import com.google.common.collect.ImmutableMap;
@@ -12,11 +14,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.animation.Joint;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.client.animation.property.TrailInfo;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -157,9 +161,38 @@ public class RenderItemBase {
 		OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
-		ItemDisplayContext transformType = (hand == InteractionHand.MAIN_HAND) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
-		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, hand == InteractionHand.OFF_HAND, poseStack, buffer, packedLight);
+		ItemDisplayContext transformType = mirrorDisplay(entitypatch, stack, hand == InteractionHand.MAIN_HAND ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack);
+		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack, buffer, packedLight);
 		poseStack.popPose();
+	}
+	
+	/// Makes the item look like its reflection when both hands are exchanged
+	///
+	/// @param transformType The side that the item is made for
+	/// @return The display context to draw the item with
+	public static ItemDisplayContext mirrorDisplay(LivingEntityPatch<?> entitypatch, ItemStack stack, ItemDisplayContext transformType, PoseStack poseStack) {
+		if (!entitypatch.getClientAnimator().areItemsMirrored()) {
+			return transformType;
+		}
+		
+		boolean leftHand = transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+		BakedModel model = itemRenderer.getModel(stack, entitypatch.getOriginal().level(), entitypatch.getOriginal(), entitypatch.getOriginal().getId());
+		
+		// Solid models don't have to be symmetric, so they need the transform that was made for the other hand
+		if (model.isGui3d() || model.isCustomRenderer()) {
+			return leftHand ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+		}
+		
+		// Flat models are the same from both faces, so reflecting the side and the faces together results in a rotation
+		PoseStack displayStack = new PoseStack();
+		model.applyTransform(transformType, displayStack, leftHand);
+		Matrix4f display = displayStack.last().pose();
+		Matrix4f mirrored = new Matrix4f().scaling(-1.0F, 1.0F, 1.0F).mul(display).scale(1.0F, 1.0F, -1.0F).mul(new Matrix4f(display).invert());
+		
+		poseStack.mulPoseMatrix(mirrored);
+		poseStack.last().normal().mul(new Matrix3f(mirrored));
+		
+		return transformType;
 	}
 	
 	public final OpenMatrix4f transformHolder = new OpenMatrix4f();
@@ -186,6 +219,10 @@ public class RenderItemBase {
 		case OFF_HAND -> {
 			this.transformHolder.load(this.offhandCorrectionTransforms.getOrDefault(parentJoint.getName(), GLOBAL_OFFHAND_ITEM_TRANSFORMS.get(parentJoint.getName())));
 		}
+		}
+		
+		if (entitypatch.isLogicalClient() && entitypatch.getClientAnimator().areItemsMirrored()) {
+			PoseMirror.mirror(this.transformHolder).scale(-1.0F, 1.0F, 1.0F);
 		}
 		
 		this.transformHolder.mulFront(poses[parentJoint.getId()]);

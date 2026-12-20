@@ -1,5 +1,6 @@
 package yesman.epicfight.world.capabilities.projectile;
 
+import net.minecraft.world.InteractionHand;
 import java.util.Map;
 
 import net.minecraft.world.entity.Entity;
@@ -15,6 +16,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.particle.EpicFightParticles;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
+import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.Styles;
 import yesman.epicfight.world.capabilities.item.RangedWeaponCapability;
@@ -34,7 +36,8 @@ public abstract class ProjectilePatch<T extends Projectile> extends EntityPatch<
 		
 		if (shooter != null && shooter instanceof LivingEntity livingshooter) {
 			this.initialFirePosition = shooter.position();
-			ItemStack heldItem = livingshooter.getMainHandItem();
+			LivingEntityPatch<?> shooterpatch = EpicFightCapabilities.getEntityPatch(livingshooter, LivingEntityPatch.class);
+			ItemStack heldItem = shooterpatch == null ? livingshooter.getMainHandItem() : shooterpatch.getHoldingItemStack(InteractionHand.MAIN_HAND);
 			CapabilityItem itemCap = EpicFightCapabilities.getItemStackCapability(heldItem);
 			
 			if (itemCap instanceof RangedWeaponCapability) {

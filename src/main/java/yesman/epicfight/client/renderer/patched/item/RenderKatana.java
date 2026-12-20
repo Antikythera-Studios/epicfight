@@ -35,20 +35,18 @@ public class RenderKatana extends RenderItemBase {
 	
 	@Override
 	public void renderItemInHand(ItemStack stack, LivingEntityPatch<?> entitypatch, InteractionHand hand, OpenMatrix4f[] poses, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
-		OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, InteractionHand.MAIN_HAND, poses);
-		poseStack.pushPose();
-		MathUtils.mulStack(poseStack, modelMatrix);
-        itemRenderer.renderStatic(stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, null, 0);
-        poseStack.popPose();
-        
-		modelMatrix = this.getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses);
+		renderPart(stack, entitypatch, this.getCorrectionMatrix(entitypatch, InteractionHand.MAIN_HAND, poses), buffer, poseStack, packedLight);
 		this.copyCustomModelData(stack);
-		
+		renderPart(this.sheathStack, entitypatch, this.getCorrectionMatrix(entitypatch, InteractionHand.OFF_HAND, poses), buffer, poseStack, packedLight);
+	}
+	
+	private static void renderPart(ItemStack stack, LivingEntityPatch<?> entitypatch, OpenMatrix4f modelMatrix, MultiBufferSource buffer, PoseStack poseStack, int packedLight) {
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
-		itemRenderer.renderStatic(this.sheathStack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, null, 0);
-        poseStack.popPose();
-    }
+		ItemDisplayContext transformType = mirrorDisplay(entitypatch, stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
+		itemRenderer.renderStatic(null, stack, transformType, transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack, buffer, null, packedLight, OverlayTexture.NO_OVERLAY, 0);
+		poseStack.popPose();
+	}
 	
 	/// Lets resource packs give the sheath a model that matches a retextured katana
 	private void copyCustomModelData(ItemStack katana) {

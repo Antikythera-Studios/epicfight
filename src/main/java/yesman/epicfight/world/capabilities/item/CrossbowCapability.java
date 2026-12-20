@@ -15,8 +15,8 @@ public class CrossbowCapability extends RangedWeaponCapability {
 	@Override
 	public LivingMotion getLivingMotion(LivingEntityPatch<?> entitypatch, InteractionHand hand) {
 		return entitypatch.getEntityState().canUseItem() &&
-				entitypatch.getOriginal().getMainHandItem().getItem() instanceof ProjectileWeaponItem &&
-				CrossbowItem.isCharged(entitypatch.getOriginal().getMainHandItem())
+				entitypatch.getHoldingItemStack(InteractionHand.MAIN_HAND).getItem() instanceof ProjectileWeaponItem &&
+				CrossbowItem.isCharged(entitypatch.getHoldingItemStack(InteractionHand.MAIN_HAND))
 				? LivingMotions.AIM : null;
 	}
 }

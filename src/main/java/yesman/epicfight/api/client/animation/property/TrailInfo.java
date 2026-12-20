@@ -76,6 +76,11 @@ public record TrailInfo(
 		;
 	}
 	
+	/// The trail on the other side of the body
+	public TrailInfo mirror() {
+		return this.unpackAsBuilder().startPos(this.start.multiply(-1.0D, 1.0D, 1.0D)).endPos(this.end.multiply(-1.0D, 1.0D, 1.0D)).create();
+	}
+	
 	public static final TrailInfo ANIMATION_DEFAULT_TRAIL = TrailInfo.builder()
 			.time(0.1F, 0.2F)
 			.joint("Tool_R")

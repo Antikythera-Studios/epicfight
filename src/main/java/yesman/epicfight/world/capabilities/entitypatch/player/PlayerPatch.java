@@ -56,6 +56,7 @@ import yesman.epicfight.world.capabilities.entitypatch.Faction;
 import yesman.epicfight.world.capabilities.entitypatch.Factions;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.WeaponCapability;
 import yesman.epicfight.world.capabilities.skill.CapabilitySkill;
 import yesman.epicfight.world.damagesource.EpicFightDamageSource;
 import yesman.epicfight.world.damagesource.EpicFightDamageSources;
@@ -103,6 +104,19 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	// Manage the player's horizontal delta movement here instead of directly modifying entity#xxa, entity#zza (it causes potential issues in terms of mod compatibility)
 	public double dx;
 	public double dz;
+	
+	private static final int HAND_SWAP_TICKS = 2;
+	
+	private boolean mirrorMode;
+	private boolean mirrorModeDelayed;
+	private boolean mirrorModeInitialized;
+	private boolean evaluatingMirrorMode;
+	private boolean handItemsSwapped;
+	private ItemStack checkedMainHandItem = ItemStack.EMPTY;
+	private ItemStack checkedOffHandItem = ItemStack.EMPTY;
+	private ItemStack previousMainHandItem = ItemStack.EMPTY;
+	private ItemStack previousOffHandItem = ItemStack.EMPTY;
+	private int handItemsChangedTick;
 	
 	public PlayerPatch() {
 		this.eventListeners = new PlayerEventListener(this);
@@ -188,6 +202,121 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, oYRot, yRot, partialTicks, scale, scale, scale);
 	}
 	
+	@Override
+	public boolean isMirrorMode() {
+		// The item used to attack is in the main hand while damaging the target
+		if (this.handItemsSwapped) {
+			return false;
+		}
+		
+		if (this.mirrorModeInitialized && this.areHandItemsChanged()) {
+			this.updateMirrorMode();
+		}
+		
+		return this.mirrorMode;
+	}
+	
+	private boolean areHandItemsChanged() {
+		return this.checkedMainHandItem != this.original.getMainHandItem() || this.checkedOffHandItem != this.original.getOffhandItem();
+	}
+	
+	private void updateMirrorMode() {
+		if (this.evaluatingMirrorMode) {
+			return;
+		}
+		
+		// The client may receive the items of both hands one after another
+		if (this.areHandItemsChanged() && this.original.tickCount - this.handItemsChangedTick > HAND_SWAP_TICKS) {
+			this.previousMainHandItem = this.checkedMainHandItem;
+			this.previousOffHandItem = this.checkedOffHandItem;
+			this.handItemsChangedTick = this.original.tickCount;
+		}
+		
+		this.checkedMainHandItem = this.original.getMainHandItem();
+		this.checkedOffHandItem = this.original.getOffhandItem();
+		
+		this.evaluatingMirrorMode = true;
+		boolean previous = this.mirrorMode;
+		boolean mirrored = this.canOffhandLead();
+		this.mirrorMode = previous;
+		this.evaluatingMirrorMode = false;
+		
+		if (mirrored == previous) {
+			this.mirrorModeDelayed = false;
+			return;
+		}
+		
+		// An action keeps the side it has started with
+		if (this.mirrorModeInitialized && this.state.inaction()) {
+			this.mirrorModeDelayed = true;
+			return;
+		}
+		
+		if (this.mirrorModeInitialized) {
+			ItemStack weapon = mirrored ? this.checkedOffHandItem : this.checkedMainHandItem;
+			ItemStack previousInSameHand = mirrored ? this.previousOffHandItem : this.previousMainHandItem;
+			ItemStack previousInOtherHand = mirrored ? this.previousMainHandItem : this.previousOffHandItem;
+			this.beforeMirrorModeChange(!weapon.isEmpty() && ItemStack.isSameItem(weapon, previousInOtherHand) && !ItemStack.isSameItem(weapon, previousInSameHand));
+		}
+		
+		this.mirrorMode = mirrored;
+		
+		if (this.mirrorModeDelayed) {
+			this.mirrorModeDelayed = false;
+			this.onDelayedMirrorModeChange();
+		}
+	}
+	
+	private boolean canOffhandLead() {
+		CapabilityItem offhandCap = EpicFightCapabilities.getItemStackCapability(this.checkedOffHandItem);
+		
+		if (!offhandCap.canLeadFromOffhand() || !EpicFightCapabilities.getItemStackCapability(this.checkedMainHandItem).yieldsToOffhand(this.checkedMainHandItem)) {
+			return false;
+		}
+		
+		if (isBareHand(this.checkedMainHandItem)) {
+			return true;
+		}
+		
+		// Weapons decide their style by the items of both hands, so they have to see the result
+		this.mirrorMode = true;
+		return offhandCap.canUseOffhand(this);
+	}
+	
+	private static boolean isBareHand(ItemStack itemstack) {
+		return itemstack.isEmpty() || EpicFightCapabilities.getItemStackCapability(itemstack) instanceof WeaponCapability weaponCapability && weaponCapability.isGlove();
+	}
+	
+	/// @param passItem Whether the leading weapon was moved from one hand to the other
+	protected void beforeMirrorModeChange(boolean passItem) {
+	}
+	
+	/// Called when the hands were changed during an action, and the side of the body changes after it ends
+	protected void onDelayedMirrorModeChange() {
+	}
+	
+	/// Whether the item can be moved to the offhand slot from the inventory
+	public boolean canPlaceInOffhand(ItemStack itemstack) {
+		if (itemstack == this.original.getMainHandItem()) {
+			return this.canSwapHandItems();
+		}
+		
+		CapabilityItem itemCap = EpicFightCapabilities.getItemStackCapability(itemstack);
+		return itemCap.canBePlacedOffhand() || itemCap.canLeadFromOffhand() && isBareHand(this.original.getMainHandItem());
+	}
+	
+	public boolean canSwapHandItems() {
+		ItemStack offHandItem = this.original.getOffhandItem();
+		CapabilityItem mainHandCap = EpicFightCapabilities.getItemStackCapability(this.original.getMainHandItem());
+		CapabilityItem offHandCap = EpicFightCapabilities.getItemStackCapability(offHandItem);
+		
+		if (mainHandCap.canBePlacedOffhand() || !offHandCap.canBePlacedOffhand()) {
+			return true;
+		}
+		
+		return mainHandCap.canLeadFromOffhand() && (isBareHand(offHandItem) || offHandCap.yieldsToOffhand(offHandItem) && mainHandCap.canUseOffhand(this));
+	}
+	
 	/// Living mounts that can be steered by the player, vehicles like boats and minecarts are excluded
 	public boolean isOnDriveableMount() {
 		Entity vehicle = this.original.getVehicle();
@@ -231,6 +360,9 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	
 	@Override
 	public void tick(LivingEvent.LivingTickEvent event) {
+		this.updateMirrorMode();
+		this.mirrorModeInitialized = true;
+		
 		if (this.playerMode == PlayerMode.EPICFIGHT || this.battleModeRestricted) {
 			BattleModeSustainableEvent battleModeSustainableEvent = new BattleModeSustainableEvent(this);
 			MinecraftForge.EVENT_BUS.post(battleModeSustainableEvent);
@@ -331,15 +463,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public float getAttackSpeed(InteractionHand hand) {
-		float baseSpeed;
-		
-		if (hand == InteractionHand.MAIN_HAND) {
-			baseSpeed = (float)this.original.getAttributeValue(Attributes.ATTACK_SPEED);
-		} else {
-			baseSpeed = (float)(this.isOffhandItemValid() ? 
-					this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ATTACK_SPEED.get()) : this.original.getAttributeBaseValue(Attributes.ATTACK_SPEED));
-		}
-		
+		float baseSpeed = (float) this.getHandAttributeValue(hand, Attributes.ATTACK_SPEED, EpicFightAttributes.OFFHAND_ATTACK_SPEED.get());
 		return this.getModifiedAttackSpeed(this.getAdvancedHoldingItemCapability(hand), baseSpeed);
 	}
 	
@@ -394,21 +518,24 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	public AttackResult attack(EpicFightDamageSource damageSource, Entity target, InteractionHand hand) {
 		float fallDist = this.original.fallDistance;
 		boolean onGround = this.original.onGround;
-		boolean offhandValid = this.isOffhandItemValid();
+		InteractionHand usedHand = this.mirrorHand(hand);
+		boolean offhandValid = this.isMirrorMode() || this.isOffhandItemValid();
 		
 		ItemStack mainHandItem = this.getOriginal().getMainHandItem();
 		ItemStack offHandItem = this.getOriginal().getOffhandItem();
 		Collection<AttributeModifier> mainHandAttributes = CapabilityItem.getAttributeModifiers(Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, this.original.getMainHandItem(), this);
-		Collection<AttributeModifier> offHandAttributes = this.isOffhandItemValid() ? CapabilityItem.getAttributeModifiers(Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, this.original.getOffhandItem(), this) : Set.of();
+		Collection<AttributeModifier> offHandAttributes = offhandValid ? CapabilityItem.getAttributeModifiers(Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, this.original.getOffhandItem(), this) : Set.of();
 		
 		this.epicFightDamageSource = damageSource;
 		// Prevents crit and sweeping edge effect
 		this.original.attackStrengthTicker = Integer.MAX_VALUE;
 		this.original.fallDistance = 0.0F;
 		this.original.onGround = false;
-		this.setOffhandDamage(hand, mainHandItem, offHandItem, offhandValid, mainHandAttributes, offHandAttributes);
+		this.handItemsSwapped = usedHand == InteractionHand.OFF_HAND;
+		this.setOffhandDamage(usedHand, mainHandItem, offHandItem, offhandValid, mainHandAttributes, offHandAttributes);
 		this.original.attack(target);
-		this.recoverMainhandDamage(hand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
+		this.recoverMainhandDamage(usedHand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
+		this.handItemsSwapped = false;
 		this.epicFightDamageSource = null;
 		this.original.fallDistance = fallDist;
 		this.original.onGround = onGround;
@@ -424,7 +551,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 				.setAnimation(animation)
 				.setBaseArmorNegation(this.getArmorNegation(hand))
 				.setBaseImpact(this.getImpact(hand))
-				.setUsedItem(this.getOriginal().getItemInHand(hand));
+				.setUsedItem(this.getHoldingItemStack(hand));
 		
 		boolean isBasicAttack = animation.get().isBasicAttackAnimation() || this.getAnimator().getVariables().get(BasicAttack.COMBO, animation).orElse(false);
 		damagesource.setBasicAttack(isBasicAttack);

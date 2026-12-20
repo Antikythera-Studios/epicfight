@@ -56,6 +56,7 @@ public class WeaponCapability extends CapabilityItem {
 	@Deprecated(since = "1.21.1", forRemoval = true)
 	protected final Map<Style, Map<LivingMotion, AnimationAccessor<? extends StaticAnimation>>> livingMotionModifiers;
 	protected final boolean canBePlacedOffhand;
+	protected final boolean canLeadFromOffhand;
 	@Deprecated
 	protected final Function<Style, Boolean> comboCancel;
 	protected final ComboCounterHandler comboCounterHandler;
@@ -82,6 +83,7 @@ public class WeaponCapability extends CapabilityItem {
 		this.hitParticle = weaponBuilder.hitParticle;
 		this.hitSound = weaponBuilder.hitSound;
 		this.canBePlacedOffhand = weaponBuilder.canBePlacedOffhand;
+		this.canLeadFromOffhand = weaponBuilder.canBePlacedOffhand || weaponBuilder.canLeadFromOffhand;
 		this.comboCancel = weaponBuilder.comboCancel;
 		this.comboCounterHandler = weaponBuilder.comboCounterHandler;
 		this.zoomInType = weaponBuilder.zoomInType;
@@ -134,6 +136,21 @@ public class WeaponCapability extends CapabilityItem {
 	@Override
 	public boolean canBePlacedOffhand() {
 		return this.canBePlacedOffhand;
+	}
+	
+	@Override
+	public boolean yieldsToOffhand(ItemStack itemstack) {
+		return this.isGlove();
+	}
+	
+	@Override
+	public boolean canLeadFromOffhand() {
+		return this.canLeadFromOffhand && !this.isGlove() && this.weaponCategory != WeaponCategories.SHIELD && this.weaponCategory != WeaponCategories.NOT_WEAPON;
+	}
+	
+	/// Weapons worn on both hands, the category alone isn't enough as it's the default one
+	public boolean isGlove() {
+		return this.weaponCategory == WeaponCategories.FIST && this.canHoldInOffhandAlone();
 	}
 	
 	@Override
@@ -229,6 +246,7 @@ public class WeaponCapability extends CapabilityItem {
 		Function<Style, Boolean> comboCancel;
 		ComboCounterHandler comboCounterHandler;
 		boolean canBePlacedOffhand;
+		boolean canLeadFromOffhand;
 		ZoomInType zoomInType;
 		float reach;
 		Set<ResourceLocation> customTags = new HashSet<> ();
@@ -289,6 +307,12 @@ public class WeaponCapability extends CapabilityItem {
 		
 		public Builder canBePlacedOffhand(boolean canBePlacedOffhand) {
 			this.canBePlacedOffhand = canBePlacedOffhand;
+			return this;
+		}
+		
+		/// Allows weapons that can't be held along with another one to be moved to the offhand when the main hand is free
+		public Builder canLeadFromOffhand(boolean canLeadFromOffhand) {
+			this.canLeadFromOffhand = canLeadFromOffhand;
 			return this;
 		}
 		

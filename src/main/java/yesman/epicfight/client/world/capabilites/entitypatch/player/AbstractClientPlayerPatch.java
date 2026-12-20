@@ -170,6 +170,11 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 	}
 	
 	@Override
+	protected void beforeMirrorModeChange(boolean passItem) {
+		this.getClientAnimator().switchHand(passItem);
+	}
+	
+	@Override
 	public void onOldPosUpdate() {
 		this.modelYRotO2 = this.modelYRotO;
 		this.xPosO2 = (float)this.original.xOld;
@@ -292,7 +297,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 	public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
 		if (pose.hasTransform("Head") && this.armature.hasJoint("Head")) {
 			if (animation.doesHeadRotFollowEntityHead()) {
-				float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
+				float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot)) * this.getMirrorSign();
 				OpenMatrix4f headTransform = this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"));
 				OpenMatrix4f toOriginalRotation = headTransform.removeScale().removeTranslation().invert();
 				Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);

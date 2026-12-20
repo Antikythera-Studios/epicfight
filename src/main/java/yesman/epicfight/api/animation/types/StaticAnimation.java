@@ -25,9 +25,11 @@ import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.AnimationVariables;
 import yesman.epicfight.api.animation.AnimationVariables.IndependentAnimationVariableKey;
+import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Keyframe;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.TransformSheet;
 import yesman.epicfight.api.animation.property.AnimationEvent;
 import yesman.epicfight.api.animation.property.AnimationEvent.SimpleEvent;
@@ -263,7 +265,8 @@ public class StaticAnimation extends DynamicAnimation implements InverseKinemati
 				for (TrailInfo trailInfo : trailInfos) {
 					double eid = Double.longBitsToDouble((long)entitypatch.getOriginal().getId());
 					double animid = Double.longBitsToDouble((long)this.getId());
-					double jointId = Double.longBitsToDouble((long)this.armature.get().searchJointByName(trailInfo.joint()).getId());
+					Joint joint = this.armature.get().searchJointByName(trailInfo.joint());
+					double jointId = Double.longBitsToDouble((long)(entitypatch.isMirrorMode() ? PoseMirror.mirrorJoint(this.armature.get(), joint) : joint).getId());
 					double index = Double.longBitsToDouble((long)idx++);
 					
 					if (trailInfo.hand() != null) {

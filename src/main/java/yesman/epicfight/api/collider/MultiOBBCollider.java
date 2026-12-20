@@ -67,6 +67,7 @@ public class MultiOBBCollider extends MultiCollider<OBBCollider> {
 			Vec3f p2 = coordTransform.getInterpolatedTranslation(pt2);
 			
 			poseStack.pushPose();
+			poseStack.scale(entitypatch.getMirrorSign(), 1.0F, 1.0F);
 			poseStack.translate(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
 			
 			Pose pose;

@@ -27,9 +27,9 @@ public class RenderTrident extends RenderItemBase {
 		
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
-		ItemDisplayContext transformType = (hand == InteractionHand.MAIN_HAND) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+		ItemDisplayContext transformType = mirrorDisplay(entitypatch, stack, hand == InteractionHand.MAIN_HAND ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack);
 		Minecraft mc = Minecraft.getInstance();
-		mc.gameRenderer.itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, !(hand == InteractionHand.MAIN_HAND), poseStack, buffer, packedLight);
+		mc.gameRenderer.itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, poseStack, buffer, packedLight);
 		poseStack.popPose();
 	}
 	

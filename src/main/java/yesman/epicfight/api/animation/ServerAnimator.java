@@ -114,7 +114,8 @@ public class ServerAnimator extends Animator {
 	
 	@Override
 	public Pose getPose(float partialTicks) {
-		return this.animationPlayer.getCurrentPose(this.entitypatch, partialTicks);
+		Pose pose = this.animationPlayer.getCurrentPose(this.entitypatch, partialTicks);
+		return this.entitypatch.isMirrorMode() ? PoseMirror.mirror(pose) : pose;
 	}
 	
 	@Override

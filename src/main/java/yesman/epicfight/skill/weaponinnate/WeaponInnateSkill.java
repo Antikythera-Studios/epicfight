@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FastColor;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -59,7 +60,7 @@ public abstract class WeaponInnateSkill extends Skill {
 	
 	@Override
 	public boolean canExecute(SkillContainer container) {
-		ItemStack itemstack = container.getExecutor().getOriginal().getMainHandItem();
+		ItemStack itemstack = container.getExecutor().getHoldingItemStack(InteractionHand.MAIN_HAND);
 		
 		return super.canExecute(container)
 				&& EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this

@@ -63,6 +63,7 @@ import yesman.epicfight.api.animation.Keyframe;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.SynchedAnimationVariableKeys;
 import yesman.epicfight.api.animation.TransformSheet;
 import yesman.epicfight.api.animation.property.AnimationEvent;
@@ -84,6 +85,7 @@ import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.AttackAnimation.Phase;
 import yesman.epicfight.api.animation.types.BasicAttackAnimation;
 import yesman.epicfight.api.animation.types.DashAttackAnimation;
+import yesman.epicfight.api.animation.types.DirectMirroredAnimation;
 import yesman.epicfight.api.animation.types.DirectStaticAnimation;
 import yesman.epicfight.api.animation.types.DodgeAnimation;
 import yesman.epicfight.api.animation.types.EntityState;
@@ -571,28 +573,30 @@ public class Animations {
 				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true)
 		);
 		
-		BIPED_DIG = builder.nextAccessor("biped/living/dig", (accessor) ->
-			new SelectiveAnimation(
-				(entitypatch) -> entitypatch.getOriginal().swingingArm == InteractionHand.OFF_HAND ? 1 : 0,
+		BIPED_DIG = builder.nextAccessor("biped/living/dig", (accessor) -> {
+			DirectStaticAnimation mainhand = new DirectStaticAnimation(0.1F, true, EpicFightMod.identifier("biped/living/dig_mainhand"), Armatures.BIPED);
+			
+			return new SelectiveAnimation(
+				(entitypatch) -> entitypatch.mirrorHand(entitypatch.getOriginal().swingingArm) == InteractionHand.OFF_HAND ? 1 : 0,
 				accessor,
-				new DirectStaticAnimation(0.1F, true, EpicFightMod.identifier("biped/living/dig_mainhand"), Armatures.BIPED),
-				new DirectStaticAnimation(0.1F, true, EpicFightMod.identifier("biped/living/dig_offhand"), Armatures.BIPED)
-			)
-		);
+				mainhand,
+				new DirectMirroredAnimation(0.1F, true, EpicFightMod.identifier("biped/living/dig_offhand"), mainhand)
+			);
+		});
 		
 		BIPED_BOW_AIM = builder.nextAccessor("biped/combat/bow_aim", (accessor) -> new AimAnimation(true, accessor, "biped/combat/bow_aim_mid", "biped/combat/bow_aim_up", "biped/combat/bow_aim_down", "biped/combat/bow_aim_lying", Armatures.BIPED));
 		BIPED_BOW_SHOT = builder.nextAccessor("biped/combat/bow_shot", (accessor) -> new ReboundAnimation(0.05F, false, accessor, "biped/combat/bow_shot_mid", "biped/combat/bow_shot_up", "biped/combat/bow_shot_down", "biped/combat/bow_shot_lying", Armatures.BIPED));
 		BIPED_DRINK = builder.nextAccessor("biped/living/drink", (accessor) ->
-			new MirrorAnimation(0.35F, true, accessor, "biped/living/drink_mainhand", "biped/living/drink_offhand", Armatures.BIPED)
+			new MirrorAnimation(0.35F, true, accessor, InteractionHand.MAIN_HAND, "biped/living/drink_mainhand", "biped/living/drink_offhand", Armatures.BIPED)
 				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true)
 		);
 		BIPED_EAT = builder.nextAccessor("biped/living/eat", (accessor) ->
-			new MirrorAnimation(0.35F, true, accessor, "biped/living/eat_mainhand", "biped/living/eat_offhand", Armatures.BIPED)
+			new MirrorAnimation(0.35F, true, accessor, InteractionHand.MAIN_HAND, "biped/living/eat_mainhand", "biped/living/eat_offhand", Armatures.BIPED)
 				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true)
 		);
 		
 		BIPED_SPYGLASS_USE = builder.nextAccessor("biped/living/spyglass", (accessor) ->
-			new MirrorAnimation(0.15F, true, accessor, "biped/living/spyglass_mainhand", "biped/living/spyglass_offhand", Armatures.BIPED)
+			new MirrorAnimation(0.15F, true, accessor, InteractionHand.MAIN_HAND, "biped/living/spyglass_mainhand", "biped/living/spyglass_offhand", Armatures.BIPED)
 				.addProperty(StaticAnimationProperty.PLAY_SPEED_MODIFIER, (self, entitypatch, speed, prevElapsedTime, elapsedTime) -> {
 					if (self.isLinkAnimation()) {
 						return speed;
@@ -616,7 +620,7 @@ public class Animations {
 							float ratio = (f - Math.abs(entitypatch.getOriginal().getXRot())) / f;
 							float yawOffset = entitypatch.getOriginal().getVehicle() != null ? entitypatch.getOriginal().getYHeadRot() : entitypatch.getOriginal().yBodyRot;
 							rawPose.get("Chest").frontResult(
-								  JointTransform.rotation(QuaternionUtils.YP.rotationDegrees(Mth.wrapDegrees(entitypatch.getOriginal().getYHeadRot() - yawOffset) * ratio))
+								  JointTransform.rotation(QuaternionUtils.YP.rotationDegrees(Mth.wrapDegrees(entitypatch.getOriginal().getYHeadRot() - yawOffset) * ratio * entitypatch.getMirrorSign()))
 								, OpenMatrix4f::mulAsOriginInverse
 							);
 						}
@@ -635,7 +639,7 @@ public class Animations {
 		);
 		BIPED_JUMP = builder.nextAccessor("biped/living/jump", (accessor) -> new StaticAnimation(0.083F, false, accessor, Armatures.BIPED));
 		BIPED_RUN_SPEAR = builder.nextAccessor("biped/living/run_spear", (accessor) -> new MovementAnimation(true, accessor, Armatures.BIPED));
-		BIPED_BLOCK = builder.nextAccessor("biped/living/shield", (accessor) -> new MirrorAnimation(0.25F, true, accessor, "biped/living/shield_mainhand", "biped/living/shield_offhand", Armatures.BIPED));
+		BIPED_BLOCK = builder.nextAccessor("biped/living/shield", (accessor) -> new MirrorAnimation(0.25F, true, accessor, InteractionHand.OFF_HAND, "biped/living/shield_offhand", "biped/living/shield_mainhand", Armatures.BIPED));
 		BIPED_HOLD_GREATSWORD = builder.nextAccessor("biped/living/hold_greatsword", (accessor) -> new StaticAnimation(true, accessor, Armatures.BIPED));
 		BIPED_HOLD_UCHIGATANA_SHEATHING = builder.nextAccessor("biped/living/hold_uchigatana_sheath", (accessor) -> new StaticAnimation(true, accessor, Armatures.BIPED));
 		BIPED_HOLD_UCHIGATANA = builder.nextAccessor("biped/living/hold_uchigatana", (accessor) -> new StaticAnimation(true, accessor, Armatures.BIPED));
@@ -665,7 +669,7 @@ public class Animations {
 		);
 		BIPED_LIECHTENAUER_READY = builder.nextAccessor("biped/living/liechtenauer_ready", (accessor) -> new StaticAnimation(0.1F, false, accessor, Armatures.BIPED));
 		
-		BIPED_HIT_SHIELD = builder.nextAccessor("biped/combat/hit_shield", (accessor) -> new MirrorAnimation(0.05F, false, accessor, "biped/combat/hit_shield_mainhand", "biped/combat/hit_shield_offhand", Armatures.BIPED));
+		BIPED_HIT_SHIELD = builder.nextAccessor("biped/combat/hit_shield", (accessor) -> new MirrorAnimation(0.05F, false, accessor, InteractionHand.OFF_HAND, "biped/combat/hit_shield_offhand", "biped/combat/hit_shield_mainhand", Armatures.BIPED));
 		
 		BIPED_CLIMBING = builder.nextAccessor("biped/living/climb", (accessor) ->
 			new MovementAnimation(0.16F, true, accessor, Armatures.BIPED)
@@ -2274,8 +2278,13 @@ public class Animations {
 		
 		public static final AnimationEvent.E4<Vec3f, Joint, Double, Float> FRACTURE_GROUND_SIMPLE = (entitypatch, animation, params) -> {
 			Vec3 position = entitypatch.getOriginal().position();
-			OpenMatrix4f modelTransform = entitypatch.getArmature().getBoundTransformFor(animation.get().getPoseByTime(entitypatch, params.fourth(), 1.0F), params.second())
-													 .mulFront(
+			OpenMatrix4f jointTransform = entitypatch.getArmature().getBoundTransformFor(animation.get().getPoseByTime(entitypatch, params.fourth(), 1.0F), params.second());
+			
+			if (entitypatch.isMirrorMode()) {
+				PoseMirror.mirror(jointTransform);
+			}
+			
+			OpenMatrix4f modelTransform = jointTransform.mulFront(
 														 OpenMatrix4f.createTranslation((float)position.x, (float)position.y, (float)position.z)
 														             .mulBack(OpenMatrix4f.createRotatorDeg(180.0F, Vec3f.Y_AXIS)
 														             .mulBack(entitypatch.getModelMatrix(1.0F))));
@@ -2325,7 +2334,7 @@ public class Animations {
 				
 				LivingEntity original = entitypatch.getOriginal();
 				ServerLevel level = (ServerLevel)original.level();
-				float total = damage + ExtraDamageInstance.SWEEPING_EDGE_ENCHANTMENT.create().get(original, original.getItemInHand(InteractionHand.MAIN_HAND), null, damage);
+				float total = damage + ExtraDamageInstance.SWEEPING_EDGE_ENCHANTMENT.create().get(original, entitypatch.getHoldingItemStack(InteractionHand.MAIN_HAND), null, damage);
 				
 				List<Entity> list = level.getEntities(original, original.getBoundingBox().inflate(10.0D, 4.0D, 10.0D), (e) -> {
 					return !(e.distanceToSqr(original) > 100.0D) && !e.isAlliedTo(original) && entitypatch.getOriginal().hasLineOfSight(e);
@@ -2344,7 +2353,7 @@ public class Animations {
 					lightningbolt.setCause(entitypatch instanceof ServerPlayerPatch serverPlayerPatch ? serverPlayerPatch.getOriginal() : null);
 					
 					DamageSource dmgSource = new DamageSource(e.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.LIGHTNING_BOLT), entitypatch.getOriginal());
-					EpicFightDamageSource damageSource = attackAnimation.getEpicFightDamageSource(dmgSource, entitypatch, e, phase).setUsedItem(entitypatch.getOriginal().getItemInHand(InteractionHand.MAIN_HAND));
+					EpicFightDamageSource damageSource = attackAnimation.getEpicFightDamageSource(dmgSource, entitypatch, e, phase).setUsedItem(entitypatch.getHoldingItemStack(InteractionHand.MAIN_HAND));
 					e.hurt(damageSource, total);
 					e.thunderHit(level, lightningbolt);
 					
@@ -2504,8 +2513,9 @@ public class Animations {
 			animation.get().getProperty(ActionAnimationProperty.COORD).ifPresent(coordTransform -> {
 				Quaternionf rotation = coordTransform.getInterpolatedRotation(animation.get().getTotalTime());
 				Vector3f eulerAngles = rotation.getEulerAnglesYXZ(new Vector3f());
-				entitypatch.setYRotO(Mth.wrapDegrees(entitypatch.getYRot() + (float)Math.toDegrees(eulerAngles.y)));
-				entitypatch.setYRot(Mth.wrapDegrees(entitypatch.getYRot() + (float)Math.toDegrees(eulerAngles.y)));
+				float yRot = (float)Math.toDegrees(eulerAngles.y) * entitypatch.getMirrorSign();
+				entitypatch.setYRotO(Mth.wrapDegrees(entitypatch.getYRot() + yRot));
+				entitypatch.setYRot(Mth.wrapDegrees(entitypatch.getYRot() + yRot));
 			});
 		};
 		
@@ -2550,7 +2560,7 @@ public class Animations {
             	JointTransform head = pose.orElseEmpty("Head");
                 double d2 = (vec3d1.x * vec3d.x + vec3d1.z * vec3d.z) / (Math.sqrt(d0) * Math.sqrt(d1));
                 double d3 = vec3d1.x * vec3d.z - vec3d1.z * vec3d.x;
-                float zRot = Mth.clamp((float)(Math.signum(d3) * Math.acos(d2)), -1.0F, 1.0F);
+                float zRot = Mth.clamp((float)(Math.signum(d3) * Math.acos(d2)), -1.0F, 1.0F) * entitypatch.getMirrorSign();
 
                 root.frontResult(JointTransform.rotation(QuaternionUtils.ZP.rotation(zRot)), OpenMatrix4f::mulAsOriginInverse);
 

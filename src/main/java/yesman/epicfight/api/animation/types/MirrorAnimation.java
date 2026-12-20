@@ -24,12 +24,26 @@ public class MirrorAnimation extends StaticAnimation {
 		this.mirror = new DirectStaticAnimation(transitionTime, repeatPlay, ResourceLocation.fromNamespaceAndPath(accessor.registryName().getNamespace(), path2), armature);
 	}
 	
+	/// Mirrors a single animation for the other hand
+	///
+	/// @param authoredHand The hand that the animation file uses
+	/// @param mirrorPath The path where a resource pack can provide the animation for the other hand
+	public MirrorAnimation(float transitionTime, boolean repeatPlay, AnimationAccessor<? extends MirrorAnimation> accessor, InteractionHand authoredHand, String path, String mirrorPath, AssetAccessor<? extends Armature> armature) {
+		super(transitionTime, false, accessor, armature);
+		
+		DirectStaticAnimation authored = new DirectStaticAnimation(transitionTime, repeatPlay, ResourceLocation.fromNamespaceAndPath(accessor.registryName().getNamespace(), path), armature);
+		DirectStaticAnimation mirrored = new DirectMirroredAnimation(transitionTime, repeatPlay, ResourceLocation.fromNamespaceAndPath(accessor.registryName().getNamespace(), mirrorPath), authored);
+		
+		this.original = authoredHand == InteractionHand.MAIN_HAND ? authored : mirrored;
+		this.mirror = authoredHand == InteractionHand.MAIN_HAND ? mirrored : authored;
+	}
+	
 	@Override
 	public void begin(LivingEntityPatch<?> entitypatch) {
 		super.begin(entitypatch);
 		
 		if (entitypatch.isLogicalClient()) {
-			DirectStaticAnimation animation = this.checkHandAndReturnAnimation(entitypatch.getOriginal().getUsedItemHand());
+			DirectStaticAnimation animation = this.checkHandAndReturnAnimation(entitypatch.mirrorHand(entitypatch.getOriginal().getUsedItemHand()));
 			entitypatch.getClientAnimator().playAnimation(animation, 0.0F);
 		}
 	}

@@ -123,7 +123,7 @@ public class PlayerEvents {
 		}
 		
 		EpicFightCapabilities.getUnparameterizedEntityPatch(event.getEntity(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
-			ItemStack itemstack = playerpatch.getOriginal().getOffhandItem();
+			ItemStack itemstack = playerpatch.getHoldingItemStack(InteractionHand.OFF_HAND);
 			
 			if (!playerpatch.getEntityState().canUseItem()) {
 				event.setCanceled(true);
@@ -142,12 +142,12 @@ public class PlayerEvents {
 	@SubscribeEvent
 	public static void itemUseStartEvent(LivingEntityUseItemEvent.Start event) {
 		EpicFightCapabilities.getPlayerPatchAsOptional(event.getEntity()).ifPresent(playerpatch -> {
-			InteractionHand hand = playerpatch.getOriginal().getItemInHand(InteractionHand.MAIN_HAND).equals(event.getItem()) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+			InteractionHand hand = playerpatch.getHoldingItemStack(InteractionHand.MAIN_HAND).equals(event.getItem()) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
 			CapabilityItem itemCap = playerpatch.getHoldingItemCapability(hand);
 			
 			if (!playerpatch.getEntityState().canUseItem()) {
 				event.setCanceled(true);
-			} else if (event.getItem() == playerpatch.getOriginal().getOffhandItem() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
+			} else if (event.getItem() == playerpatch.getHoldingItemStack(InteractionHand.OFF_HAND) && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
 				event.setCanceled(true);
 			}
 			

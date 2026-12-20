@@ -310,7 +310,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 			TrailInfo result = trailInfo.get().get(idx);
 			
 			if (result.hand() != null) {
-				ItemStack stack = entitypatch.getOriginal().getItemInHand(result.hand());
+				ItemStack stack = entitypatch.getHoldingItemStack(result.hand());
 				RenderItemBase renderItemBase = ClientEngine.getInstance().renderEngine.getItemRenderer(stack);
 				
 				if (renderItemBase != null && renderItemBase.trailInfo() != null) {
@@ -319,6 +319,10 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 			}
 			
 			result = entitypatch.getEntityDecorations().getModifiedTrailInfo(result, result.hand() == null ? CapabilityItem.EMPTY : entitypatch.getAdvancedHoldingItemCapability(result.hand()));
+			
+			if (entitypatch.isMirrorMode()) {
+				result = result.mirror();
+			}
 			
 			if (result.playable()) {
 				return new AnimationTrailParticle(level, entitypatch, entitypatch.getArmature().searchJointById(jointId), animation, result);

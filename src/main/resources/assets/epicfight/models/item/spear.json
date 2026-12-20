@@ -10,8 +10,8 @@
     	},
     	"thirdperson_lefthand":
     	{
-    		"scale": [1.5, 1.5, 1.0],
-    		"translation": [0.0, 2, 0.3],
+    		"scale": [2.5, 2.5, 1.0],
+    		"translation": [0.0, 2, 1.5],
     		"rotation": [0, 90, -35]
     	},
     	"firstperson_lefthand":

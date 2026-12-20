@@ -5,6 +5,7 @@ import java.util.Map;
 import com.google.common.collect.ImmutableMap;
 
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.LivingMotion;
@@ -24,6 +25,11 @@ public class ShieldCapability extends CapabilityItem {
 	@Override
 	public UseAnim getUseAnimation(LivingEntityPatch<?> entitypatch) {
 		return UseAnim.NONE;
+	}
+	
+	@Override
+	public boolean yieldsToOffhand(ItemStack itemstack) {
+		return true;
 	}
 	
 	@Override

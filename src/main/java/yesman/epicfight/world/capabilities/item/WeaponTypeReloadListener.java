@@ -2,6 +2,7 @@ package yesman.epicfight.world.capabilities.item;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -42,6 +43,7 @@ import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.data.reloader.SkillManager;
 import yesman.epicfight.api.forgeevent.WeaponCapabilityPresetRegistryEvent;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.data.conditions.Condition.EntityPatchCondition;
 import yesman.epicfight.data.conditions.EpicFightConditions;
 import yesman.epicfight.gameasset.ColliderPreset;
@@ -89,6 +91,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 	@Override
 	protected void apply(Map<ResourceLocation, JsonElement> packEntry, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
 		clear();
+		CAPABILITY_COMPOUNDS.clear();
 		
 		for (Map.Entry<ResourceLocation, JsonElement> entry : packEntry.entrySet()) {
 			CompoundTag compTag = null;
@@ -96,7 +99,8 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 			try {
 				compTag = TagParser.parseTag(entry.getValue().toString());
 			} catch (CommandSyntaxException e) {
-				e.printStackTrace();
+				EpicFightMod.LOGGER.warn("Error while deserializing weapon type datapack: " + entry.getKey() + ": " + e.getLocalizedMessage());
+				continue;
 			}
 			
 			try {
@@ -111,17 +115,18 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public static Function<Item, CapabilityItem.Builder> getOrThrow(String typeName) {
-		ResourceLocation rl = ResourceLocation.parse(typeName);
+		Function<Item, CapabilityItem.Builder> type = get(typeName);
 		
-		if (!PRESETS.containsKey(rl)) {
-			throw new IllegalArgumentException("Can't find weapon type: " + rl);
+		if (type == null) {
+			throw new IllegalArgumentException("Can't find weapon type: " + typeName);
 		}
 		
-		return PRESETS.get(rl);
+		return type;
 	}
 	
 	public static Function<Item, CapabilityItem.Builder> get(String typeName) {
-		return get(ResourceLocation.parse(typeName));
+		Function<Item, CapabilityItem.Builder> type = get(ResourceLocation.parse(ParseUtil.toValidLocation(typeName)));
+		return type == null ? get(ResourceLocation.parse(typeName.toLowerCase(Locale.ROOT))) : type;
 	}
 	
 	public static Function<Item, CapabilityItem.Builder> get(ResourceLocation typeName) {
@@ -153,6 +158,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 		builder.category(WeaponCategory.ENUM_MANAGER.getOrThrow(tag.getString("category")));
 		builder.collider(ColliderPreset.deserializeSimpleCollider(tag.getCompound("collider")));
 		builder.canBePlacedOffhand(tag.contains("usable_in_offhand") ? tag.getBoolean("usable_in_offhand") : true);
+		builder.canLeadFromOffhand(tag.getBoolean("can_lead_from_offhand"));
 		
 		if (tag.contains("hit_particle")) {
 			ParticleType<?> particleType = ForgeRegistries.PARTICLE_TYPES.getValue(ResourceLocation.parse(tag.getString("hit_particle")));
@@ -297,7 +303,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 		
 		if (tag.contains("custom_tags")) {
             for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                builder.addTag(ResourceLocation.parse(customTag.getAsString()));
+                builder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
             }
         }
 		
@@ -336,7 +342,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
 
 			for (CompoundTag tag : packet.getTags()) {
-				ResourceLocation rl = ResourceLocation.parse(tag.getString("registry_name"));
+				ResourceLocation rl = ResourceLocation.parse(ParseUtil.toValidLocation(tag.getString("registry_name")));
 
 				try
 				{

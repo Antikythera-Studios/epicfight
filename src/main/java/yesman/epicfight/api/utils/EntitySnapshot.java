@@ -49,6 +49,7 @@ import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.renderer.patched.entity.PatchedEntityRenderer;
 import yesman.epicfight.client.renderer.patched.entity.PatchedLivingEntityRenderer;
+import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
 import yesman.epicfight.client.renderer.patched.layer.PatchedCapeLayer;
 import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
@@ -78,6 +79,7 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 	protected final T entitypatch;
 	protected final RenderableFigure entityFigure;
 	protected final OpenMatrix4f[] poseMatrices;
+	protected final OpenMatrix4f[] itemPoseMatrices;
 	protected final OpenMatrix4f modelMatrix;
 	protected final Vec3 position;
 	protected final List<RenderableFigure> armorMeshes;
@@ -106,6 +108,7 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 		Pose pose = entitypatch.getAnimator().getPose(1.0F);
 		patchedrenderer.setJointTransforms(entitypatch, entitypatch.getArmature(), pose, 1.0F);
 		this.poseMatrices = entitypatch.getArmature().getPoseAsTransformMatrix(pose, false);
+		this.itemPoseMatrices = entitypatch.getClientAnimator().getItemPoses(this.poseMatrices, 1.0F);
 		
 		Vector3f drawnScale = entitypatch.getDrawnScale();
 		this.modelMatrix = new OpenMatrix4f().scale(drawnScale.x, drawnScale.y, drawnScale.z).mulBack(entitypatch.getModelMatrix(1.0F));
@@ -182,8 +185,9 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 				BakedModel bakedmodel = Minecraft.getInstance().getItemRenderer().getModel(itemstack, this.entitypatch.getOriginal().level(), this.entitypatch.getOriginal(), this.entitypatch.getOriginal().getId() + ItemDisplayContext.THIRD_PERSON_RIGHT_HAND.ordinal());
 				
 				if (!bakedmodel.isCustomRenderer()) {
-					MathUtils.mulStack(poseStack, ClientEngine.getInstance().renderEngine.getItemRenderer(itemstack).getCorrectionMatrix(this.entitypatch, items.getFirst(), this.poseMatrices));
-					bakedmodel = net.minecraftforge.client.ForgeHooksClient.handleCameraTransforms(poseStack, bakedmodel, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false);
+					MathUtils.mulStack(poseStack, ClientEngine.getInstance().renderEngine.getItemRenderer(itemstack).getCorrectionMatrix(this.entitypatch, items.getFirst(), this.itemPoseMatrices));
+					ItemDisplayContext transformType = RenderItemBase.mirrorDisplay(this.entitypatch, itemstack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, poseStack);
+					bakedmodel = net.minecraftforge.client.ForgeHooksClient.handleCameraTransforms(poseStack, bakedmodel, transformType, transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
 					poseStack.translate(-0.5F, -0.5F, -0.5F);
 					
 					for (var model : bakedmodel.getRenderPasses(itemstack, true)) {

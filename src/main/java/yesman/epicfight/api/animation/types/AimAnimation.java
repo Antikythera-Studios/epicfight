@@ -70,8 +70,10 @@ public class AimAnimation extends StaticAnimation {
 					float yRotHead = Mth.lerp(partialTicks, entitypatch.getOriginal().yHeadRotO, entitypatch.getOriginal().yHeadRot);
 					float yRot = entitypatch.getOriginal().getVehicle() != null ? yRotHead : Mth.lerp(partialTicks, entitypatch.getOriginal().yBodyRotO, entitypatch.getOriginal().yBodyRot);
 					
-					MathUtils.mulQuaternion(QuaternionUtils.YP.rotationDegrees(Mth.wrapDegrees(yRot - yRotHead) * ratio), head.rotation(), head.rotation());
-					chest.frontResult(JointTransform.rotation(QuaternionUtils.YP.rotationDegrees(Mth.wrapDegrees(yRotHead - yRot) * ratio)), OpenMatrix4f::mulAsOriginInverse);
+					float headYaw = Mth.wrapDegrees(yRotHead - yRot) * ratio * entitypatch.getMirrorSign();
+					
+					MathUtils.mulQuaternion(QuaternionUtils.YP.rotationDegrees(-headYaw), head.rotation(), head.rotation());
+					chest.frontResult(JointTransform.rotation(QuaternionUtils.YP.rotationDegrees(headYaw)), OpenMatrix4f::mulAsOriginInverse);
 				}
 			}
 		);

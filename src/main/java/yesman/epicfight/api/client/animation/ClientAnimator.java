@@ -27,11 +27,13 @@ import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.ServerAnimator;
 import yesman.epicfight.api.animation.property.AnimationProperty.ActionAnimationProperty;
 import yesman.epicfight.api.animation.types.DynamicAnimation;
 import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.animation.types.EntityState.StateFactor;
+import yesman.epicfight.api.animation.types.MovementAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.animation.Layer.Priority;
@@ -39,7 +41,9 @@ import yesman.epicfight.api.client.animation.property.ClientAnimationProperties;
 import yesman.epicfight.api.client.animation.property.JointMask.BindModifier;
 import yesman.epicfight.api.client.animation.property.JointMask.JointMaskSet;
 import yesman.epicfight.api.client.animation.property.JointMaskEntry;
+import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.datastruct.TypeFlexibleHashMap;
+import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.common.AnimatorControlPacket;
@@ -65,6 +69,7 @@ public class ClientAnimator extends Animator {
 	private float livingLegWeightO;
 	private float groundedWeight;
 	private float groundedWeightO;
+	private HandSwitchMotion handSwitchMotion;
 	
 	public ClientAnimator(LivingEntityPatch<?> entitypatch) {
 		this(entitypatch, Layer.BaseLayer::new);
@@ -218,6 +223,7 @@ public class ClientAnimator extends Animator {
 		}
 		
 		this.updateLegWeights();
+		this.updateHandSwitchMotion();
 		this.baseLayer.update(this.entitypatch);
 		
 		if (this.baseLayer.animationPlayer.isEnd() && this.baseLayer.nextAnimation == null && this.currentMotion != LivingMotions.DEATH) {
@@ -271,6 +277,44 @@ public class ClientAnimator extends Animator {
 		this.groundedWeightO = this.groundedWeight;
 		this.livingLegWeight = Mth.approach(this.livingLegWeight, followLivingMotion ? 1.0F : 0.0F, LEG_WEIGHT_STEP);
 		this.groundedWeight = Mth.approach(this.groundedWeight, grounded ? 1.0F : 0.0F, GROUND_WEIGHT_STEP);
+	}
+	
+	private void updateHandSwitchMotion() {
+		if (this.handSwitchMotion == null) {
+			return;
+		}
+		
+		this.handSwitchMotion.tick(this.entitypatch.getEntityState().inaction());
+		
+		if (this.handSwitchMotion.isEnd()) {
+			this.handSwitchMotion = null;
+		}
+	}
+	
+	/// Starts to change the side of the body, has to be called before [LivingEntityPatch#isMirrorMode] changes
+	///
+	/// @param passItem Whether the weapon goes from one hand to the other
+	public void switchHand(boolean passItem) {
+		this.handSwitchMotion = new HandSwitchMotion(this.getPose(1.0F), passItem);
+		
+		// The other leg is in front once the pose is mirrored, half a cycle later the legs are where they were
+		if (this.baseLayer.animationPlayer.getAnimation().get() instanceof MovementAnimation movementAnimation && this.getLivingLegWeight(1.0F) > 0.0F) {
+			float totalTime = movementAnimation.getTotalTime();
+			this.baseLayer.animationPlayer.setElapsedTime((this.baseLayer.animationPlayer.getElapsedTime() + totalTime * 0.5F) % totalTime);
+		}
+	}
+	
+	/// The joint matrices to attach the items of [LivingEntityPatch#getHoldingItemStack], as the hands are on the other side in the mirror mode
+	public OpenMatrix4f[] getItemPoses(OpenMatrix4f[] poses, float partialTicks) {
+		Armature armature = this.entitypatch.getArmature();
+		OpenMatrix4f[] itemPoses = this.entitypatch.isMirrorMode() ? PoseMirror.swapSides(armature, poses) : poses;
+		
+		return this.handSwitchMotion == null ? itemPoses : this.handSwitchMotion.blendItemPoses(armature, itemPoses, partialTicks);
+	}
+	
+	/// Whether the item of the main hand is drawn in the left hand
+	public boolean areItemsMirrored() {
+		return this.entitypatch.isMirrorMode() != (this.handSwitchMotion != null && this.handSwitchMotion.isItemInPreviousHand());
 	}
 	
 	/// How much the legs follow the living motion over the action being played
@@ -377,9 +421,16 @@ public class ClientAnimator extends Animator {
 	
 	@Override
 	public Pose getPose(float partialTicks) {
-		return this.getPose(partialTicks, true);
+		Pose pose = this.getPose(partialTicks, true);
+		
+		if (this.entitypatch.isMirrorMode()) {
+			pose = PoseMirror.mirror(pose);
+		}
+		
+		return this.handSwitchMotion == null ? pose : this.handSwitchMotion.apply(this.entitypatch, pose, partialTicks);
 	}
 	
+	/// Composes the pose of the layers as they were authored, without changing the side of the body
 	public Pose getPose(float partialTicks, boolean useCurrentMotion) {
 		Pose composedPose = new Pose();
 		Pose baseLayerPose = this.baseLayer.getEnabledPose(this.entitypatch, useCurrentMotion, partialTicks);

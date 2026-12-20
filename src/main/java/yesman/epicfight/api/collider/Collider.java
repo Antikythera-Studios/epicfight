@@ -19,6 +19,7 @@ import net.minecraftforge.entity.PartEntity;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.model.Armature;
@@ -51,6 +52,10 @@ public abstract class Collider {
 			transformMatrix = rootPose.orElseEmpty("Root").getAnimationBoundMatrix(armature.rootJoint, new OpenMatrix4f()).removeTranslation();
 		} else {
 			transformMatrix = armature.getBoundTransformFor(attackAnimation.getPoseByTime(entitypatch, elapsedTime, 1.0F), joint);
+		}
+		
+		if (entitypatch.isMirrorMode()) {
+			PoseMirror.mirror(transformMatrix);
 		}
 		
 		OpenMatrix4f toWorldCoord = OpenMatrix4f.createTranslation(-(float)entitypatch.getOriginal().getX(), (float)entitypatch.getOriginal().getY(), -(float)entitypatch.getOriginal().getZ());
@@ -104,7 +109,10 @@ public abstract class Collider {
 			currentPose = animation.getPoseByTime(entitypatch, elapsedTime, 1.0F);
 		}
 		
+		poseStack.pushPose();
+		poseStack.scale(entitypatch.getMirrorSign(), 1.0F, 1.0F);
 		this.drawInternal(poseStack, buffer.getBuffer(this.getRenderType()), armature, joint, prevPose, currentPose, partialTicks, attacking ? 0xFFFF0000 : -1);
+		poseStack.popPose();
 	}
 	
 	public abstract Collider deepCopy();

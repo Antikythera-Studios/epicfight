@@ -29,7 +29,7 @@ public class RenderFilledMap extends RenderItemBase {
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
 		
-		if (hand == InteractionHand.MAIN_HAND && entitypatch.getOriginal().getOffhandItem().isEmpty()) {
+		if (hand == InteractionHand.MAIN_HAND && entitypatch.getHoldingItemStack(InteractionHand.OFF_HAND).isEmpty()) {
 			poseStack.scale(2.0F, 2.0F, 2.0F);
 		}
 		
