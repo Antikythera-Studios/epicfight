@@ -98,6 +98,7 @@ import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.damagesource.EpicFightDamageSource;
 import yesman.epicfight.world.damagesource.EpicFightDamageSources;
 import yesman.epicfight.world.damagesource.StunType;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes;
 import yesman.epicfight.world.entity.eventlistener.PlayerEventListener.EventType;
 import yesman.epicfight.world.entity.eventlistener.TargetIndicatorCheckEvent;
@@ -1030,12 +1031,13 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 	}
 	
 	public float getArmorNegation(InteractionHand hand) {
-		return (float) this.getHandAttributeValue(hand, EpicFightAttributes.ARMOR_NEGATION.get(), EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get());
+		return (float) this.getHandAttributeValue(hand, EpicFightAttributes.ARMOR_NEGATION.get(), EpicFightAttributes.OFFHAND_ARMOR_NEGATION.get()) * EpicFightEnchantments.getArmorNegationScale(this.getAdvancedHoldingItemStack(hand));
 	}
 	
 	public float getImpact(InteractionHand hand) {
 		float impact = (float) this.getHandAttributeValue(hand, EpicFightAttributes.IMPACT.get(), EpicFightAttributes.OFFHAND_IMPACT.get());
-		return impact * (1.0F + this.getAdvancedHoldingItemStack(hand).getEnchantmentLevel(Enchantments.KNOCKBACK) * 0.12F);
+		ItemStack itemstack = this.getAdvancedHoldingItemStack(hand);
+		return impact * (1.0F + itemstack.getEnchantmentLevel(Enchantments.KNOCKBACK) * 0.12F) * EpicFightEnchantments.getImpactScale(itemstack);
 	}
 	
 	protected double getHandAttributeValue(InteractionHand hand, Attribute mainhandAttribute, Attribute offhandAttribute) {

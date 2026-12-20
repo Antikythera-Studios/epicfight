@@ -2,6 +2,7 @@ package yesman.epicfight.client.gui.screen.config;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import com.google.common.collect.Sets;
@@ -118,6 +119,8 @@ public class ItemsPreferenceScreen extends Screen {
 	public static final Component GUI_FIND_WEAPONS = Component.translatable(EpicFightMod.format("gui.%s.find_weapon"));
 	
 	protected final Screen parentScreen;
+	private final String leftListKey;
+	private final String rightListKey;
 	private ItemsPreferenceScreen.ItemList combatPreferredItems;
 	private ItemsPreferenceScreen.ItemList miningPreferredItems;
 	
@@ -125,29 +128,49 @@ public class ItemsPreferenceScreen extends Screen {
 	private Set<Item> miningItems = new HashSet<> ();
 	
 	public ItemsPreferenceScreen(Screen parentScreen) {
-		super(Component.translatable(EpicFightMod.MODID + ".gui.configuration.item_preferences"));
+		this(parentScreen, "configuration.item_preferences", "combat_perferred", "mining_preferred");
+		
+		this.sortItems(item -> ClientConfig.combatPreferredItems.contains(item) || !ClientConfig.miningPreferredItems.contains(item) && judgeItemPreference(item));
+	}
+	
+	protected ItemsPreferenceScreen(Screen parentScreen, String title, String leftList, String rightList) {
+		super(Component.translatable(EpicFightMod.MODID + ".gui." + title));
 		
 		this.parentScreen = parentScreen;
-		
-		ForgeRegistries.ITEMS.forEach(item -> {
-			if (ClientConfig.combatPreferredItems.contains(item)) {
-				this.combatItems.add(item);
-			} else if (ClientConfig.miningPreferredItems.contains(item)) {
-				this.miningItems.add(item);
-			} else {
-				if (judgeItemPreference(item)) {
-					this.combatItems.add(item);
-				} else {
-					this.miningItems.add(item);
-				}
-			}
-		});
+		this.leftListKey = EpicFightMod.MODID + ".gui." + leftList;
+		this.rightListKey = EpicFightMod.MODID + ".gui." + rightList;
+	}
+	
+	/// Puts every item in the left or the right list
+	protected void sortItems(Predicate<Item> isLeft) {
+		ForgeRegistries.ITEMS.forEach(item -> (isLeft.test(item) ? this.combatItems : this.miningItems).add(item));
+	}
+	
+	protected void save(Set<Item> leftItems, Set<Item> rightItems) {
+		ClientConfig.combatPreferredItems.clear();
+		ClientConfig.miningPreferredItems.clear();
+		ClientConfig.combatPreferredItems.addAll(leftItems);
+		ClientConfig.miningPreferredItems.addAll(rightItems);
+	}
+	
+	protected void reset() {
+		resetItems();
+		this.combatItems.addAll(ClientConfig.combatPreferredItems);
+		this.miningItems.addAll(ClientConfig.miningPreferredItems);
+	}
+	
+	protected Component getResetLabel() {
+		return GUI_FIND_WEAPONS;
+	}
+	
+	protected Component getResetTooltip() {
+		return RESET_TOOLTIP;
 	}
 	
 	@Override
 	protected void init() {
 		if (this.combatPreferredItems == null) {
-			this.combatPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, true, Component.translatable(EpicFightMod.MODID + ".gui.combat_perferred"), Component.translatable(EpicFightMod.MODID + ".gui.combat_perferred.tooltip"), () -> this.miningPreferredItems);
+			this.combatPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, true, Component.translatable(this.leftListKey), Component.translatable(this.leftListKey + ".tooltip"), () -> this.miningPreferredItems);
 			this.combatItems.stream().sorted(ItemEntry::compare).forEach((item) -> this.combatPreferredItems.addEntry(item));
 		} else {
 			this.combatPreferredItems.resize(200, this.height);
@@ -155,7 +178,7 @@ public class ItemsPreferenceScreen extends Screen {
 		}
 		
 		if (this.miningPreferredItems == null) {
-			this.miningPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, false, Component.translatable(EpicFightMod.MODID + ".gui.mining_preferred"), Component.translatable(EpicFightMod.MODID + ".gui.mining_preferred.tooltip"), () -> this.combatPreferredItems);
+			this.miningPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, false, Component.translatable(this.rightListKey), Component.translatable(this.rightListKey + ".tooltip"), () -> this.combatPreferredItems);
 			this.miningItems.stream().sorted(ItemEntry::compare).forEach((item) -> this.miningPreferredItems.addEntry(item));
 		} else {
 			this.miningPreferredItems.resize(200, this.height);
@@ -232,10 +255,7 @@ public class ItemsPreferenceScreen extends Screen {
 			Button.builder(
 				CommonComponents.GUI_DONE,
 				(button) -> {
-					ClientConfig.combatPreferredItems.clear();
-					ClientConfig.miningPreferredItems.clear();
-					ClientConfig.combatPreferredItems.addAll(this.combatItems);
-					ClientConfig.miningPreferredItems.addAll(this.miningItems);
+					this.save(this.combatItems, this.miningItems);
 					ClientConfig.saveChanges();
 					this.onClose();
 				}
@@ -246,35 +266,23 @@ public class ItemsPreferenceScreen extends Screen {
 		
 		this.addRenderableWidget(
 			Button.builder(
-				ItemsPreferenceScreen.GUI_FIND_WEAPONS,
+				this.getResetLabel(),
 				(button) -> {
-					resetItems();
-					
 					this.combatPreferredItems.children().clear();
 					this.miningPreferredItems.children().clear();
 					this.combatItems.clear();
 					this.miningItems.clear();
+					this.reset();
 					
-					ClientConfig.combatPreferredItems.stream()
-						.sorted(ItemEntry::compare)
-						.forEach(item -> {
-							this.combatItems.add(item);
-							this.combatPreferredItems.addEntry(item);
-						});
-					
-					ClientConfig.miningPreferredItems.stream()
-						.sorted(ItemEntry::compare)
-						.forEach(item -> {
-							this.miningItems.add(item);
-							this.miningPreferredItems.addEntry(item);
-						});
+					this.combatItems.stream().sorted(ItemEntry::compare).forEach(this.combatPreferredItems::addEntry);
+					this.miningItems.stream().sorted(ItemEntry::compare).forEach(this.miningPreferredItems::addEntry);
 					
 					this.combatPreferredItems.setScrollAmount(0.0F);
 					this.miningPreferredItems.setScrollAmount(0.0F);
 				}
 			)
 			.bounds(this.width / 2 + 2, this.height - 28, 100, 20)
-			.tooltip(Tooltip.create(RESET_TOOLTIP))
+			.tooltip(Tooltip.create(this.getResetTooltip()))
 			.build()
 		);
 	}

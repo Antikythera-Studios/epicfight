@@ -50,6 +50,7 @@ public class CustomSkill extends Skill {
     private final BiConsumer<SkillContainer, FriendlyByteBuf> cancelOnClient;
     private final Consumer<DrawOnGuiContext> drawOnGui;
     private final Predicate<SkillContainer> shouldDraw;
+    private final Predicate<PlayerPatch<?>> canEquip;
     private final Predicate<SkillContainer> canExecute;
     private final Predicate<PlayerPatch<?>> executableState;
     private final BiConsumer<SkillContainer, Float> setConsumption;
@@ -84,6 +85,7 @@ public class CustomSkill extends Skill {
         this.cancelOnClient = builder.cancelOnClient;
         this.drawOnGui = builder.drawOnGui;
         this.shouldDraw = builder.shouldDraw;
+        this.canEquip = builder.canEquip;
         this.canExecute = builder.canExecute;
         this.executableState = builder.executableState;
         this.setConsumption = builder.setConsumption;
@@ -132,6 +134,11 @@ public class CustomSkill extends Skill {
     public boolean shouldDraw(SkillContainer container) {
         if (shouldDraw != null) return CallbackUtils.safeGet(() -> shouldDraw.test(container), false, this.errorMessage("shouldDraw"));
         return this.category == SkillCategories.WEAPON_INNATE;
+    }
+
+    @Override
+    public boolean canEquip(PlayerPatch<?> playerpatch) {
+        return canEquip == null || CallbackUtils.safeGet(() -> canEquip.test(playerpatch), false, this.errorMessage("canEquip"));
     }
 
     @Override
@@ -300,6 +307,7 @@ public class CustomSkill extends Skill {
         private BiConsumer<SkillContainer, FriendlyByteBuf> cancelOnClient;
         private Consumer<DrawOnGuiContext> drawOnGui;
         private Predicate<SkillContainer> shouldDraw;
+        private Predicate<PlayerPatch<?>> canEquip;
         private Predicate<SkillContainer> canExecute;
         private Predicate<PlayerPatch<?>> executableState;
         private BiConsumer<SkillContainer, Float> setConsumption;
@@ -526,6 +534,15 @@ public class CustomSkill extends Skill {
                 """)
         public CustomSkillBuilder shouldDraw(Predicate<SkillContainer> predicate) {
             this.shouldDraw = predicate;
+            return this;
+        }
+
+        @Info("""
+                Predicate that is called to check if the player can equip the skill, like `p => p.getSkillCapability().isEquipping('epicfight:guard')`.
+                The skill is removed again when a change of another skill makes it return false.
+                """)
+        public CustomSkillBuilder canEquip(Predicate<PlayerPatch<?>> predicate) {
+            this.canEquip = predicate;
             return this;
         }
 

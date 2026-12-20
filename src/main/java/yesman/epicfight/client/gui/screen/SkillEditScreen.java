@@ -131,7 +131,7 @@ public class SkillEditScreen extends Screen {
 											this.onClose();
 										}
 									)
-									.setActive(this.skills.getSkillContainer(skill) == null)
+									.setActive(this.skills.getSkillContainer(skill) == null && skillContainer.canEquip(skill))
 								);
 								
 								widgetHeight.add(EquipSkillButton.SPACING);
@@ -403,7 +403,9 @@ public class SkillEditScreen extends Screen {
 			guiGraphics.drawString(font, this.getMessage(), this.getX() + SPACING, this.getY() + 2, -1, false);
 			
 			if (!this.active) {
-				guiGraphics.drawString(font, Component.literal(skills.getSkillContainer(this.skill).getSlot().toString().toLowerCase(Locale.ROOT)), this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
+				SkillContainer equippedSlot = skills.getSkillContainer(this.skill);
+				Component reason = equippedSlot == null ? Component.translatable(EpicFightMod.format("gui.%s.cannot_equip")) : Component.literal(equippedSlot.getSlot().toString().toLowerCase(Locale.ROOT));
+				guiGraphics.drawString(font, reason, this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
 			}
 		}
 		

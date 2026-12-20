@@ -107,6 +107,7 @@ import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.provider.EntityPatchProvider;
 import yesman.epicfight.world.capabilities.provider.ItemCapabilityProvider;
 import yesman.epicfight.world.effect.EpicFightMobEffects;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import yesman.epicfight.world.entity.EpicFightEntities;
 import yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes;
 import yesman.epicfight.world.entity.decoration.EpicFightPaintingVariants;
@@ -205,6 +206,7 @@ public class EpicFightMod {
         }
     	
     	EpicFightMobEffects.EFFECTS.register(bus);
+    	EpicFightEnchantments.ENCHANTMENTS.register(bus);
         EpicFightAttributes.ATTRIBUTES.register(bus);
         EpicFightCreativeTabs.TABS.register(bus);
         EpicFightItems.ITEMS.register(bus);

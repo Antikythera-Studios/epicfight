@@ -43,6 +43,7 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.damagesource.StunType;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes;
 
 public abstract class WeaponInnateSkill extends Skill {
@@ -94,6 +95,8 @@ public abstract class WeaponInnateSkill extends Skill {
 		this.getProperty(AttackPhaseProperty.IMPACT_MODIFIER, propertyMap).ifPresent(impactModifier::attach);
 		this.getProperty(AttackPhaseProperty.MAX_STRIKES_MODIFIER, propertyMap).ifPresent(maxStrikesModifier::attach);
 		impactModifier.multiply(1.0F + itemstack.getEnchantmentLevel(Enchantments.KNOCKBACK) * 0.12F);
+		impactModifier.multiply(EpicFightEnchantments.getImpactScale(itemstack));
+		armorNegationModifier.multiply(EpicFightEnchantments.getArmorNegationScale(itemstack));
 		
 		final double fBaseDamage = weaponBaseDamage;
 		weaponBaseDamage = damageModifier.getResult(playerpatch.getModifiedBaseDamage((float)weaponBaseDamage));

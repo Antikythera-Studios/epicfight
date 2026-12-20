@@ -85,6 +85,14 @@ public class EpicFightGraphicOptionScreen extends EpicFightOptionSubScreen {
 		
 		buttonHeight += 24;
 		
+		Button cameraOffsetItemsButton = Button.builder(Component.translatable(EpicFightMod.format("gui.%s.camera_offset_items")), button -> {
+			this.minecraft.setScreen(new CameraOffsetItemsScreen(this));
+		}).pos(this.width / 2 - 165, this.height / 4 + buttonHeight).size(160, 20).tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.camera_offset_items.tooltip")))).build();
+		
+		this.optionsList.addSmall(cameraOffsetItemsButton, null);
+		
+		buttonHeight += 24;
+		
 		Button bloodEffectsButton =
 			Button.builder(Component.translatable(EpicFightMod.format("gui.%s.blood_effects." + (ClientConfig.bloodEffects ? "on" : "off"))),
 				button -> {

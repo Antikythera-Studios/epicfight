@@ -52,6 +52,7 @@ import yesman.epicfight.skill.guard.GuardSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes;
 import yesman.epicfight.world.entity.eventlistener.ComboCounterHandleEvent;
 import yesman.epicfight.world.entity.eventlistener.ComboCounterHandleEvent.ComboCounterHandler;
@@ -156,7 +157,7 @@ public class CapabilityItem {
 			Attribute maxStrikes = EpicFightAttributes.MAX_STRIKES.get();
 			
 			if (attribute.containsKey(armorNegation)) {
-				double value = attribute.get(armorNegation).getAmount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
+				double value = (attribute.get(armorNegation).getAmount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue()) * EpicFightEnchantments.getArmorNegationScale(itemstack);
 
 				if (value > 0.0D) {
 					itemTooltip.add(index, Component.literal(" ").append(Component.translatable(armorNegation.getDescriptionId() + ".value", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
@@ -168,7 +169,7 @@ public class CapabilityItem {
 
 				if (value > 0.0D) {
 					int i = itemstack.getEnchantmentLevel(Enchantments.KNOCKBACK);
-					value *= (1.0F + i * 0.12F);
+					value *= (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(itemstack);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.getDescriptionId() + ".value", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
 			}

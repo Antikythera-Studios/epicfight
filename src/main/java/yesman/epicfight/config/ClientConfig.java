@@ -81,6 +81,7 @@ public class ClientConfig {
 	// Control Configurations
 	public static final IntValue LONG_PRESS_COUNTER = BUILDER.defineInRange("ingame.long_press_count", 2, 1, 10);
 	public static final BooleanValue AUTO_SWITCH_CAMERA = BUILDER.define("ingame.camera_auto_switch", () -> false);
+	public static final BooleanValue LOCK_ON_RIDER = BUILDER.define("ingame.camera.lock_on_rider", () -> true);
 	public static final BooleanValue LOCK_ON_QUICK_SHIFT = BUILDER.define("ingame.camera.lock_on_quick_shift", () -> true);
 	public static final BooleanValue DODGE_BACKWARD_BY_DEFAULT = BUILDER.define("ingame.dodge_backward_by_default", () -> false);
 	public static final EnumValue<KeyConflictResolveScope> KEY_CONFLICT_RESOLVE_SCOPE = BUILDER.defineEnum("ingame.key_conflict_resolve_scope", KeyConflictResolveScope.INTERACTION);
@@ -112,6 +113,8 @@ public class ClientConfig {
 		
 		return false;
 	});
+	
+	public static final ConfigValue<List<? extends String>> CENTERED_CAMERA_ITEMS = BUILDER.defineListAllowEmpty("ingame.camera.centered_camera_items", Lists.newArrayList(), element -> element instanceof String str && ResourceLocation.isValidResourceLocation(str));
 	
 	// UI Element Positions
 	
@@ -165,6 +168,7 @@ public class ClientConfig {
 	// Control Config Values
 	public static int longPressCounter;
 	public static boolean autoSwitchCamera;
+	public static boolean lockOnRider;
 	public static boolean lockOnQuickShift;
 	public static boolean dodgeBackwardByDefault;
 	public static KeyConflictResolveScope keyConflictResolveScope;
@@ -173,6 +177,9 @@ public class ClientConfig {
 	
 	public static Set<Item> combatPreferredItems;
 	public static Set<Item> miningPreferredItems;
+	
+	/// Items that keep the TPS camera behind the player, without [#cameraHorizontalLocation]
+	public static Set<Item> centeredCameraItems;
 	
 	/** Use {@link #getCameraMode()} to handle null */
 	@Deprecated @ApiStatus.Internal
@@ -232,6 +239,7 @@ public class ClientConfig {
 		
 		longPressCounter = LONG_PRESS_COUNTER.get();
 		autoSwitchCamera = AUTO_SWITCH_CAMERA.get();
+		lockOnRider = LOCK_ON_RIDER.get();
 		lockOnQuickShift = LOCK_ON_QUICK_SHIFT.get();
 		dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get();
 		
@@ -245,6 +253,8 @@ public class ClientConfig {
 		miningPreferredItems = MINING_MODE_SWITCHING_ITEMS.get().stream()
 				.map(itemName -> ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(itemName)))
 				.collect(Collectors.toSet());
+		
+		centeredCameraItems = readCenteredCameraItems();
 		
 		if (combatPreferredItems.isEmpty() && miningPreferredItems.isEmpty()) {
 			ItemsPreferenceScreen.resetItems();
@@ -354,6 +364,9 @@ public class ClientConfig {
 		if (autoSwitchCamera != AUTO_SWITCH_CAMERA.get())
 			saveWorks.add(() -> AUTO_SWITCH_CAMERA.set(autoSwitchCamera));
 		
+		if (lockOnRider != LOCK_ON_RIDER.get())
+			saveWorks.add(() -> LOCK_ON_RIDER.set(lockOnRider));
+		
 		if (lockOnQuickShift != LOCK_ON_QUICK_SHIFT.get())
 			saveWorks.add(() -> LOCK_ON_QUICK_SHIFT.set(lockOnQuickShift));
 		
@@ -374,6 +387,9 @@ public class ClientConfig {
 		) {
 			saveWorks.add(() -> BATTLE_MODE_SWITCHING_ITEMS.set(combatPreferredItems.stream().map((item) -> ForgeRegistries.ITEMS.getKey(item).toString()).collect(Collectors.toList())));
 		}
+		
+		if (!centeredCameraItems.equals(readCenteredCameraItems()))
+			saveWorks.add(ClientConfig::writeCenteredCameraItems);
 		
 		if (
 			!miningPreferredItems.equals(
@@ -445,7 +461,16 @@ public class ClientConfig {
 		return saveWorks;
 	}
 	
+	private static Set<Item> readCenteredCameraItems() {
+		return CENTERED_CAMERA_ITEMS.get().stream().map(ResourceLocation::parse).filter(ForgeRegistries.ITEMS::containsKey).map(ForgeRegistries.ITEMS::getValue).collect(Collectors.toSet());
+	}
+	
+	private static void writeCenteredCameraItems() {
+		CENTERED_CAMERA_ITEMS.set(centeredCameraItems.stream().map(item -> ForgeRegistries.ITEMS.getKey(item).toString()).sorted().toList());
+	}
+	
 	public static void saveChanges() {
+		if (!centeredCameraItems.equals(readCenteredCameraItems())) writeCenteredCameraItems();
 		if (maxStuckProjectiles != MAX_STUCK_PROJECTILES.get()) MAX_STUCK_PROJECTILES.set(maxStuckProjectiles);
 		if (targetOutlineColor != TARGET_OUTLINE_COLOR.get()) { TARGET_OUTLINE_COLOR.set(targetOutlineColor); packedTargetOutlineColor = ColorSlider.rgbColor(targetOutlineColor); }
 		if (customChargedSkillColor != CUSTOM_CHARGED_SKILL_COLOR.get()) CUSTOM_CHARGED_SKILL_COLOR.set(customChargedSkillColor);
@@ -467,6 +492,7 @@ public class ClientConfig {
 		if (lockOnRange != LOCK_ON_RANGE.get()) LOCK_ON_RANGE.set(lockOnRange);
 		if (longPressCounter != LONG_PRESS_COUNTER.get()) LONG_PRESS_COUNTER.set(longPressCounter);
 		if (autoSwitchCamera != AUTO_SWITCH_CAMERA.get()) AUTO_SWITCH_CAMERA.set(autoSwitchCamera);
+		if (lockOnRider != LOCK_ON_RIDER.get()) LOCK_ON_RIDER.set(lockOnRider);
 		if (lockOnQuickShift != LOCK_ON_QUICK_SHIFT.get()) LOCK_ON_QUICK_SHIFT.set(lockOnQuickShift);
 		if (dodgeBackwardByDefault != DODGE_BACKWARD_BY_DEFAULT.get()) DODGE_BACKWARD_BY_DEFAULT.set(dodgeBackwardByDefault);
 		if (keyConflictResolveScope != KEY_CONFLICT_RESOLVE_SCOPE.get()) KEY_CONFLICT_RESOLVE_SCOPE.set(keyConflictResolveScope);

@@ -51,6 +51,12 @@ public class CPChangeSkill {
 		ctx.get().enqueueWork(() -> {
 			EpicFightCapabilities.getUnparameterizedEntityPatch(ctx.get().getSender(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
 				SkillContainer skillContainer = playerpatch.getSkill(msg.skillSlot);
+				
+				if (msg.skill != null && !skillContainer.canEquip(msg.skill)) {
+					EpicFightNetworkManager.sendToPlayer(skillContainer.createSyncPacketToLocalPlayer(), playerpatch.getOriginal());
+					return;
+				}
+				
 				boolean skillEquipped = (!skillContainer.onReplaceCooldown() || msg.skillBookSlotIndex >= 0) && skillContainer.setSkill(msg.skill);
 				
 				if (msg.skill != null) {
@@ -67,6 +73,7 @@ public class CPChangeSkill {
 					skillContainer.setReplaceCooldown(EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(playerpatch.getOriginal().level()));
 					EpicFightNetworkManager.sendToPlayer(SPSetSkillContainerValue.replaceCooldown(skillContainer.getSlot(), skillContainer.getReplaceCooldown(), playerpatch.getOriginal().getId()), playerpatch.getOriginal());
 					EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPSetRemotePlayerSkill(playerpatch.getOriginal().getId(), msg.skillSlot, msg.skill), playerpatch.getOriginal());
+					playerpatch.removeUnequippableSkills();
 				}
 			});
 		});

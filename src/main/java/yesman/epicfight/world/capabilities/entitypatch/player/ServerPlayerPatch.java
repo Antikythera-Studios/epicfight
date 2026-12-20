@@ -175,6 +175,24 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 		this.modifyLivingMotionByCurrentItem(false);
 	}
 	
+	/// Takes out every skill whose [Skill#canEquip] no longer passes, until the remaining ones all do.
+	public void removeUnequippableSkills() {
+		boolean removed;
+		
+		do {
+			removed = false;
+			
+			for (SkillContainer container : this.getSkillCapability().skillContainers) {
+				if (container.hasSkill() && container.getSlot().category().learnable() && !container.canEquip(container.getSkill())) {
+					container.setSkill(null);
+					EpicFightNetworkManager.sendToPlayer(container.createSyncPacketToLocalPlayer(), this.original);
+					EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(container.createSyncPacketToRemotePlayer(), this.original);
+					removed = true;
+				}
+			}
+		} while (removed);
+	}
+	
 	private void changeWeaponInnateSkill() {
 		this.getHoldingItemCapability(InteractionHand.MAIN_HAND).changeWeaponInnateSkill(this, this.getHoldingItemStack(InteractionHand.MAIN_HAND));
 	}

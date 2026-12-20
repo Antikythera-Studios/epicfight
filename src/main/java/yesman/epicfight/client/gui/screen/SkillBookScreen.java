@@ -194,11 +194,14 @@ public class SkillBookScreen extends Screen {
 		
 		boolean isUsing = skillContainer.isPresent();
 		boolean meetsCondition = this.skill == null ? false : this.skill.getPriorSkill() == null || priorSkillContainer.isPresent();
+		boolean canEquip = this.skill != null && this.playerpatch.getSkillCapability().getSkillContainersFor(this.skill.getCategory()).stream().anyMatch(container -> container.canEquip(this.skill));
 		Component tooltip = CommonComponents.EMPTY;
 		
 		if (!isUsing) {
 			if (meetsCondition) {
-				if (skillContainer.isPresent()) {
+				if (!canEquip) {
+					tooltip = Component.translatable(EpicFightMod.format("gui.%s.cannot_equip"));
+				} else if (skillContainer.isPresent()) {
 					tooltip = Component.translatable(EpicFightMod.format("gui.%s.replace"), Component.translatable(this.skill.getTranslationKey()).getString());
 				}
 			} else {
@@ -218,7 +221,7 @@ public class SkillBookScreen extends Screen {
 		
 		learnButton =
 			Button.builder(
-				Component.translatable(EpicFightMod.format("gui.%s") + (isUsing ? ".applied" : meetsCondition ? ".learn" : ".unusable")),
+				Component.translatable(EpicFightMod.format("gui.%s") + (isUsing ? ".applied" : meetsCondition && canEquip ? ".learn" : ".unusable")),
 				button -> {
 					Set<SkillContainer> skillContainers = this.playerpatch.getSkillCapability().getSkillContainersFor(this.skill.getCategory());
 					
@@ -234,7 +237,7 @@ public class SkillBookScreen extends Screen {
 			.tooltip(Tooltip.create(tooltip, null))
 			.build(LearnButton::new);
 		
-		if (isUsing || !meetsCondition) {
+		if (isUsing || !meetsCondition || !canEquip) {
 			learnButton.active = false;
 		}
 		

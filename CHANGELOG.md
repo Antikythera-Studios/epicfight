@@ -13,9 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The datapack editor can now change how fast attack animations play (#1787).
 - KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
 - KubeJS scripts can now use categories from addons and play animations by their id.
+- New armor enchantments: Lightweight (less weight) and Unshakable (more stun armor) (#2570).
+- New weapon enchantments: Impactful (more impact) and Armor Piercing (more armor negation).
+- Skills can now require other skills to be equipped with `canEquip`. It works in KubeJS too (#1886).
+- Locking on to a mount now targets its rider first. You can turn this off in the control options (#2549).
+- You can now choose which items keep the TPS camera centered in the graphic options (#1562).
 
 ### Changed
 - Eating, drinking, the spyglass, shields and mining now share one animation for both hands.
+- Attacks aimed at a rider now hit the rider before the mount.
 - The datapack editor has a new look.
 - The datapack editor now shows where you can drop files.
 - Error messages in the datapack editor now say what is wrong, where it is and how to fix it.

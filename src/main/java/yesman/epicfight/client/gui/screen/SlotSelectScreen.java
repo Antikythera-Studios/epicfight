@@ -86,6 +86,11 @@ public class SlotSelectScreen extends Screen {
 				slotbutton.setTooltip(Tooltip.create(Component.literal(slotName + ": "+ skillName + "\n").append(Component.translatable(EpicFightMod.format("gui.%s.container_on_cooldown"), container.getReplaceCooldown() / 20))));
 			}
 			
+			if (!container.canEquip(this.parent.skill)) {
+				slotbutton.active = false;
+				slotbutton.setTooltip(Tooltip.create(Component.literal(slotName + ": "+ skillName + "\n").append(Component.translatable(EpicFightMod.format("gui.%s.cannot_equip")))));
+			}
+			
 			buttonX+=STRIDE;
 			columns++;
 			

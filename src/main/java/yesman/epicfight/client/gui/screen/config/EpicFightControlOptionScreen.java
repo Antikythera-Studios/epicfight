@@ -197,7 +197,20 @@ public class EpicFightControlOptionScreen extends EpicFightOptionSubScreen {
 			.tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.dodge_backward_by_default.tooltip"))))
 			.build();
 		
-		this.optionsList.addSmall(dodgeBackwardButton, null);
+		Button lockOnRiderButton =
+			Button.builder(
+				Component.translatable(EpicFightMod.format("gui.%s.lock_on_rider." + (ClientConfig.lockOnRider ? "on" : "off"))),
+				button -> {
+					ClientConfig.lockOnRider = !ClientConfig.lockOnRider;
+					button.setMessage(Component.translatable(EpicFightMod.format("gui.%s.lock_on_rider." + (ClientConfig.lockOnRider ? "on" : "off"))));
+				}
+			)
+			.pos(this.width / 2 + 5, this.height / 4 + buttonHeight)
+			.size(160, 20)
+			.tooltip(Tooltip.create(Component.translatable(EpicFightMod.format("gui.%s.lock_on_rider.tooltip"))))
+			.build();
+		
+		this.optionsList.addSmall(dodgeBackwardButton, lockOnRiderButton);
 		buttonHeight += 24;
 		
 		this.addWidget(this.optionsList);

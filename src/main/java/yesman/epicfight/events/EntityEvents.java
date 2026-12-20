@@ -72,6 +72,7 @@ import yesman.epicfight.world.damagesource.EpicFightDamageSource;
 import yesman.epicfight.world.damagesource.EpicFightDamageTypeTags;
 import yesman.epicfight.world.damagesource.StunType;
 import yesman.epicfight.world.effect.EpicFightMobEffects;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import yesman.epicfight.world.entity.EpicFightEntities;
 import yesman.epicfight.world.entity.eventlistener.DealDamageEvent;
 import yesman.epicfight.world.entity.eventlistener.PlayerEventListener.EventType;
@@ -404,7 +405,7 @@ public class EntityEvents {
 			
 			for (Attribute key : multimap.keys()) {
 				for (AttributeModifier modifier : multimap.get(key)) {
-					event.addModifier(key, modifier);
+					event.addModifier(key, event.getSlotType().isArmor() ? EpicFightEnchantments.modifyArmorAttribute(event.getItemStack(), key, modifier) : modifier);
 				}
 			}
 		}
