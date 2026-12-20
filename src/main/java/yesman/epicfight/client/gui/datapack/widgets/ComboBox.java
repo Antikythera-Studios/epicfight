@@ -171,16 +171,13 @@ public class ComboBox<T> extends AbstractWidget implements DataBindingComponent<
 	
 	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
+		EditorTextures.field(guiGraphics, this._getX(), this._getY(), this.width, this.height, this.isActive(), this.isFocused());
 		
-		guiGraphics.fill(this._getX() - 1, this._getY() - 1, this._getX() + this.width + 1, this._getY() + this.height + 1, outlineColor);
-		guiGraphics.fill(this._getX(), this._getY(), this._getX() + this.width, this._getY() + this.height, -16777216);
-		
-		String correctedString = this.font.plainSubstrByWidth(this.comboItemList.getSelected() == null ? "" : this.comboItemList.getSelected().displayName, this.width - 10);
+		String correctedString = this.font.plainSubstrByWidth(this.comboItemList.getSelected() == null ? "" : this.comboItemList.getSelected().displayName, this.width - 18);
 		int fontColor = this.isActive() ? 16777215 : 4210752;
 		
 		guiGraphics.drawString(this.font, Component.literal(correctedString), this._getX() + 4, this._getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
-		guiGraphics.drawString(this.font, Component.literal("▼"), this._getX() + this.width - 8, this._getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
+		EditorTextures.arrow(guiGraphics, this._getX() + this.width - 11, this._getY() + this.height / 2 - 2, this.isActive());
 		
 		if (this.listOpened) {
 			guiGraphics.pose().pushPose();
@@ -229,10 +226,14 @@ public class ComboBox<T> extends AbstractWidget implements DataBindingComponent<
 		
 		@Override
 		public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-			guiGraphics.fill(this.x0 - 1, this.y0 - 1, this.x1 + 1, this.y1 + 1, -1);
-			guiGraphics.fill(this.x0, this.y0, this.x1, this.y1, -16777216);
-			
+			EditorTextures.field(guiGraphics, this.x0, this.y0, this.width, this.y1 - this.y0, true, true);
 			super.render(guiGraphics, mouseX, mouseY, partialTicks);
+			EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.y0, this.y1, this.getScrollAmount(), this.getMaxScroll());
+		}
+		
+		@Override
+		protected void renderSelection(GuiGraphics guiGraphics, int top, int width, int height, int outerColor, int innerColor) {
+			EditorTextures.row(guiGraphics, this.x0, top - 2, this.width, this.itemHeight, EditorTextures.ROW_SELECTED);
 		}
 		
 		public void setSelected(T item) {
@@ -290,6 +291,10 @@ public class ComboBox<T> extends AbstractWidget implements DataBindingComponent<
 			
 			@Override
 			public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
+				if (isMouseOver && ComboItemList.this.getSelected() != this) {
+					EditorTextures.row(guiGraphics, ComboItemList.this.x0, top - 2, ComboItemList.this.width, ComboItemList.this.itemHeight, EditorTextures.ROW_HOVERED);
+				}
+				
 				guiGraphics.drawString(ComboBox.this.font, this.displayName, left + 2, top + 1, 16777215, false);
 			}
 			

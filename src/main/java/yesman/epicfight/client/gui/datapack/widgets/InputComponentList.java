@@ -21,7 +21,15 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 		super(owner.getMinecraft(), width, height, y0, y1, itemHeight);
 		
 		this.owner = owner;
+		this.setRenderBackground(false);
 		this.setRenderTopAndBottom(false);
+	}
+	
+	@Override
+	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		EditorTextures.field(guiGraphics, this.x0, this.y0, this.width, this.y1 - this.y0, false, false);
+		super.render(guiGraphics, mouseX, mouseY, partialTicks);
+		EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.y0, this.y1, this.getScrollAmount(), this.getMaxScroll());
 	}
 	
 	@Override

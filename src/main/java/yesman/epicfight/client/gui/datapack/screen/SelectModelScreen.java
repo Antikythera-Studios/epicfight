@@ -20,6 +20,9 @@ import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.client.gui.datapack.widgets.ModelPreviewer;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
+import yesman.epicfight.client.gui.datapack.widgets.ResizableEditBox;
 
 public class SelectModelScreen extends Screen {
 	private final Screen parentScreen;
@@ -39,7 +42,7 @@ public class SelectModelScreen extends Screen {
 		this.modelPreviewer = new ModelPreviewer(10, 20, 36, 60, null, null, null, null);
 		this.modelList = new ModelList(parentScreen.getMinecraft(), this.width, this.height, 36, this.height - 16, 21);
 		this.modelList.setRenderTopAndBottom(false);
-		this.searchBox = new EditBox(parentScreen.getMinecraft().font, this.width / 2, 12, this.width / 2 - 12, 16, Component.literal("datapack_edit.keyword"));
+		this.searchBox = new ResizableEditBox(parentScreen.getMinecraft().font, this.width / 2, this.width / 2 - 12, 12, 16, Component.literal("datapack_edit.keyword"), null, null);
 		this.searchBox.setResponder(this.modelList::refreshModelList);
 		this.selectCallback = selectCallback;
 		this.cancelCallback = cancelCallback;
@@ -68,30 +71,30 @@ public class SelectModelScreen extends Screen {
 		this.searchBox.setHeight(16);
 		
 		this.addRenderableWidget(this.searchBox);
-		this.addRenderableWidget(Button.builder(Component.translatable("datapack_edit.import_model"), (button) -> Minecraft.getInstance().setScreen(new ImportModelScreen(this))).pos(10, 10).size(100, 21).build());
+		this.addRenderableWidget(Button.builder(Component.translatable("datapack_edit.import_model"), (button) -> Minecraft.getInstance().setScreen(new ImportModelScreen(this))).pos(10, 10).size(100, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(this.modelPreviewer);
 		this.addRenderableWidget(this.modelList);
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button) -> {
 			if (this.modelList.getSelected() == null) {
-				this.minecraft.setScreen(new MessageScreen<>("", "Select an item from the list", this, (button$2) -> {
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.nothing_selected_title", EditorException.of("nothing_selected"), this, (button$2) -> {
 					this.minecraft.setScreen(this);
-				}, 180, 60));
+				}));
 			} else {
 				try {
 					this.selectCallback.accept(this.modelList.getSelected().registryName, this.modelList.getSelected().mesh);
 					this.onClose();
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), this.parentScreen, (button$2) -> this.minecraft.setScreen(this.parentScreen), 180, 70).autoCalculateHeight());
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.select_failed", EditorException.from(e), this.parentScreen, (button$2) -> this.minecraft.setScreen(this.parentScreen)));
 				}
 			}
 			
-		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build(EditorButton::new));
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.cancelCallback.accept(StringUtils.EMPTY, null);
 			this.onClose();
-		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build(EditorButton::new));
 	}
 	
 	@Override
@@ -116,13 +119,28 @@ public class SelectModelScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderDirtBackground(guiGraphics);
+		EditorTextures.background(guiGraphics, 0, 0, this.width, this.height);
 		super.render(guiGraphics, mouseX, mouseY, partialTicks);
 	}
 	
 	class ModelList extends ObjectSelectionList<ModelList.ModelEntry> {
 		public ModelList(Minecraft minecraft, int width, int height, int y0, int y1, int itemHeight) {
 			super(minecraft, width, height, y0, y1, itemHeight);
+			
+			this.setRenderBackground(false);
+			this.setRenderTopAndBottom(false);
+		}
+		
+		@Override
+		public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+			EditorTextures.field(guiGraphics, this.x0, this.y0, this.width, this.y1 - this.y0, true, false);
+			super.render(guiGraphics, mouseX, mouseY, partialTicks);
+			EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.y0, this.y1, this.getScrollAmount(), this.getMaxScroll());
+		}
+		
+		@Override
+		protected void renderSelection(GuiGraphics guiGraphics, int top, int width, int height, int outerColor, int innerColor) {
+			EditorTextures.row(guiGraphics, this.x0, top - 2, this.width, this.itemHeight, EditorTextures.ROW_SELECTED);
 		}
 		
 		@Override
@@ -165,6 +183,10 @@ public class SelectModelScreen extends Screen {
 			
 			@Override
 			public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
+				if (isMouseOver && ModelList.this.getSelected() != this) {
+					EditorTextures.row(guiGraphics, ModelList.this.x0, top - 2, ModelList.this.width, ModelList.this.itemHeight, EditorTextures.ROW_HOVERED);
+				}
+				
 				guiGraphics.drawString(SelectModelScreen.this.minecraft.font, this.registryName, left + 5, top + 5, 16777215, false);
 			}
 			
@@ -181,7 +203,7 @@ public class SelectModelScreen extends Screen {
 							SelectModelScreen.this.selectCallback.accept(this.registryName, this.mesh);
 							SelectModelScreen.this.onClose();
 						} catch (Exception e) {
-							SelectModelScreen.this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), SelectModelScreen.this.parentScreen, (button$2) -> SelectModelScreen.this.minecraft.setScreen(SelectModelScreen.this.parentScreen), 180, 70).autoCalculateHeight());
+							SelectModelScreen.this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.select_failed", EditorException.from(e), SelectModelScreen.this.parentScreen, (button$2) -> SelectModelScreen.this.minecraft.setScreen(SelectModelScreen.this.parentScreen)));
 						}
 						
 						return true;

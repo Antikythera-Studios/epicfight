@@ -8,12 +8,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -32,6 +30,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonArray;
 import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -53,7 +53,6 @@ import net.minecraft.client.gui.layouts.FrameLayout;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
@@ -70,7 +69,6 @@ import net.minecraft.server.packs.repository.FolderRepositorySource;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
@@ -103,9 +101,12 @@ import yesman.epicfight.api.data.reloader.SkillManager;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.InstantiateInvoker;
 import yesman.epicfight.api.utils.ParseUtil;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
 import yesman.epicfight.client.gui.datapack.widgets.CheckBox;
 import yesman.epicfight.client.gui.datapack.widgets.ColorPreviewWidget;
 import yesman.epicfight.client.gui.datapack.widgets.ComboBox;
+import yesman.epicfight.client.gui.datapack.widgets.FileDropZone;
 import yesman.epicfight.client.gui.datapack.widgets.Grid;
 import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButton;
 import yesman.epicfight.client.gui.datapack.widgets.InputComponentList;
@@ -243,11 +244,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	private GridLayout bottomButtons;
 	private TabNavigationBar tabNavigationBar;
+	private FileDropZone fileDropZone;
 	private final Screen parentScreen;
 	private final DatapackEditScreen.WeaponTypeTab weaponTypeTab;
 	private final DatapackEditScreen.ItemCapabilityTab itemCapabilityTab;
 	private final DatapackEditScreen.MobCapabilityTab mobCapabilityTab;
 	
+	private final List<EditorException> importProblems = Lists.newArrayList();
+	private final List<EditorException> exportProblems = Lists.newArrayList();
 	private final Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> userAnimations = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> userMeshes = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends Armature>> userArmatures = Maps.newLinkedHashMap();
@@ -290,10 +294,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	public boolean importDataPack(Path path) {
 		Pack.ResourcesSupplier pack$resourcessupplier = FolderRepositorySource.detectPackResources(path, false);
+		String s = path.getFileName().toString();
+		Pack pack = pack$resourcessupplier == null ? null : Pack.readMetaAndCreate("file/" + s, Component.literal(s), false, pack$resourcessupplier, PackType.SERVER_DATA, Pack.Position.TOP, PackSource.WORLD);
 		
-		if (pack$resourcessupplier != null) {
-			String s = path.getFileName().toString();
-			Pack pack = Pack.readMetaAndCreate("file/" + s, Component.literal(s), false, pack$resourcessupplier, PackType.SERVER_DATA, Pack.Position.TOP, PackSource.WORLD);
+		if (pack != null) {
 			PackResources packResources = pack.open();
 			
 			this.importUserData(packResources);
@@ -305,8 +309,43 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			return true;
 		} else {
-			this.minecraft.setScreen(new MessageScreen<>("Invalid datapack", "", this, (button2) -> this.minecraft.setScreen(this), 160, 60));
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", EditorException.of("pack_invalid", s), this, (button2) -> this.minecraft.setScreen(this)));
 			return false;
+		}
+	}
+	
+	/// Turns numbers written without decimals into the type that vectors need, and leaves out incomplete vectors.
+	private static void readVectors(JsonObject root, String parent, String... keys) {
+		if (!(root.get(parent) instanceof JsonObject object)) {
+			return;
+		}
+		
+		for (String key : keys) {
+			if (object.has(key)) {
+				JsonArray vector = new JsonArray();
+				
+				if (object.get(key) instanceof JsonArray array) {
+					array.forEach((element) -> {
+						if (element instanceof JsonPrimitive primitive && primitive.isNumber()) {
+							vector.add(primitive.getAsDouble());
+						}
+					});
+				}
+				
+				if (vector.size() == 3) {
+					object.add(key, vector);
+				} else {
+					object.remove(key);
+				}
+			}
+		}
+	}
+	
+	/// Tells which files of the imported pack are missing in the editor.
+	private void showImportProblems() {
+		if (!this.importProblems.isEmpty()) {
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_incomplete", EditorException.toComponent(this.importProblems, "datapack_edit.error.import_note"), this, (button) -> this.minecraft.setScreen(this)));
+			this.importProblems.clear();
 		}
 	}
 	
@@ -355,7 +394,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			return true;
 		} catch (Exception e) {
-			this.minecraft.setScreen(new MessageScreen<>("Failed to export datapack", e.getMessage(), this, (button2) -> this.minecraft.setScreen(this), 400, 110).autoCalculateHeight());
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.export_failed", EditorException.from(e), this, (button2) -> this.minecraft.setScreen(this)));
 			e.printStackTrace();
 			
 			try {
@@ -381,10 +420,9 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		}
 		
 		if (isJsonFiles) {
-			this.minecraft.setScreen(new MessageScreen<>("", "Enter the mod id", this,
+			this.minecraft.setScreen(new MessageScreen<>("", Component.translatable("datapack_edit.enter_mod_id").getString(), this,
 					(modid) -> {
-						StringBuilder sb = new StringBuilder();
-						boolean hasException = false;
+						List<EditorException> problems = Lists.newArrayList();
 						
 						for (Path path : filePath) {
 							try {
@@ -399,23 +437,23 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 									this.mobCapabilityTab.importJson(registryName, stream);
 								}
 							} catch (Exception e) {
-								hasException = true;
-								sb.append(String.format("%s : %s\n", path.getFileName().toString(), e.getMessage()));
+								problems.add(EditorException.from(e).at(path.getFileName()));
 								e.printStackTrace();
 							}
 						}
 						
-						if (hasException) {
-							this.minecraft.setScreen(new MessageScreen<>("Failed to import these items", sb.toString(), this, (button2) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+						if (!problems.isEmpty()) {
+							this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", EditorException.toComponent(problems, problems.size() < filePath.size() ? "datapack_edit.error.drop_note" : null), this, (button2) -> this.minecraft.setScreen(this)));
 						} else {
 							this.minecraft.setScreen(this);
 						}
 					},
 					(button) -> this.minecraft.setScreen(this),
-					new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.input"), null, null), 120, 80));
+					new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.input"), null, null), 220, 80).autoCalculateHeight());
 		} else {
 			if (filePath.size() > 1) {
-				this.minecraft.setScreen(new MessageScreen<>("", "Please drop only one file", this, (button) -> this.minecraft.setScreen(this), 160, 50));
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", EditorException.of("many_packs"), this, (button) -> this.minecraft.setScreen(this)));
+				return;
 			}
 			
 			Path path = filePath.get(0);
@@ -428,11 +466,16 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																
 																if (newScreen.importDataPack(path)) {
 																	this.minecraft.setScreen(newScreen);
+																	newScreen.showImportProblems();
+																} else {
+																	workingPackScreen = this;
+																	this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", EditorException.of("pack_invalid", path.getFileName()), this, (button2) -> this.minecraft.setScreen(this)));
 																}
 															}, (button) -> this.minecraft.setScreen(this), 200, 90));
 			} else {
 				workingPackScreen = this;
 				this.importDataPack(path);
+				this.showImportProblems();
 			}
 		}
 	}
@@ -446,27 +489,28 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		this.tabNavigationBar.selectTab(0, false);
 		
 	    this.addRenderableWidget(this.tabNavigationBar);
+	    this.fileDropZone = this.addRenderableWidget(new FileDropZone(8, 0, 150, "datapack_edit.drop_files"));
 	    this.bottomButtons = (new GridLayout()).columnSpacing(10);
 	    
 		GridLayout.RowHelper gridlayout$rowhelper = this.bottomButtons.createRowHelper(2);
 		gridlayout$rowhelper.addChild(Button.builder(GUI_EXPORT, (button) -> {
-			try {
-				this.weaponTypeTab.validateBeforeExport();
-				this.itemCapabilityTab.validateBeforeExport();
-				this.mobCapabilityTab.validateBeforeExport();
-			} catch (Exception e) {
-				e.printStackTrace();
-				this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), this, (button2) -> this.minecraft.setScreen(this.createExportScreen()),
-															(button3) -> this.minecraft.setScreen(this), 400, 110).autoCalculateHeight().withOkTitle(Component.translatable("datapack_edit.export_with_exceptions")));
+			this.exportProblems.clear();
+			this.weaponTypeTab.validateBeforeExport();
+			this.itemCapabilityTab.validateBeforeExport();
+			this.mobCapabilityTab.validateBeforeExport();
+			
+			if (!this.exportProblems.isEmpty()) {
+				this.minecraft.setScreen(new MessageScreen<>(Component.translatable("datapack_edit.error.export_problems").getString(), EditorException.toComponent(this.exportProblems, "datapack_edit.error.export_note"), this, (button2) -> this.minecraft.setScreen(this.createExportScreen()),
+															(button3) -> this.minecraft.setScreen(this), 290, 110).autoCalculateHeight().withOkTitle(Component.translatable("datapack_edit.export_with_exceptions")));
 				return;
 			}
 			
 			this.minecraft.setScreen(this.createExportScreen());
-		}).build());
+		}).build(EditorButton::new));
 		
 		gridlayout$rowhelper.addChild(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.onClose();
-		}).build());
+		}).build(EditorButton::new));
 		
 		this.bottomButtons.visitWidgets((button) -> {
 			button.setTabOrderGroup(1);
@@ -501,6 +545,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			int i = this.tabNavigationBar.getRectangle().bottom();
 			ScreenRectangle screenrectangle = new ScreenRectangle(0, i, this.width, this.bottomButtons.getY() - i);
 			this.tabManager.setTabArea(screenrectangle);
+			this.fileDropZone.setY(screenrectangle.height() + 8 - FileDropZone.HEIGHT);
 		}
 	}
 	
@@ -562,9 +607,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.renderBackground(guiGraphics);
-		guiGraphics.blit(CreateWorldScreen.FOOTER_SEPERATOR, 0, Mth.roundToward(this.height - 36 - 2, 2), 0.0F, 0.0F, this.width, 2, 32, 2);
+		EditorTextures.background(guiGraphics, 0, 0, this.width, this.height);
+		EditorTextures.panel(guiGraphics, 2, 23, this.width - 4, this.height - 58);
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
+		EditorTextures.tabs(guiGraphics, this.tabNavigationBar, this.width);
 	}
 	
 	private <T> MessageScreen<T> createExportScreen() {
@@ -574,15 +620,15 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.parentScreen.init(this.minecraft, this.width, this.height);
 				int height = this.messageBoxHeight / 2;
 				
-				final EditBox titleEditBox = new EditBox(this.font, this.width / 2 - 72, this.height / 2 - 6, 144, 16, Component.literal("pack_title_input_box"));
+				final EditBox titleEditBox = new ResizableEditBox(this.font, this.width / 2 - 72, 144, this.height / 2 - 6, 16, Component.literal("pack_title_input_box"), null, null);
 				
 				this.addRenderableWidget(titleEditBox);
 				this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button$2) -> {
 					if (DatapackEditScreen.this.exportDataPack(titleEditBox.getValue())) {
 						DatapackEditScreen.this.minecraft.setScreen(DatapackEditScreen.this);
 					}
-				}).bounds(this.width / 2 - 56, this.height / 2 + height - 20, 55, 16).build());
-				this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button$2) -> this.minecraft.setScreen(DatapackEditScreen.this)).bounds(this.width / 2 + 1, this.height / 2 + height - 20, 55, 16).build());
+				}).bounds(this.width / 2 - 56, this.height / 2 + height - 20, 55, 16).build(EditorButton::new));
+				this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button$2) -> this.minecraft.setScreen(DatapackEditScreen.this)).bounds(this.width / 2 + 1, this.height / 2 + height - 20, 55, 16).build(EditorButton::new));
 			}
 		};
 	}
@@ -615,6 +661,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					}
 				} catch (Exception e) {
 					EpicFightMod.LOGGER.error("Failed to read model " + resourceLocation);
+					this.importProblems.add(EditorException.from(e).at(resourceLocation));
 					e.printStackTrace();
 				}
 			});
@@ -660,9 +707,16 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					JsonAssetLoader modelLoader = new JsonAssetLoader(jsonObject, resourceLocation);
 					animation.setAnimationClip(modelLoader.loadAnimationClip(animation.get().getArmature().get()));
-					this.userAnimations.put(animation.registryName(), PackEntry.ofValue(animation.readAnimationFromJson(modelLoader.getRootJson().get("animation").getAsJsonArray()), animation));
+					EditorAnimation editorAnimation = animation.readAnimationFromJson(modelLoader.getRootJson().get("animation").getAsJsonArray());
+					
+					if (jsonObject.has("properties")) {
+						jsonObject.getAsJsonObject("properties").entrySet().forEach((entry) -> editorAnimation.getSerializedProperties().add(entry.getKey(), entry.getValue()));
+					}
+					
+					this.userAnimations.put(animation.registryName(), PackEntry.ofValue(editorAnimation, animation));
 				} catch (Exception e) {
 					EpicFightMod.LOGGER.error("Failed to read animation " + resourceLocation);
+					this.importProblems.add(EditorException.from(e).at(resourceLocation));
 					e.printStackTrace();
 				}
 			});
@@ -716,6 +770,11 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			constructorInfo.addProperty("invocation_command", animation.getInvocationCommand());
 			
 			root.add("constructor", constructorInfo);
+			
+			if (animation.getSerializedProperties().size() > 0) {
+				root.add("properties", animation.getSerializedProperties());
+			}
+			
 			root.add("animation", animation.getRawAnimationJson());
 			
 			byte[] animationBytes = NUMBER_ARRAY.matcher(gson.toJson(root)).replaceAll(match -> "[" + match.group(1).replaceAll("\\s+", " ") + "]").getBytes();
@@ -740,6 +799,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		this.userMeshes.values().forEach((accessor) -> {
 			accessor.get().destroy();
 		});
+	}
+	
+	public Map<ResourceLocation, Function<Item, CapabilityItem.Builder>> getUserWeaponTypes() {
+		return this.userWeaponTypes;
 	}
 	
 	public Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> getUserMeshes() {
@@ -820,7 +883,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.layout.arrangeElements();
 			this.layout.setY(screenRectangle.top());
 			
-			this.packListGrid.updateSize(150, screenRectangle.height(), screenRectangle.top() + 14, screenRectangle.height() + 7);
+			this.packListGrid.updateSize(150, screenRectangle.height(), screenRectangle.top() + 14, screenRectangle.height() + 4 - FileDropZone.HEIGHT);
 			this.inputComponentsList.updateSize(screenRectangle.width() - 172, screenRectangle.height(), screenRectangle.top() + 14, screenRectangle.height() + 7);
 			
 			this.packListGrid.setLeftPos(8);
@@ -1205,7 +1268,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					WeaponTypeReloadListener.deserializeWeaponCapabilityBuilder(packEntry.getKey(), packEntry.getValue(), DatapackEditScreen.this);
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failed to export weapon type " + packEntry.getKey() + " :\n" + e.getMessage());
+					DatapackEditScreen.this.exportProblems.add(EditorException.from(e).at(packEntry.getKey()));
 				}
 			}
 		}
@@ -1219,6 +1282,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						this.importJson(rl, streamSupplier.get());
 					} catch (Exception e) {
 						EpicFightMod.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
+						DatapackEditScreen.this.importProblems.add(EditorException.from(e).at(resourceLocation));
 						e.printStackTrace();
 					}
 				});
@@ -1231,6 +1295,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			try {
 				jsonReader.setLenient(true);
 				JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
+				readVectors(jsonObject, "collider", "center", "size");
+				readVectors(jsonObject, "trail", "begin_pos", "end_pos");
 				CompoundTag compTag = TagParser.parseTag(jsonObject.toString());
 				
 				try {
@@ -1266,7 +1332,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					out.closeEntry();
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failded to export " + packEntry.getKey() +". "+ e.getMessage());
+					throw EditorException.from(e).at(packEntry.getKey());
 				}
 			}
 		}
@@ -2018,14 +2084,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
 				try {
 					if (!packEntry.getValue().contains("item_type")) {
-						throw new NoSuchElementException("Item type undefined!");
+						throw EditorException.of("item_type_undefined");
 					}
 					
 					Item item = ForgeRegistries.ITEMS.getValue(packEntry.getKey());
 					ItemType itemType = ItemType.valueOf(packEntry.getValue().getString("item_type"));
 					
 					if (itemType == ItemType.WEAPON && !packEntry.getValue().contains("type")) {
-						throw new IllegalStateException("Weapon type undefined!");
+						throw EditorException.of("weapon_type_undefined");
 					}
 					
 					if (itemType == ItemType.WEAPON) {
@@ -2035,7 +2101,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					}
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failed to export item capability " + packEntry.getKey() + " :\n" + e.getMessage());
+					DatapackEditScreen.this.exportProblems.add(EditorException.from(e).at(packEntry.getKey()));
 				}
 			}
 		}
@@ -2077,6 +2143,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						}
 					} catch (Exception e) {
 						EpicFightMod.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
+						DatapackEditScreen.this.importProblems.add(EditorException.from(e).at(resourceLocation));
 						e.printStackTrace();
 					}
 				});
@@ -2089,6 +2156,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			try {
 				jsonReader.setLenient(true);
 				JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
+				readVectors(jsonObject, "collider", "center", "size");
+				readVectors(jsonObject, "trail", "begin_pos", "end_pos");
 				CompoundTag compTag = TagParser.parseTag(jsonObject.toString());
 				
 				if (itemType != null) {
@@ -2200,7 +2269,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					out.closeEntry();
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failded to export " + packEntry.getKey() +". "+ e.getMessage());
+					throw EditorException.from(e).at(packEntry.getKey());
 				}
 			}
 		}
@@ -2300,19 +2369,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			this.meshPopupBox = new PopupBox.MeshPopupBox(DatapackEditScreen.this, DatapackEditScreen.this.font, 0, 15, 130, 15, HorizontalSizing.LEFT_RIGHT, null, Component.translatable("datapack_edit.weapon_type.model"), (pair) -> {
 				if (this.armaturePopupBox._getValue() != null && this.armaturePopupBox._getValue().isPresent() && pair.getSecond() != null && pair.getSecond().isPresent() && pair.getSecond().get().getMaxJointCount() > this.armaturePopupBox._getValue().get().getJointNumber()) {
+					EditorException problem = EditorException.of("joint_count", pair.getSecond().get().getMaxJointCount(), this.armaturePopupBox._getValue().get().getJointNumber());
 					this.meshPopupBox._setValue(null);
 					
-					StringBuilder sb = new StringBuilder();
-					sb.append("[");
-					
-					this.armaturePopupBox._getValue().get().rootJoint.iterSubJoints((joint) -> {
-						sb.append(joint.getName() + ", ");
-					});
-					
-					sb.replace(sb.length() - 2, sb.length(), "");
-					sb.append("]");
-					
-					throw new IllegalArgumentException(MessageFormat.format("The model requires {0} joints, but the armature only has {1}. {2}", this.meshPopupBox._getValue().get().getMaxJointCount(), this.armaturePopupBox._getValue().get().getJointNumber(), sb.toString()));
+					throw problem;
 				}
 				
 				this.packList.get(this.packListGrid.getRowposition()).getValue().putString("model", pair.getFirst());
@@ -2320,19 +2380,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			this.armaturePopupBox = new PopupBox.ArmaturePopupBox(DatapackEditScreen.this, DatapackEditScreen.this.font, 0, 15, 130, 15, HorizontalSizing.LEFT_RIGHT, null, Component.translatable("datapack_edit.weapon_type.armature"), (pair) -> {
 				if (this.meshPopupBox._getValue() != null && this.meshPopupBox._getValue().isPresent() && pair.getSecond() != null && pair.getSecond().isPresent() && this.meshPopupBox._getValue().get().getMaxJointCount() > pair.getSecond().get().getJointNumber()) {
+					EditorException problem = EditorException.of("joint_count", this.meshPopupBox._getValue().get().getMaxJointCount(), pair.getSecond().get().getJointNumber());
 					this.armaturePopupBox._setValue(null);
 					
-					StringBuilder sb = new StringBuilder();
-					sb.append("[");
-					
-					pair.getSecond().get().rootJoint.iterSubJoints((joint) -> {
-						sb.append(joint.getName() + ", ");
-					});
-					
-					sb.replace(sb.length() - 2, sb.length(), "");
-					sb.append("]");
-					
-					throw new IllegalArgumentException(MessageFormat.format("The model requires {0} joints, but the armature only has {1}. {2}", this.meshPopupBox._getValue().get().getMaxJointCount(), pair.getSecond().get().getJointNumber(), sb.toString()));
+					throw problem;
 				}
 				
 				this.packList.get(this.packListGrid.getRowposition()).getValue().putString("armature", pair.getFirst());
@@ -2646,7 +2697,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 140, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.humanoid_weapon_motions"));
 					this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
 						if (this.armaturePopupBox._getValue() == null || this.meshPopupBox._getValue() == null) {
-							return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> DatapackEditScreen.this.getMinecraft().setScreen(DatapackEditScreen.this), 180, 60);
+							return MessageScreen.error("datapack_edit.error.model_undefined_title", EditorException.of("model_undefined"), DatapackEditScreen.this, (button2) -> DatapackEditScreen.this.getMinecraft().setScreen(DatapackEditScreen.this));
 						} else {
 							return new HumanoidWeaponMotionScreen(DatapackEditScreen.this, this.packList.get(this.packListGrid.getRowposition()).getValue(), this.armaturePopupBox._getValue(), this.meshPopupBox._getValue());
 						}
@@ -2657,7 +2708,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 140, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.combat_behavior"));
 				this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
 					if (this.armaturePopupBox._getValue() == null || this.meshPopupBox._getValue() == null) {
-						return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> DatapackEditScreen.this.getMinecraft().setScreen(DatapackEditScreen.this), 180, 60);
+						return MessageScreen.error("datapack_edit.error.model_undefined_title", EditorException.of("model_undefined"), DatapackEditScreen.this, (button2) -> DatapackEditScreen.this.getMinecraft().setScreen(DatapackEditScreen.this));
 					} else if (isHumanoid) {
 						return new HumanoidCombatBehaviorScreen(DatapackEditScreen.this, this.packList.get(this.packListGrid.getRowposition()).getValue(), this.armaturePopupBox._getValue(), this.meshPopupBox._getValue());
 					} else {
@@ -2740,13 +2791,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					Optional<EntityType<?>> type = EntityType.byString(packEntry.getKey().toString());
 					
 					if (type.isEmpty()) {
-						throw new IllegalStateException("Invalid entity type");
+						throw EditorException.of("entity_unknown");
 					}
 					
 					MobPatchReloadListener.deserializeMobPatchProvider(type.get(), packEntry.getValue(), true, Minecraft.getInstance().getResourceManager(), DatapackEditScreen.this);
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failed to export mobpatch " + packEntry.getKey() + " :\n" + e.getMessage());
+					DatapackEditScreen.this.exportProblems.add(EditorException.from(e).at(packEntry.getKey()));
 				}
 			}
 		}
@@ -2761,6 +2812,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						this.importJson(rl, streamSupplier.get());
 					} catch (Exception e) {
 						EpicFightMod.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
+						DatapackEditScreen.this.importProblems.add(EditorException.from(e).at(resourceLocation));
 						e.printStackTrace();
 					}
 				});
@@ -2838,7 +2890,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					out.closeEntry();
 				} catch (Exception e) {
 					e.printStackTrace();
-					throw new IllegalStateException("Failded to export " + packEntry.getKey() +". "+ e.getMessage());
+					throw EditorException.from(e).at(packEntry.getKey());
 				}
 			}
 		}

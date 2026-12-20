@@ -26,6 +26,9 @@ import net.minecraft.util.StringUtil;
 import net.minecraftforge.registries.IForgeRegistry;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
+import yesman.epicfight.client.gui.datapack.widgets.ResizableEditBox;
 
 public class SelectFromRegistryScreen<T> extends Screen {
 	private final RegistryList registryList;
@@ -79,7 +82,7 @@ public class SelectFromRegistryScreen<T> extends Screen {
 	protected void init() {
 		this.registryList.updateSize(this.width, this.height, 36, this.height - 32);
 		
-		EditBox editBox = new EditBox(this.minecraft.font, this.width / 2, 12, this.width / 2 - 12, 16, Component.literal(EpicFightMod.prefix("")));
+		EditBox editBox = new ResizableEditBox(this.minecraft.font, this.width / 2, this.width / 2 - 12, 12, 16, Component.literal(EpicFightMod.prefix("")), null, null);
 		editBox.setResponder(this.registryList::applyFilter);
 		
 		this.addRenderableWidget(this.registryList);
@@ -87,28 +90,28 @@ public class SelectFromRegistryScreen<T> extends Screen {
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button$1) -> {
 			if (this.registryList.getSelected() == null) {
-				this.minecraft.setScreen(new MessageScreen<>("", "Select an item from the list", this, (button$2) -> {
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.nothing_selected_title", EditorException.of("nothing_selected"), this, (button$2) -> {
 					this.minecraft.setScreen(this);
-				}, 180, 60));
+				}));
 			} else {
 				try {
 					this.onAccept.accept(this.registryList.getSelected().name, this.registryList.getSelected().item);
 					this.minecraft.setScreen(this.parentScreen);
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), this.parentScreen, (button$2) -> this.minecraft.setScreen(this.parentScreen), 180, 70).autoCalculateHeight());
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.select_failed", EditorException.from(e), this.parentScreen, (button$2) -> this.minecraft.setScreen(this.parentScreen)));
 				}
 			}
-		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.onCancel.accept(StringUtils.EMPTY, null);
 			this.minecraft.setScreen(this.parentScreen);
-		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build(EditorButton::new));
 	}
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.renderDirtBackground(guiGraphics);
+		EditorTextures.background(guiGraphics, 0, 0, this.width, this.height);
 		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 	}
@@ -124,9 +127,24 @@ public class SelectFromRegistryScreen<T> extends Screen {
 		public RegistryList(Minecraft minecraft, int width, int height, int y0, int y1, int itemHeight, Map<ResourceLocation, T> registry) {
 			super(minecraft, width, height, y0, y1, itemHeight);
 			
+			this.setRenderBackground(false);
+			this.setRenderTopAndBottom(false);
+			
 			this.registry = registry;
 			
 			registry.entrySet().stream().sorted((entry1, entry2) -> entry1.getKey().toString().compareTo(entry2.getKey().toString())).forEach((entry) -> this.addEntry(new RegistryEntry(entry.getValue(), entry.getKey().toString())));
+		}
+		
+		@Override
+		public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+			EditorTextures.field(guiGraphics, this.x0, this.y0, this.width, this.y1 - this.y0, true, false);
+			super.render(guiGraphics, mouseX, mouseY, partialTicks);
+			EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.y0, this.y1, this.getScrollAmount(), this.getMaxScroll());
+		}
+		
+		@Override
+		protected void renderSelection(GuiGraphics guiGraphics, int top, int width, int height, int outerColor, int innerColor) {
+			EditorTextures.row(guiGraphics, this.x0, top - 2, this.width, this.itemHeight, EditorTextures.ROW_SELECTED);
 		}
 		
 		@Override
@@ -164,6 +182,10 @@ public class SelectFromRegistryScreen<T> extends Screen {
 			
 			@Override
 			public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
+				if (isMouseOver && RegistryList.this.getSelected() != this) {
+					EditorTextures.row(guiGraphics, RegistryList.this.x0, top - 2, RegistryList.this.width, RegistryList.this.itemHeight, EditorTextures.ROW_HOVERED);
+				}
+				
 				guiGraphics.drawString(SelectFromRegistryScreen.this.minecraft.font, this.name, left + 25, top + 5, 16777215, false);
 			}
 			
@@ -180,7 +202,7 @@ public class SelectFromRegistryScreen<T> extends Screen {
 							SelectFromRegistryScreen.this.onAccept.accept(this.name, this.item);
 							SelectFromRegistryScreen.this.minecraft.setScreen(SelectFromRegistryScreen.this.parentScreen);
 						} catch (Exception e) {
-							SelectFromRegistryScreen.this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), SelectFromRegistryScreen.this.parentScreen, (button$2) -> SelectFromRegistryScreen.this.minecraft.setScreen(SelectFromRegistryScreen.this.parentScreen), 180, 70).autoCalculateHeight());
+							SelectFromRegistryScreen.this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.select_failed", EditorException.from(e), SelectFromRegistryScreen.this.parentScreen, (button$2) -> SelectFromRegistryScreen.this.minecraft.setScreen(SelectFromRegistryScreen.this.parentScreen)));
 						}
 						
 						return true;

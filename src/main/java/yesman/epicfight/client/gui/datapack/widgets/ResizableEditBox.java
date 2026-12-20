@@ -19,6 +19,24 @@ public class ResizableEditBox extends EditBox implements DataBindingComponent<St
 		this.verticalSizingOption = verticalSizingOption;
 	}
 	
+	@Override
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		if (!this.isVisible()) {
+			return;
+		}
+		
+		EditorTextures.field(guiGraphics, this.getX(), this.getY(), this.width, this.height, this.active, this.isFocused());
+		
+		guiGraphics.pose().pushPose();
+		guiGraphics.pose().translate(4, (this.height - 8) / 2, 0);
+		this.setBordered(false);
+		this.width -= 8;
+		super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
+		this.width += 8;
+		this.setBordered(true);
+		guiGraphics.pose().popPose();
+	}
+	
 	/*******************************************************************
 	 * @ResizableComponent variables                                   *
 	 *******************************************************************/

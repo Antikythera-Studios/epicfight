@@ -71,14 +71,7 @@ public class CheckBox extends AbstractWidget implements DataBindingComponent<Boo
 	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
 		int rectangleLength = Math.min(this._getWidth(), this._getHeight());
-		int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
-		
-		guiGraphics.fill(this._getX(), this._getY(), this._getX() + rectangleLength, this._getY() + rectangleLength, outlineColor);
-		guiGraphics.fill(this._getX() + 1, this._getY() + 1, this._getX() + rectangleLength - 1, this._getY() + rectangleLength - 1, -16777216);
-		
-		if (this.value == null ? this.defaultVal : this.value.booleanValue()) {
-			guiGraphics.fill(this._getX() + 2, this._getY() + 2, this._getX() + rectangleLength - 2, this._getY() + rectangleLength - 2, -1);
-		}
+		EditorTextures.checkBox(guiGraphics, this._getX(), this._getY(), rectangleLength, this.value == null ? this.defaultVal : this.value.booleanValue(), this.isActive(), this.isFocused());
 		
 		int fontColor = this.isActive() ? 16777215 : 4210752;
 		

@@ -12,7 +12,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -29,6 +28,8 @@ import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.Horizonta
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.VerticalSizing;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableEditBox;
 import yesman.epicfight.client.gui.datapack.widgets.Static;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class AttackAnimationPropertyScreen extends Screen {
 	private final Screen parentScreen;
@@ -219,10 +220,10 @@ public class AttackAnimationPropertyScreen extends Screen {
 			try {
 				this.save();
 				this.onClose();
-			} catch (IllegalStateException e) {
-				this.minecraft.setScreen(new MessageScreen<>("Failed to save", e.getMessage(), this, (button3) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+			} catch (RuntimeException e) {
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.from(e), this, (button3) -> this.minecraft.setScreen(this)));
 			}
-		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -231,7 +232,7 @@ public class AttackAnimationPropertyScreen extends Screen {
 				}, (button2) -> {
 					this.minecraft.setScreen(this);
 				}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build(EditorButton::new));
 	}
 	
 	@Override
@@ -249,23 +250,23 @@ public class AttackAnimationPropertyScreen extends Screen {
 			JsonObject trailObj = element.getAsJsonObject();
 			
 			if (!trailObj.has("start_time")) {
-				throw new IllegalStateException(String.format("Row %d: Start time undefined!", i+1));
+				throw EditorException.of("trail_undefined", Component.translatable("datapack_edit.import_animation.client_data.start_time").getString()).at("Trail" + i);
 			}
 			
 			if (!trailObj.has("end_time")) {
-				throw new IllegalStateException(String.format("Row %d: End time undefined!", i+1));
+				throw EditorException.of("trail_undefined", Component.translatable("datapack_edit.import_animation.client_data.end_time").getString()).at("Trail" + i);
 			}
 			
 			if (!trailObj.has("joint")) {
-				throw new IllegalStateException(String.format("Row %d: Joint undefined!", i+1));
+				throw EditorException.of("trail_undefined", Component.translatable("datapack_edit.import_animation.client_data.joint").getString()).at("Trail" + i);
 			}
 			
 			if (this.modelPlayer.getArmature().get().searchJointByName(trailObj.get("joint").getAsString()) == null) {
-				throw new IllegalStateException(String.format("Row %d: No joint named %s in %s!", i+1, trailObj.get("joint").getAsString(), this.modelPlayer.getArmature()));
+				throw EditorException.of("joint_unknown", trailObj.get("joint").getAsString()).at("Trail" + i);
 			}
 			
 			if (!trailObj.has("item_skin_hand")) {
-				throw new IllegalStateException(String.format("Row %d: Hand undefined!", i+1));
+				throw EditorException.of("trail_undefined", Component.translatable("datapack_edit.import_animation.client_data.hand").getString()).at("Trail" + i);
 			}
 			
 			TrailInfo.Builder builder = TrailInfo.builder()
@@ -304,24 +305,10 @@ public class AttackAnimationPropertyScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderDirtBackground(guiGraphics);
-		
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		super.render(guiGraphics, mouseX, mouseY, partialTicks);
 	}

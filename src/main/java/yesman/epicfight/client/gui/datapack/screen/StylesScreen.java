@@ -15,7 +15,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -38,6 +37,8 @@ import yesman.epicfight.data.conditions.EpicFightConditions;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.Styles;
 import yesman.epicfight.world.capabilities.item.Style;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class StylesScreen extends Screen {
 	private final Screen parentScreen;
@@ -258,9 +259,9 @@ public class StylesScreen extends Screen {
 			String currentStyle = "";
 			
 			if (this.defaultStyle._getValue() == null) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Define a default style", this, (button2) -> {
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.of("default_style_undefined"), this, (button2) -> {
 					this.minecraft.setScreen(this);
-				}, 180, 90).autoCalculateHeight());
+				}));
 				return;
 			}
 			
@@ -273,20 +274,16 @@ public class StylesScreen extends Screen {
 					this.validateTagSave(tag);
 					
 					if (styleNames.contains(tag.getString("style"))) {
-						throw new IllegalStateException("Duplicated style " + tag.getString("style"));
+						throw EditorException.of("style_duplicated", currentStyle);
 					}
 					
 					caseListTag.add(tag);
 					styleNames.add(tag.getString("style"));
 				}
-				
-				if (this.defaultStyle._getValue() == null) {
-					throw new IllegalStateException("Define a default style");
-				}
 			} catch (Exception e) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save style " + currentStyle + ": " + e.getMessage(), this, (button2) -> {
+				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", StringUtil.isNullOrEmpty(currentStyle) ? EditorException.from(e) : EditorException.from(e).at(currentStyle), this, (button2) -> {
 					this.minecraft.setScreen(this);
-				}, 180, 90).autoCalculateHeight());
+				}));
 				
 				return;
 			}
@@ -299,11 +296,11 @@ public class StylesScreen extends Screen {
 			this.rootTag.put("styles", stylesCompound);
 			
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this, (button2) -> this.onClose(), (button2) -> this.minecraft.setScreen(this), 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		Static defaultStyleTitle = new Static(this, 12, 100, 15, 53, HorizontalSizing.LEFT_WIDTH, VerticalSizing.HEIGHT_BOTTOM, "datapack_edit.weapon_type.styles.default");
 		defaultStyleTitle.resize(screenRectangle);
@@ -365,19 +362,7 @@ public class StylesScreen extends Screen {
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 	}
@@ -385,7 +370,7 @@ public class StylesScreen extends Screen {
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
 		try {
 			if (!tag.contains("conditions")) {
-				throw new IllegalStateException("Define conditions");
+				throw EditorException.of("condition_undefined");
 			}
 			
 			for (Tag conditionTag : tag.getList("conditions", Tag.TAG_COMPOUND)) {
@@ -395,10 +380,10 @@ public class StylesScreen extends Screen {
 			}
 			
 			if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getString("style"))) {
-				throw new IllegalStateException("Define a style");
+				throw EditorException.of("style_undefined");
 			}
 		} catch (Exception e) {
-			throw new IllegalStateException(e.getMessage());
+			throw EditorException.from(e);
 		}
 	}
 }

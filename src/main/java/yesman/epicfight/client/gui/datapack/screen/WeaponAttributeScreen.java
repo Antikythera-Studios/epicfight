@@ -13,7 +13,6 @@ import io.netty.util.internal.StringUtil;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
@@ -32,6 +31,8 @@ import yesman.epicfight.client.gui.datapack.widgets.Static;
 import yesman.epicfight.data.conditions.Condition.ParameterEditor;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.Styles;
 import yesman.epicfight.world.capabilities.item.Style;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class WeaponAttributeScreen extends Screen {
 	private final Map<String, ParameterEditor> weaponAttributeEditors = Maps.newLinkedHashMap();
@@ -262,9 +263,9 @@ public class WeaponAttributeScreen extends Screen {
 				
 				for (PackEntry<String, CompoundTag> entry : this.styles) {
 					if (styles.contains(entry.getKey())) {
-						this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Unable to save because of duplicated style: " + entry.getKey(), this, (button2) -> {
+						this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.of("style_duplicated", entry.getKey()), this, (button2) -> {
 							this.minecraft.setScreen(this);
-						}, 180, 90));
+						}));
 						return;
 					}
 					styles.add(entry.getKey());
@@ -284,7 +285,7 @@ public class WeaponAttributeScreen extends Screen {
 			}
 			
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -293,7 +294,7 @@ public class WeaponAttributeScreen extends Screen {
 														}, (button2) -> {
 															this.minecraft.setScreen(this);
 														}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build(EditorButton::new));
 	}
 	
 	@Override
@@ -306,19 +307,7 @@ public class WeaponAttributeScreen extends Screen {
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.BACKGROUND_LOCATION, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 	}

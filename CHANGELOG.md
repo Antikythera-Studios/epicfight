@@ -10,9 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weapons can now be used from either hand. Attacks, guards, skills and bows are mirrored when the weapon is in the offhand.
 - Switching hands now has its own motion: the player passes the weapon over and steps into the new stance.
 - Datapack weapons that need both hands can allow this with `can_lead_from_offhand`.
+- The datapack editor can now change how fast attack animations play (#1787).
 
 ### Changed
 - Eating, drinking, the spyglass, shields and mining now share one animation for both hands.
+- The datapack editor has a new look.
+- The datapack editor now shows where you can drop files.
+- Error messages in the datapack editor now say what is wrong, where it is and how to fix it.
 
 ### Fixed
 - Bows and crossbows in the offhand are no longer invisible in first person while being used.
@@ -27,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Attacks that start with a jump now reach their full height with every weapon.
 - Right clicking while looking straight down in the TPS camera no longer turns your character.
 - Glowing and enchanted skin pixels from Entity Texture Features are no longer invisible. Glowing mob textures work too.
+- The datapack editor now tells you when files of a pack could not be imported.
+- The datapack editor no longer loses animation settings and trail settings when you open and export a pack.
+- The datapack editor no longer crashes on colliders written without decimals.
+- Dropping a wrong file into the datapack editor no longer removes your current pack.
+- Items in the datapack editor now show weapon types made in the same pack.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed
