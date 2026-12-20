@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Detailed (PBR) textures on armor and mobs are no longer stretched with shader packs.
 - Attacks that start with a jump now reach their full height with every weapon.
 - Right clicking while looking straight down in the TPS camera no longer turns your character.
+- Glowing and enchanted skin pixels from Entity Texture Features are no longer invisible. Glowing mob textures work too.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed
