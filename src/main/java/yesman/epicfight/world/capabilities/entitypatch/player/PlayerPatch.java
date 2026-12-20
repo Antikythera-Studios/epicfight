@@ -34,6 +34,7 @@ import net.minecraftforge.event.entity.living.LivingFallEvent;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
 import yesman.epicfight.api.animation.LivingMotions;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.ActionAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.forgeevent.BattleModeSustainableEvent;
@@ -554,7 +555,8 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 				.setUsedItem(this.getHoldingItemStack(hand));
 		
 		boolean isBasicAttack = animation.get().isBasicAttackAnimation() || this.getAnimator().getVariables().get(BasicAttack.COMBO, animation).orElse(false);
-		damagesource.setBasicAttack(isBasicAttack);
+		boolean isSkill = this.getAnimator().getVariables().get(AttackAnimation.PHASE_PROPERTIES, animation).isPresent();
+		damagesource.setBasicAttack(isBasicAttack && !isSkill);
 		
 		return damagesource;
 	}

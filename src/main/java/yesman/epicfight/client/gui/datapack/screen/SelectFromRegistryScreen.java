@@ -121,6 +121,9 @@ public class SelectFromRegistryScreen<T> extends Screen {
 		this.minecraft.setScreen(this.parentScreen);
 	}
 	
+	protected void renderIcon(GuiGraphics guiGraphics, T item, int x, int y) {
+	}
+	
 	class RegistryList extends ObjectSelectionList<RegistryList.RegistryEntry> {
 		private final Map<ResourceLocation, T> registry;
 		
@@ -186,6 +189,7 @@ public class SelectFromRegistryScreen<T> extends Screen {
 					EditorTextures.row(guiGraphics, RegistryList.this.x0, top - 2, RegistryList.this.width, RegistryList.this.itemHeight, EditorTextures.ROW_HOVERED);
 				}
 				
+				SelectFromRegistryScreen.this.renderIcon(guiGraphics, this.item, left + 5, top);
 				guiGraphics.drawString(SelectFromRegistryScreen.this.minecraft.font, this.name, left + 25, top + 5, 16777215, false);
 			}
 			

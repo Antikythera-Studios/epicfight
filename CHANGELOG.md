@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The datapack editor can now change how fast attack animations play (#1787).
 - Imported animations can now be trimmed in the datapack editor (#2243).
 - The layers of any living animation can now be changed in the datapack editor (#2243).
+- Weapon innate skills can now be made in the datapack editor, with your own icon (#2243).
 - Imported animations can now be removed in the datapack editor, without a restart (#2324).
 - KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
 - KubeJS scripts can now use categories from addons and play animations by their id.

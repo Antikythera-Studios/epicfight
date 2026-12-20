@@ -10,6 +10,7 @@ import javax.annotation.Nullable;
 
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.client.Minecraft;
@@ -333,6 +334,62 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 				ClientEngine.getInstance().renderEngine.getRendererEntries().forEach((rl) -> set.add(Pair.of(rl, rl)));
 				
 				this.owner.getMinecraft().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Renderer", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+			}
+		}
+	}
+	
+	public static class InnateSkillPopupBox extends PopupBox<ResourceLocation> {
+		public InnateSkillPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, ResourceLocation>> responder) {
+			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, ParseUtil::nullParam, responder);
+		}
+		
+		@Override
+		public void onClick(double x, double y) {
+			if (this.clickedPopupButton(x, y)) {
+				Set<Pair<ResourceLocation, ResourceLocation>> set = Sets.newHashSet();
+				DatapackEditScreen.getCurrentScreen().getInnateSkills().forEach((rl) -> set.add(Pair.of(rl, rl)));
+				
+				this.owner.getMinecraft().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Skill", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+			}
+		}
+	}
+	
+	/// Shows the chosen icon on the left side of the box.
+	public static class SkillIconPopupBox extends PopupBox<ResourceLocation> {
+		public static final int PREVIEW_WIDTH = 20;
+		
+		private static final int ICON_SIZE = 16;
+		
+		public SkillIconPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, ResourceLocation>> responder) {
+			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, ParseUtil::nullParam, responder);
+		}
+		
+		private static void renderIcon(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y) {
+			RenderSystem.enableBlend();
+			guiGraphics.blit(DatapackEditScreen.getCurrentScreen().getSkillIconTexture(icon), x, y, ICON_SIZE, ICON_SIZE, 0, 0, 1, 1, 1, 1);
+		}
+		
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+			super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
+			
+			if (this.item != null) {
+				renderIcon(guiGraphics, this.item, this._getX() - PREVIEW_WIDTH, this._getY() + (this.height - ICON_SIZE) / 2);
+			}
+		}
+		
+		@Override
+		public void onClick(double x, double y) {
+			if (this.clickedPopupButton(x, y)) {
+				Set<Pair<ResourceLocation, ResourceLocation>> set = Sets.newHashSet();
+				DatapackEditScreen.getCurrentScreen().getSkillIcons().forEach((rl) -> set.add(Pair.of(rl, rl)));
+				
+				this.owner.getMinecraft().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Icon", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()) {
+					@Override
+					protected void renderIcon(GuiGraphics guiGraphics, ResourceLocation item, int x, int y) {
+						SkillIconPopupBox.renderIcon(guiGraphics, item, x, y);
+					}
+				});
 			}
 		}
 	}
