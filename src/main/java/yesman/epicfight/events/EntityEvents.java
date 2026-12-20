@@ -432,6 +432,11 @@ public class EntityEvents {
 			if (toCap != null) {
 				event.getEntity().getAttributes().addTransientAttributeModifiers(toCap.getAttributeModifiers(event.getSlot(), entitypatch));
 			}
+		} else if (entitypatch != null) {
+			// The style of the weapon in the main hand depends on the item of the offhand
+			CapabilityItem mainHandCap = EpicFightCapabilities.getItemStackCapability(event.getEntity().getMainHandItem());
+			event.getEntity().getAttributes().removeAttributeModifiers(mainHandCap.getAllAttributeModifiers(EquipmentSlot.MAINHAND));
+			event.getEntity().getAttributes().addTransientAttributeModifiers(mainHandCap.getAttributeModifiers(EquipmentSlot.MAINHAND, entitypatch));
 		}
 		
 		if (entitypatch != null && entitypatch.getOriginal() != null) {

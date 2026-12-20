@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weapons from datapacks no longer fall back to the sword moveset when the weapon type has capital letters in its name.
 - One broken weapon type in a datapack no longer stops everyone from joining the server.
 - Servers no longer fail to start when a datapack weapon uses a skill from a missing addon.
+- The stats of a weapon in the main hand now update when you put a shield in the offhand or take it away.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed
