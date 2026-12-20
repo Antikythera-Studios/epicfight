@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Servers no longer fail to start when a datapack weapon uses a skill from a missing addon.
 - The stats of a weapon in the main hand now update when you put a shield in the offhand or take it away.
 - Guard, parry and the longsword stance now block attacks while you look straight up or down.
+- Armor now shines correctly in combat mode with shader packs.
+- Detailed (PBR) textures on armor and mobs are no longer stretched with shader packs.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed

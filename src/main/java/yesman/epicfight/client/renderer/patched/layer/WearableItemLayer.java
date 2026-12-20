@@ -52,6 +52,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.client.renderer.RenderedItemContext;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.mixin.client.MixinHumanoidArmorLayer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
@@ -227,6 +228,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			poseStack.pushPose();
 			
 			try {
+				RenderedItemContext.set(ForgeRegistries.ITEMS.getKey(armorItem));
 				this.renderPiece(entitypatch, entityliving, vanillaLayer, poseStack, buf, packedLight, poses, bob, yRot, xRot, partialTicks, slot, itemstack, armorItem, firstPersonChest);
 				
 				ArmorPiece piece = this.armorPiece;
@@ -253,6 +255,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			} catch (Exception e) {
 				EpicFightMod.LOGGER.debug("{} in {} failed to draw: {}", ForgeRegistries.ITEMS.getKey(armorItem), slot, e.toString());
 			} finally {
+				RenderedItemContext.set(null);
 				poseStack.popPose();
 				
 				if (this.armorPiece != null && this.armorPiece.snapshot() != null) {
