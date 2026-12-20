@@ -33,6 +33,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.registries.ForgeRegistries;
 import yesman.epicfight.api.collider.Collider;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.data.conditions.Condition;
 import yesman.epicfight.data.conditions.EpicFightConditions;
 import yesman.epicfight.gameasset.ColliderPreset;
@@ -195,7 +196,7 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 			
 			if (builder instanceof WeaponCapability.Builder weaponBuilder && tag.contains("custom_tags")) {
                 for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                    weaponBuilder.addTag(ResourceLocation.parse(customTag.getAsString()));
+                    weaponBuilder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
                 }
             }
 			

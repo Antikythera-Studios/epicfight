@@ -34,6 +34,7 @@ import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.IForgeRegistry;
@@ -360,6 +361,11 @@ public class ParseUtil {
 		} catch (CommandSyntaxException e) {
 			throw new RuntimeException("Can't parse element:", e);
 		}
+	}
+	
+	/// Converts the location to lowercase if it isn't allowed as a [ResourceLocation] the way it is written.
+	public static String toValidLocation(String location) {
+		return ResourceLocation.isValidResourceLocation(location) ? location : location.toLowerCase(Locale.ROOT);
 	}
 	
 	private ParseUtil() {}
