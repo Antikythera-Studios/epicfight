@@ -93,57 +93,7 @@ public class ImportAnimationsScreen extends Screen {
 									.rowHeight(26)
 									.rowEditable(RowEditButton.REMOVE)
 									.transparentBackground(true)
-									.rowpositionChanged((rowposition, values) -> {
-										this.inputComponentsList.importTag(this.fakeAnimations.get(rowposition));
-										this.modelPreviewer.setTrailInfo();
-										
-										EditorAnimation.AnimationType animationType = this.fakeAnimations.get(rowposition).getAnimationClass();
-										
-										if (animationType == EditorAnimation.AnimationType.ATTACK || animationType == EditorAnimation.AnimationType.BASIC_ATTACK || animationType == EditorAnimation.AnimationType.DASH_ATTACK || animationType == EditorAnimation.AnimationType.AIR_SLASH) {
-											this.inputComponentsList.getComponent(7, 1)._setActive(false);
-											this.inputComponentsList.getComponent(8, 1)._setActive(false);
-											this.inputComponentsList.getComponent(9, 1)._setActive(false);
-											this.inputComponentsList.getComponent(10, 1)._setActive(false);
-											this.inputComponentsList.getComponent(11, 1)._setActive(false);
-											this.inputComponentsList.getComponent(12, 1)._setActive(false);
-											this.inputComponentsList.getComponent(13, 1)._setActive(false);
-											this.inputComponentsList.getComponent(14, 2)._setActive(false);
-											this.inputComponentsList.getComponent(14, 4)._setActive(false);
-											this.inputComponentsList.getComponent(14, 6)._setActive(false);
-											this.inputComponentsList.getComponent(15, 2)._setActive(false);
-											this.inputComponentsList.getComponent(15, 4)._setActive(false);
-											this.inputComponentsList.getComponent(15, 6)._setActive(false);
-											this.inputComponentsList.getComponent(16, 1)._setActive(false);
-											
-											if (this.fakeAnimations.get(rowposition).getPropertiesJson().has("trail_effects")) {
-												JsonArray trailArr = this.fakeAnimations.get(rowposition).getPropertiesJson().getAsJsonArray("trail_effects");
-												TrailInfo[] trailInfos = new TrailInfo[trailArr.size()];
-												
-												int i = 0;
-												
-												for (JsonElement element : trailArr) {
-													JsonObject trailObj = element.getAsJsonObject();
-													TrailInfo.Builder builder = TrailInfo.builder()
-														.time(trailObj.get("start_time").getAsFloat(), trailObj.get("end_time").getAsFloat())
-														.joint(trailObj.get("joint").getAsString())
-														.itemSkinHand(InteractionHand.valueOf(trailObj.get("item_skin_hand").getAsString().toUpperCase(Locale.ROOT)));
-					
-													if (trailObj.has("lifetime")) {
-														builder.lifetime(trailObj.get("lifetime").getAsInt());
-													}
-													
-													if (trailObj.has("interpolations")) {
-														builder.interpolations(trailObj.get("interpolations").getAsInt());
-													}
-													
-													trailInfos[i] = TrailInfo.PREVIEWER_DEFAULT_TRAIL.overwrite(builder.create());
-													i++;
-												}
-												
-												this.modelPreviewer.setTrailInfo(trailInfos);
-											}
-										}
-									})
+									.rowpositionChanged((rowposition, values) -> this.selectAnimation(rowposition))
 									.addColumn(Grid.editbox("animation_name")
 													.editWidgetCreated((editbox) -> editbox.setFilter(ResourceLocation::isValidResourceLocation))
 													.editable(true)
@@ -291,6 +241,58 @@ public class ImportAnimationsScreen extends Screen {
 		
 		for (PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>> entry : this.userAnimations.values()) {
 			this.animationGrid.addRowWithDefaultValues("animation_name", entry.getKey().getParameter("path"));
+		}
+	}
+	
+	private void selectAnimation(int rowposition) {
+		this.inputComponentsList.importTag(this.fakeAnimations.get(rowposition));
+		this.modelPreviewer.setTrailInfo();
+		
+		EditorAnimation.AnimationType animationType = this.fakeAnimations.get(rowposition).getAnimationClass();
+		
+		if (animationType == EditorAnimation.AnimationType.ATTACK || animationType == EditorAnimation.AnimationType.BASIC_ATTACK || animationType == EditorAnimation.AnimationType.DASH_ATTACK || animationType == EditorAnimation.AnimationType.AIR_SLASH) {
+			this.inputComponentsList.getComponent(7, 1)._setActive(false);
+			this.inputComponentsList.getComponent(8, 1)._setActive(false);
+			this.inputComponentsList.getComponent(9, 1)._setActive(false);
+			this.inputComponentsList.getComponent(10, 1)._setActive(false);
+			this.inputComponentsList.getComponent(11, 1)._setActive(false);
+			this.inputComponentsList.getComponent(12, 1)._setActive(false);
+			this.inputComponentsList.getComponent(13, 1)._setActive(false);
+			this.inputComponentsList.getComponent(14, 2)._setActive(false);
+			this.inputComponentsList.getComponent(14, 4)._setActive(false);
+			this.inputComponentsList.getComponent(14, 6)._setActive(false);
+			this.inputComponentsList.getComponent(15, 2)._setActive(false);
+			this.inputComponentsList.getComponent(15, 4)._setActive(false);
+			this.inputComponentsList.getComponent(15, 6)._setActive(false);
+			this.inputComponentsList.getComponent(16, 1)._setActive(false);
+			
+			if (this.fakeAnimations.get(rowposition).getPropertiesJson().has("trail_effects")) {
+				JsonArray trailArr = this.fakeAnimations.get(rowposition).getPropertiesJson().getAsJsonArray("trail_effects");
+				TrailInfo[] trailInfos = new TrailInfo[trailArr.size()];
+				
+				int i = 0;
+				
+				for (JsonElement element : trailArr) {
+					JsonObject trailObj = element.getAsJsonObject();
+					TrailInfo.Builder builder = TrailInfo.builder()
+						.time(trailObj.get("start_time").getAsFloat(), trailObj.get("end_time").getAsFloat())
+						.joint(trailObj.get("joint").getAsString())
+						.itemSkinHand(InteractionHand.valueOf(trailObj.get("item_skin_hand").getAsString().toUpperCase(Locale.ROOT)));
+					
+					if (trailObj.has("lifetime")) {
+						builder.lifetime(trailObj.get("lifetime").getAsInt());
+					}
+					
+					if (trailObj.has("interpolations")) {
+						builder.interpolations(trailObj.get("interpolations").getAsInt());
+					}
+					
+					trailInfos[i] = TrailInfo.PREVIEWER_DEFAULT_TRAIL.overwrite(builder.create());
+					i++;
+				}
+				
+				this.modelPreviewer.setTrailInfo(trailInfos);
+			}
 		}
 	}
 	
@@ -830,6 +832,18 @@ public class ImportAnimationsScreen extends Screen {
 		break;
 		}
 		}
+		
+		this.inputComponentsList.newRow();
+		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 85, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.import_animation.trim"));
+		this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
+			int rowposition = this.animationGrid.getRowposition();
+			EditorAnimation animation = this.fakeAnimations.get(rowposition);
+			
+			return new TrimAnimationScreen(this, animation, this.modelPreviewer.getMesh(), (start, end) -> {
+				animation.trim(start, end);
+				this.selectAnimation(rowposition);
+			});
+		}).bounds(this.inputComponentsList.nextStart(4), 0, 15, 15).build());
 		
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 60, 60, 15, HorizontalSizing.LEFT_WIDTH, null, Component.translatable("datapack_edit.import_animation.preview")));

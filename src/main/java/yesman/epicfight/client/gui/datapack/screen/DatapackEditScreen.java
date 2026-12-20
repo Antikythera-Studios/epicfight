@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +32,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonArray;
 import com.google.gson.internal.Streams;
@@ -70,6 +72,7 @@ import net.minecraft.server.packs.repository.FolderRepositorySource;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
@@ -254,6 +257,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	private final List<EditorException> importProblems = Lists.newArrayList();
 	private final List<EditorException> exportProblems = Lists.newArrayList();
 	private final Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> userAnimations = Maps.newLinkedHashMap();
+	private final Map<ResourceLocation, JsonObject> animationProperties = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> userMeshes = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends Armature>> userArmatures = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, Function<Item, CapabilityItem.Builder>> userWeaponTypes = Maps.newLinkedHashMap();
@@ -557,7 +561,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	@Override
 	public void onClose() {
-		if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0 || !this.userMeshes.isEmpty() || !this.userArmatures.isEmpty() || !this.userAnimations.isEmpty()) {
+		if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0 || !this.userMeshes.isEmpty() || !this.userArmatures.isEmpty() || !this.userAnimations.isEmpty() || !this.animationProperties.isEmpty()) {
 			workingPackScreen = this;
 		} else {
 			workingPackScreen = null;
@@ -669,6 +673,18 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			packResources.listResources(PackType.CLIENT_RESOURCES, namespace, "animmodels/animations", (resourceLocation, stream) -> {
 				if (resourceLocation.getPath().contains("/data/")) {
+					ResourceLocation animationPath = resourceLocation.withPath(resourceLocation.getPath().replaceFirst("/data/([^/]+)$", "/$1"));
+					
+					if (packResources.getResource(PackType.CLIENT_RESOURCES, animationPath) == null) {
+						try (Reader reader = new InputStreamReader(stream.get(), StandardCharsets.UTF_8)) {
+							this.animationProperties.put(AnimationManager.pathToId(animationPath), JsonParser.parseReader(reader).getAsJsonObject());
+						} catch (Exception e) {
+							EpicFightMod.LOGGER.error("Failed to read animation properties " + resourceLocation);
+							this.importProblems.add(EditorException.from(e).at(resourceLocation));
+							e.printStackTrace();
+						}
+					}
+					
 					return;
 				}
 				
@@ -793,6 +809,55 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			out.putNextEntry(asData);
 			out.write(animationBytes);
 			out.closeEntry();
+		}
+		
+		for (Map.Entry<ResourceLocation, JsonObject> entry : this.animationProperties.entrySet()) {
+			ResourceLocation path = getPropertiesPath(entry.getKey());
+			
+			out.putNextEntry(new ZipEntry(String.format("assets/%s/%s", path.getNamespace(), path.getPath())));
+			out.write(new GsonBuilder().setPrettyPrinting().create().toJson(entry.getValue()).getBytes());
+			out.closeEntry();
+		}
+	}
+	
+	private static ResourceLocation getPropertiesPath(ResourceLocation animation) {
+		return AnimationManager.getSubAnimationFileLocation(AnimationManager.idToPath(animation), AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY);
+	}
+	
+	private JsonObject getGameAnimationProperties(ResourceLocation animation) {
+		Optional<Resource> resource = this.minecraft.getResourceManager().getResource(getPropertiesPath(animation));
+		
+		if (resource.isPresent()) {
+			try (Reader reader = resource.get().openAsReader()) {
+				return JsonParser.parseReader(reader).getAsJsonObject();
+			} catch (IOException | RuntimeException e) {
+				EpicFightMod.LOGGER.error("Failed to read animation properties " + animation, e);
+			}
+		}
+		
+		return new JsonObject();
+	}
+	
+	/// Finds the layer settings of an animation in the pack, or the ones used in the game.
+	public JsonObject getAnimationProperties(ResourceLocation animation) {
+		if (this.userAnimations.containsKey(animation)) {
+			return this.userAnimations.get(animation).getValue().getCreator().getPropertiesJson().deepCopy();
+		}
+		
+		return this.animationProperties.containsKey(animation) ? this.animationProperties.get(animation).deepCopy() : this.getGameAnimationProperties(animation);
+	}
+	
+	/// Adds the layer settings of an animation to the pack. Settings that are still the same as in the game are left out.
+	public void setAnimationProperties(ResourceLocation animation, JsonObject properties) {
+		if (this.userAnimations.containsKey(animation)) {
+			DatapackAnimation<? extends StaticAnimation> userAnimation = this.userAnimations.get(animation).getValue();
+			JsonObject userProperties = userAnimation.getCreator().getPropertiesJson();
+			
+			userProperties.asMap().clear();
+			properties.entrySet().forEach((entry) -> userProperties.add(entry.getKey(), entry.getValue()));
+			AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY.apply(properties, userAnimation.get());
+		} else if (this.animationProperties.containsKey(animation) || !properties.equals(this.getGameAnimationProperties(animation))) {
+			this.animationProperties.put(animation, properties);
 		}
 	}
 	
