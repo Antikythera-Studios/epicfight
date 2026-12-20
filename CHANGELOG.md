@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guard, parry and the longsword stance now block attacks while you look straight up or down.
 - Armor now shines correctly in combat mode with shader packs.
 - Detailed (PBR) textures on armor and mobs are no longer stretched with shader packs.
+- Attacks that start with a jump now reach their full height with every weapon.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed
