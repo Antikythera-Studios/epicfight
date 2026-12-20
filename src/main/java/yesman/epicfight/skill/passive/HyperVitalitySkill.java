@@ -110,6 +110,7 @@ public class HyperVitalitySkill extends PassiveSkill {
 		return this.isActivated(container) || container.getStack() == 0;
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
 		PoseStack poseStack = new PoseStack();
@@ -125,6 +126,7 @@ public class HyperVitalitySkill extends PassiveSkill {
 		poseStack.popPose();
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public boolean getCustomConsumptionTooltips(SkillBookScreen.AttributeIconList consumptionList) {
 		consumptionList.add(Component.translatable("attribute.name.epicfight.stamina.consume.tooltip"), Component.translatable("skill.epicfight.hypervitality.consume.tooltip"), SkillBookScreen.STAMINA_TEXTURE_INFO);

@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.CapabilityManager;
 import net.minecraftforge.common.capabilities.CapabilityToken;
@@ -104,6 +106,7 @@ public class EpicFightCapabilities {
 	 * Conducts null checking
 	 */
 	@Nullable
+	@OnlyIn(Dist.CLIENT)
 	public static LocalPlayerPatch getLocalPlayerPatch(@Nullable LocalPlayer localPlayer) {
 		if (localPlayer != null) {
 			EntityPatch<?> entitypatch = localPlayer.getCapability(EpicFightCapabilities.CAPABILITY_ENTITY).orElse(null);

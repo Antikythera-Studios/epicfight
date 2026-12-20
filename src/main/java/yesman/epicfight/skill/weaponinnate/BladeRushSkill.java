@@ -73,6 +73,7 @@ public class BladeRushSkill extends WeaponInnateSkill {
 		this.tryAnimations = builder.tryAnimations;
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public FriendlyByteBuf gatherArguments(SkillContainer container, ControlEngine controlEngine) {
 		FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());

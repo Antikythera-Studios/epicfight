@@ -307,6 +307,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
 		container.deactivate();
 	}
 
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public void gatherHoldArguments(SkillContainer container, ControlEngine controlEngine, FriendlyByteBuf buffer) {
 	}
@@ -316,6 +317,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
 		container.deactivate();
 	}
 	
+	@OnlyIn(Dist.CLIENT)
   @Override
 	public KeyMapping getKeyMapping() {
 		return EpicFightKeyMappings.GUARD;
@@ -415,6 +417,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
 		return container.getDataManager().getDataValue(SkillDataKeys.PENALTY.get()) > 0.0F;
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
 		PoseStack poseStack = guiGraphics.pose();
@@ -435,6 +438,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
 		return this.guardMotions.keySet();
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public boolean getCustomConsumptionTooltips(SkillBookScreen.AttributeIconList consumptionList) {
 		consumptionList.add(Component.translatable("attribute.name.epicfight.stamina.consume.tooltip"), Component.translatable("skill.epicfight.guard.consume.tooltip"), SkillBookScreen.STAMINA_TEXTURE_INFO);

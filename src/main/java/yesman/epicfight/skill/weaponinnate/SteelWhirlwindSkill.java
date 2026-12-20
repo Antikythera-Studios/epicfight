@@ -7,6 +7,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.SynchedAnimationVariableKeys;
 import yesman.epicfight.api.animation.types.AttackAnimation;
@@ -124,6 +126,7 @@ public class SteelWhirlwindSkill extends WeaponInnateSkill implements Chargeable
 		ChargeableSkill.super.holdTick(container);
 	}
 
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public KeyMapping getKeyMapping() {
 		return EpicFightKeyMappings.WEAPON_INNATE_SKILL;

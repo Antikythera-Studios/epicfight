@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Switching hands now has its own motion: the player passes the weapon over and steps into the new stance.
 - Datapack weapons that need both hands can allow this with `can_lead_from_offhand`.
 - The datapack editor can now change how fast attack animations play (#1787).
+- KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
+- KubeJS scripts can now use categories from addons and play animations by their id.
 
 ### Changed
 - Eating, drinking, the spyglass, shields and mining now share one animation for both hands.
@@ -36,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The datapack editor no longer crashes on colliders written without decimals.
 - Dropping a wrong file into the datapack editor no longer removes your current pack.
 - Items in the datapack editor now show weapon types made in the same pack.
+- KubeJS skills no longer crash the game when the category or texture is missing, or when the script has a mistake.
+- KubeJS skills with a cooldown or weapon charge can now be used. Their stack size and duration work too.
+- KubeJS weapon skills now show their icon, and charged skills no longer get stuck.
+- KubeJS scripts can now use Epic Fight skills and players on dedicated servers without errors.
 
 ## [20.15.4] - 2026-12-17
 ### Fixed

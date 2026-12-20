@@ -9,6 +9,9 @@ import dev.latvian.mods.rhino.util.wrap.TypeWrappers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.RegistryObject;
+import yesman.epicfight.api.animation.AnimationManager;
+import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
+import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.data.reloader.SkillManager;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
@@ -54,20 +57,23 @@ public class EpicFightKubeJSPlugin extends KubeJSPlugin {
     @Override
     public void registerTypeWrappers(ScriptType type, TypeWrappers typeWrappers) {
         typeWrappers.registerSimple(Skill.class, o -> {
-            if (o instanceof Skill skill) return skill;
-            if (o instanceof String) {
-                return SkillManager.getSkillRegistry().getValue(ResourceLocation.parse((String)o));
-            }
-            if (o instanceof ResourceLocation) {
-                return SkillManager.getSkillRegistry().getValue((ResourceLocation) o);
-            }
-            if (o instanceof RegistryObject reg) {
-                return (Skill) reg.get();
-            }
-            if (o instanceof BuilderBase builder) {
-                return SkillManager.getSkillRegistry().getValue(builder.id);
-            }
+            if (o == null || o instanceof Skill) return (Skill) o;
+            if (o instanceof RegistryObject<?> reg) return (Skill) reg.get();
+            if (o instanceof BuilderBase<?> builder) return SkillManager.getSkill(builder.id.toString());
+            if (o instanceof CharSequence || o instanceof ResourceLocation) return SkillManager.getSkill(o.toString());
             throw new IllegalArgumentException("Object " + o + " of class " + o.getClass().getName() + " cannot be converted to type yesman.epicfight.skill.Skill");
         });
+        typeWrappers.registerSimple(AssetAccessor.class, o -> o instanceof CharSequence, o -> getAnimation(o.toString()));
+        typeWrappers.registerSimple(AnimationAccessor.class, o -> o instanceof CharSequence, o -> getAnimation(o.toString()));
+    }
+
+    private static AnimationAccessor<?> getAnimation(String id) {
+        AnimationAccessor<?> animation = AnimationManager.byKey(id);
+
+        if (animation == null) {
+            throw new IllegalArgumentException("No animation with id '" + id + "'");
+        }
+
+        return animation;
     }
 }

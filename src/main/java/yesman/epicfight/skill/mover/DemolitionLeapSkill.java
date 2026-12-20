@@ -9,6 +9,8 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
@@ -107,6 +109,7 @@ public class DemolitionLeapSkill extends Skill implements ChargeableSkill {
 		container.getExecutor().resetHolding();
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public void gatherHoldArguments(SkillContainer container, ControlEngine controlEngine, FriendlyByteBuf buffer) {
 		controlEngine.setHoldingKey(SkillSlots.MOVER, this.getKeyMapping());
@@ -155,6 +158,7 @@ public class DemolitionLeapSkill extends Skill implements ChargeableSkill {
 		return 12;
 	}
 
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public KeyMapping getKeyMapping() {
 		return EpicFightKeyMappings.MOVER_SKILL;
@@ -171,6 +175,7 @@ public class DemolitionLeapSkill extends Skill implements ChargeableSkill {
 		}
 	}
 	
+	@OnlyIn(Dist.CLIENT)
 	@Override
 	public boolean getCustomConsumptionTooltips(SkillBookScreen.AttributeIconList consumptionList) {
 		consumptionList.add(Component.translatable("attribute.name.epicfight.stamina.consume.tooltip"), Component.translatable("attribute.name.epicfight.stamina_per_second.consume", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(this.consumption), "0.25"), SkillBookScreen.STAMINA_TEXTURE_INFO);
