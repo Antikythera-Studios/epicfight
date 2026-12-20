@@ -160,9 +160,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
 				Vec3 sourceLocation = damageSource.getSourcePosition();
 				
 				if (sourceLocation != null) {
-					Vec3 viewVector = event.getPlayerPatch().getOriginal().getViewVector(1.0F);
-					viewVector = viewVector.subtract(0, viewVector.y, 0).normalize();
-					
+					Vec3 viewVector = Vec3.directionFromRotation(0.0F, event.getPlayerPatch().getOriginal().getViewYRot(1.0F));
 					Vec3 toSourceLocation = sourceLocation.subtract(event.getPlayerPatch().getOriginal().position()).normalize();
 					
 					if (toSourceLocation.dot(viewVector) > 0.0D) {
