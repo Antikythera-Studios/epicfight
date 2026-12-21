@@ -2,8 +2,7 @@ package yesman.epicfight.api.client.model;
 
 import java.util.List;
 import java.util.Map;
-
-import com.google.common.collect.Lists;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import yesman.epicfight.api.client.model.Meshes.MeshAccessor;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulatable;
@@ -12,7 +11,7 @@ import yesman.epicfight.api.client.physics.cloth.ClothSimulator.ClothObject.Clot
 import yesman.epicfight.api.physics.SimulationProvider;
 
 public interface SoftBodyTranslatable extends SimulationProvider<ClothSimulatable, ClothSimulator.ClothObject, ClothSimulator.ClothObjectBuilder, SoftBodyTranslatable> {
-	public static final List<ClothSimulatable> TRACKING_SIMULATION_SUBJECTS = Lists.newArrayList();
+	public static final List<ClothSimulatable> TRACKING_SIMULATION_SUBJECTS = new CopyOnWriteArrayList<>();
 	
 	default boolean canStartSoftBodySimulation() {
 		return this.getSoftBodySimulationInfo() != null;

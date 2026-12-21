@@ -123,13 +123,14 @@ public class ControlEngine implements IEventBasedEngine {
 		}
 	}
 
-	public void reloadPlayerPatch(LocalPlayerPatch playerpatch) {
+	/// Sets the controlled player, `null` when leaving a world.
+	public void reloadPlayerPatch(@Nullable LocalPlayerPatch playerpatch) {
 		this.weaponInnatePressCounter = 0;
 		this.weaponInnatePressToggle = false;
 		this.sneakPressCounter = 0;
 		this.sneakPressToggle = false;
 		this.attackLightPressToggle = false;
-		this.player = playerpatch.getOriginal();
+		this.player = playerpatch == null ? null : playerpatch.getOriginal();
 		this.playerpatch = playerpatch;
 	}
 

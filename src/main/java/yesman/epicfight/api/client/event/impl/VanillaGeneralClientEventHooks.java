@@ -9,6 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
+import yesman.epicfight.api.client.model.SoftBodyTranslatable;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.player.StartUsingItemEvent;
@@ -16,6 +17,7 @@ import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
 import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
 import yesman.epicfight.world.level.block.FractureBlockState;
@@ -94,6 +96,7 @@ public final class VanillaGeneralClientEventHooks {
             ((EpicFightGameRules.ConfigurableGameRule<Object, ?, ?>)gamerule).setRuleValue(newPlayer.level(), val);
         });
 
+        SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(subject -> subject == oldCap);
         ControlEngine.getInstance().reloadPlayerPatch(newCap);
         RenderEngine.getInstance().initHUD(newCap);
     }
@@ -105,6 +108,8 @@ public final class VanillaGeneralClientEventHooks {
         WeaponTypeReloadListener.clear();
         RenderEngine.getInstance().clear();
         FractureBlockState.reset();
+        SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(subject -> subject instanceof EntityPatch<?> || subject.invalid());
+        ControlEngine.getInstance().reloadPlayerPatch(null);
     }
 
     private VanillaGeneralClientEventHooks() {
