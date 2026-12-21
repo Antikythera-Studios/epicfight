@@ -884,6 +884,38 @@ public class EpicFightSettingScreen extends Screen {
                         15,
                         AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
                         AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_CONTROLS_DODGE_BACKWARD_BY_DEFAULT,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new CheckBox(
+                        minecraft.font,
+                        9,
+                        12,
+                        0,
+                        12,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.dodgeBackwardByDefault,
+                        value -> ClientConfig.dodgeBackwardByDefault = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_CONTROLS_DODGE_BACKWARD_BY_DEFAULT),
+                        false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
                         GUI_WIDGET_SETTINGS_CONTROLS_CANCELED_VANILLA_ACTIONS,
                         this.textBox::setMessage,
                         this::getHoveringSettingTitle,

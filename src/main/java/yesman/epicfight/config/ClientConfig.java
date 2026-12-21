@@ -72,6 +72,7 @@ public class ClientConfig {
     // Controls
     public static final IntValue HOLDING_THRESHOLD = BUILDER.defineInRange("ingame.long_press_count", 2, 1, 10);
     public static final BooleanValue AUTO_PERSPECTIVE_SWITCHING = BUILDER.define("ingame.camera_auto_switch", () -> false);
+    public static final BooleanValue DODGE_BACKWARD_BY_DEFAULT = BUILDER.define("ingame.dodge_backward_by_default", () -> false);
     public static final EnumValue<CanceledVanillaActions> CANCEL_VANILLA_ACTION = BUILDER.defineEnum("ingame.key_conflict_resolve_scope", CanceledVanillaActions.INTERACTION);
     public static final EnumValue<PlayerBehaviorStrategy> PLAYER_BEHAVIOR_STRATEGY = BUILDER.defineEnum("ingame.preference_work", PlayerBehaviorStrategy.ADAPTIVE);
     public static final EnumValue<CameraPerspectiveToggleMode> CAMERA_PERSPECTIVE_TOGGLE_MODE = BUILDER
@@ -165,6 +166,7 @@ public class ClientConfig {
     // Control Config values
     public static int holdingThreshold;
     public static boolean autoPerspectiveSwithing;
+    public static boolean dodgeBackwardByDefault;
     public static CanceledVanillaActions canceledVanillaActions;
     public static PlayerBehaviorStrategy playerBehaviorStrategy;
     public static CameraPerspectiveToggleMode cameraPerspectiveToggleMode;
@@ -227,6 +229,7 @@ public class ClientConfig {
 
         holdingThreshold = HOLDING_THRESHOLD.get();
         autoPerspectiveSwithing = AUTO_PERSPECTIVE_SWITCHING.get();
+        dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get();
         lockOnSnapping = LOCK_ON_SNAPPING.get();
 
         canceledVanillaActions = CANCEL_VANILLA_ACTION.get();
@@ -440,6 +443,14 @@ public class ClientConfig {
                 AUTO_PERSPECTIVE_SWITCHING.save();
             });
             discard.add(() -> autoPerspectiveSwithing = AUTO_PERSPECTIVE_SWITCHING.get());
+        }
+
+        if (dodgeBackwardByDefault != DODGE_BACKWARD_BY_DEFAULT.get()) {
+            save.add(() -> {
+                DODGE_BACKWARD_BY_DEFAULT.set(dodgeBackwardByDefault);
+                DODGE_BACKWARD_BY_DEFAULT.save();
+            });
+            discard.add(() -> dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get());
         }
 
         if (lockOnSnapping != LOCK_ON_SNAPPING.get()) {
