@@ -38,6 +38,11 @@ public class LineCollider extends Collider {
 	}
 	
 	@Override
+	protected double getLength() {
+		return Math.max(Math.abs(this.modelCenter.z), Math.abs(this.modelCenter.z + this.modelVec.z));
+	}
+	
+	@Override
 	public void transform(OpenMatrix4f mat) {
 		this.worldVec = OpenMatrix4f.transform(mat.removeTranslation(), this.modelVec);
 		super.transform(mat);

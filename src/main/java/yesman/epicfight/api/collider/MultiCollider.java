@@ -73,6 +73,8 @@ public abstract class MultiCollider<T extends Collider> extends Collider {
 				transformMatrix = armature.getBoundTransformFor(attackAnimation.getPoseByTime(entitypatch, interpolateTime, 1.0F), joint);
 			}
 			
+			this.applyReach(entitypatch, joint, transformMatrix);
+			
 			double x = entitypatch.getXOld() + (original.getX() - entitypatch.getXOld()) * interpolation;
 			double y = entitypatch.getYOld() + (original.getY() - entitypatch.getYOld()) * interpolation;
 			double z = entitypatch.getZOld() + (original.getZ() - entitypatch.getZOld()) * interpolation;
@@ -109,6 +111,11 @@ public abstract class MultiCollider<T extends Collider> extends Collider {
 		});
 		
 		return entities;
+	}
+	
+	@Override
+	protected double getLength() {
+		return this.colliders.isEmpty() ? super.getLength() : this.colliders.get(0).getLength();
 	}
 	
 	@Override

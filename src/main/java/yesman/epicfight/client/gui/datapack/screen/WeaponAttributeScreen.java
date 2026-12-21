@@ -53,6 +53,7 @@ public class WeaponAttributeScreen extends Screen {
 		final ResizableEditBox maxStrikesEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("max_strikes"), null, null);
 		final ResizableEditBox damageBonusEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("damage_bonus"), null, null);
 		final ResizableEditBox speedBonusEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("speed_bonus"), null, null);
+		final ResizableEditBox reachEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("reach"), null, null);
 		final ResizableEditBox stunArmorEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("stun_armor"), null, null);
 		final ResizableEditBox weightEditBox = new ResizableEditBox(this.font, 0, 0, 0, 0, Component.literal("weight"), null, null);
 		
@@ -61,6 +62,7 @@ public class WeaponAttributeScreen extends Screen {
 		maxStrikesEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsable(context, Integer::parseInt));
 		damageBonusEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
 		speedBonusEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
+		reachEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
 		stunArmorEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
 		weightEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
 		
@@ -69,6 +71,7 @@ public class WeaponAttributeScreen extends Screen {
 		this.weaponAttributeEditors.put("max_strikes", ParameterEditor.of((value) -> IntTag.valueOf(ParseUtil.parseOrGet(value.toString(), Integer::parseInt, 0)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), maxStrikesEditBox));
 		this.weaponAttributeEditors.put("damage_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(ParseUtil.parseOrGet(value.toString(), Double::parseDouble, 0.0D)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), damageBonusEditBox));
 		this.weaponAttributeEditors.put("speed_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(ParseUtil.parseOrGet(value.toString(), Double::parseDouble, 0.0D)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), speedBonusEditBox));
+		this.weaponAttributeEditors.put("reach", ParameterEditor.of((value) -> DoubleTag.valueOf(ParseUtil.parseOrGet(value.toString(), Double::parseDouble, 0.0D)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), reachEditBox));
 		this.armorAttributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(ParseUtil.parseOrGet(value.toString(), Double::parseDouble, 0.0D)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), stunArmorEditBox));
 		this.armorAttributeEditors.put("weight", ParameterEditor.of((value) -> DoubleTag.valueOf(ParseUtil.parseOrGet(value.toString(), Double::parseDouble, 0.0D)), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), weightEditBox));
 		

@@ -182,6 +182,13 @@ public class CapabilityItem {
 			} else {
 				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(maxStrikes.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(maxStrikes.value().getDefaultValue()))));
 			}
+			
+			Holder<Attribute> reach = Attributes.ENTITY_INTERACTION_RANGE;
+			
+			if (attribute.containsKey(reach) && attribute.get(reach).amount() != 0.0D) {
+				double value = attribute.get(reach).amount();
+				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable("attribute.name.epicfight.reach.value", (value > 0.0D ? "+" : "") + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
+			}
 		}
 	}
 
@@ -245,6 +252,13 @@ public class CapabilityItem {
 				}
 			} else {
 				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(maxStrikes.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(maxStrikes.value().getDefaultValue()))));
+			}
+			
+			Holder<Attribute> reach = Attributes.ENTITY_INTERACTION_RANGE;
+			
+			if (attribute.containsKey(reach) && attribute.get(reach).amount() != 0.0D) {
+				double value = attribute.get(reach).amount();
+				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable("attribute.name.epicfight.reach.value", (value > 0.0D ? "+" : "") + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 			}
 		}
 	}

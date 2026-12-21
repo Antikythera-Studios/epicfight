@@ -63,6 +63,7 @@ public final class EpicFightAttributes {
 	public static final ResourceLocation IMPACT_MODIFIER = EpicFight.identifier("impact");
 	public static final ResourceLocation ATTACK_DAMAGE_MODIFIER = EpicFightMod.identifier("attack_damage");
 	public static final ResourceLocation ATTACK_SPEED_MODIFIER = EpicFightMod.identifier("attack_speed");
+	public static final ResourceLocation REACH_MODIFIER = EpicFight.identifier("reach");
     
 	public static AttributeModifier getArmorNegationModifier(double value) {
 		return new AttributeModifier(ARMOR_NEGATION_MODIFIER, value, AttributeModifier.Operation.ADD_VALUE);
@@ -78,6 +79,10 @@ public final class EpicFightAttributes {
 
 	public static AttributeModifier getDamageBonusModifier(double value) {
 		return new AttributeModifier(ATTACK_DAMAGE_MODIFIER, value, AttributeModifier.Operation.ADD_VALUE);
+	}
+
+	public static AttributeModifier getReachModifier(double value) {
+		return new AttributeModifier(REACH_MODIFIER, value, AttributeModifier.Operation.ADD_VALUE);
 	}
 
 	public static AttributeModifier getSpeedBonusModifier(double value) {

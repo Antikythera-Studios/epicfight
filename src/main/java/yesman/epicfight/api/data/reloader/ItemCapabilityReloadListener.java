@@ -273,6 +273,9 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 		if (tag.contains("speed_bonus")) {
 			modifierMap.put(Attributes.ATTACK_SPEED, EpicFightAttributes.getSpeedBonusModifier(tag.getDouble("speed_bonus")));
 		}
+		if (tag.contains("reach")) {
+			modifierMap.put(Attributes.ENTITY_INTERACTION_RANGE, EpicFightAttributes.getReachModifier(tag.getDouble("reach")));
+		}
 		
 		return modifierMap;
 	}
