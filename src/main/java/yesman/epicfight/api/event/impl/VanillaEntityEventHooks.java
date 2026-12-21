@@ -485,6 +485,10 @@ public final class VanillaEntityEventHooks {
             if (!toCap.isEmpty()) {
                 entity.getAttributes().addTransientAttributeModifiers(toCap.getAttributeModifiers(entitypatch));
             }
+        } else if (entitypatch != null) {
+            CapabilityItem mainHandCap = EpicFightCapabilities.getItemStackCapability(entity.getMainHandItem());
+            entity.getAttributes().removeAttributeModifiers(mainHandCap.getAllAttributeModifiers());
+            entity.getAttributes().addTransientAttributeModifiers(mainHandCap.getAttributeModifiers(entitypatch));
         }
 
         if (entitypatch != null) {
