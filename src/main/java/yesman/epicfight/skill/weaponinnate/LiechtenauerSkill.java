@@ -73,7 +73,7 @@ public class LiechtenauerSkill extends WeaponInnateSkill {
                     Vec3 sourceLocation = damageSource.getSourcePosition();
 
                     if (sourceLocation != null) {
-                        Vec3 viewVector = skillContainer.getExecutor().getOriginal().getViewVector(1.0F);
+                        Vec3 viewVector = Vec3.directionFromRotation(0.0F, skillContainer.getExecutor().getOriginal().getViewYRot(1.0F));
                         Vec3 toSourceLocation = sourceLocation.subtract(skillContainer.getExecutor().getOriginal().position()).normalize();
 
                         if (toSourceLocation.dot(viewVector) > 0.0D) {
