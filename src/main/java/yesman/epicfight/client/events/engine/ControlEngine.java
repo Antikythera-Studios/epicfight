@@ -1076,6 +1076,7 @@ public class ControlEngine implements IEventBasedEngine {
                                 BlockState blockstate = this.minecraft.level.getBlockState(blockpos);
                                 FakeLevel fakeLevelForSimulation = FakeLevel.getFakeLevel(this.minecraft.level);
                                 FakeLevel.FakeClientPlayer fakePlayerForSimulation = FakeLevel.getFakePlayer(this.minecraft.player.getGameProfile());
+                                fakeLevelForSimulation.clearSimulatedBlockStates();
 
                                 InteractionResult useItemInteractionResult = blockstate.useItemOn(this.player.getItemInHand(event.getHand()), fakeLevelForSimulation, fakePlayerForSimulation, event.getHand(), blockHitResult).result();
                                 if (useItemInteractionResult != InteractionResult.PASS) yield useItemInteractionResult;
