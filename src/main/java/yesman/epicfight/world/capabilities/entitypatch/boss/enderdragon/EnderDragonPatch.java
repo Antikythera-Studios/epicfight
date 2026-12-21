@@ -325,21 +325,19 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		super.onDeath(damageSource);
 
 		for (Player player : this.contributors.keySet()) {
-			ItemStack skillbook = new ItemStack(EpicFightItems.SKILLBOOK.get());
-			ItemStack modified = SetSkillFunction.builder(EpicFightSkills.DEMOLITION_LEAP.getRegisteredName())
-				.build()
-				.apply(skillbook,
-					new LootContext.Builder(
-						new LootParams.Builder(((ServerPlayer)player).serverLevel())
-							.withParameter(LootContextParams.THIS_ENTITY, this.original)
-							.withParameter(LootContextParams.ORIGIN, player.position())
-							.create(LootContextParamSets.ADVANCEMENT_ENTITY)
-					)
-					.create(Optional.empty())
-				);
+			LootContext lootContext = new LootContext.Builder(
+				new LootParams.Builder(((ServerPlayer)player).serverLevel())
+					.withParameter(LootContextParams.THIS_ENTITY, this.original)
+					.withParameter(LootContextParams.ORIGIN, player.position())
+					.create(LootContextParamSets.ADVANCEMENT_ENTITY)
+			).create(Optional.empty());
 			
-			if (!modified.is(Items.AIR)) {
-				player.addItem(modified);
+			for (String skill : List.of(EpicFightSkills.DEMOLITION_LEAP.getRegisteredName(), EpicFightSkills.METEOR_SLAM.getRegisteredName())) {
+				ItemStack skillbook = SetSkillFunction.builder(skill).build().apply(new ItemStack(EpicFightItems.SKILLBOOK.get()), lootContext);
+				
+				if (!skillbook.is(Items.AIR) && !player.addItem(skillbook)) {
+					player.drop(skillbook, false);
+				}
 			}
 		}
 	}
