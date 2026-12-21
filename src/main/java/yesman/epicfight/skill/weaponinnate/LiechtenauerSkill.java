@@ -161,13 +161,9 @@ public class LiechtenauerSkill extends WeaponInnateSkill {
 
     @Override
     public boolean canExecute(SkillContainer container) {
-        if (container.getExecutor().isLogicalClient()) {
-            return super.canExecute(container);
-        } else {
-            InteractionHand hand = container.getExecutor().getPrimaryHand();
-            ItemStack itemstack = container.getExecutor().getOriginal().getItemInHand(hand);
-            return EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this && container.getExecutor().getOriginal().getVehicle() == null;
-        }
+        InteractionHand hand = container.getExecutor().getPrimaryHand();
+        ItemStack itemstack = container.getExecutor().getOriginal().getItemInHand(hand);
+        return EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this && container.getExecutor().getOriginal().getVehicle() == null;
     }
 
     @Override
