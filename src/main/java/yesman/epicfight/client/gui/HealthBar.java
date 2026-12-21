@@ -1,7 +1,7 @@
 package yesman.epicfight.client.gui;
 
-import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -70,7 +70,7 @@ public class HealthBar extends EntityUI {
 			showTarget = playerpatch.getTarget() == entity;
 		}
 		
-		return (!entity.getActiveEffects().isEmpty() || entity.getHealth() < entity.getMaxHealth() || showTarget) && !entity.isRemoved();
+		return (entity.getActiveEffects().stream().anyMatch(MobEffectInstance::showIcon) || entity.getHealth() < entity.getMaxHealth() || showTarget) && !entity.isRemoved();
 	}
 	
 	@Override
@@ -78,7 +78,7 @@ public class HealthBar extends EntityUI {
 		poseStack.pushPose();
 		
 		setupPoseStack(poseStack, entity, 0.0F, entity.getBbHeight() + 0.25F, 0.0F, true, partialTicks);
-		Collection<MobEffectInstance> activeEffects = entity.getActiveEffects(); 
+		List<MobEffectInstance> activeEffects = entity.getActiveEffects().stream().filter(MobEffectInstance::showIcon).toList();
 		
 		if (!activeEffects.isEmpty() && !entity.is(playerpatch.getOriginal())) {
 			Iterator<MobEffectInstance> iter = activeEffects.iterator();

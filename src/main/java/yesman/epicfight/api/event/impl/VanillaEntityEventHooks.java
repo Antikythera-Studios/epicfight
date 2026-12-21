@@ -512,7 +512,7 @@ public final class VanillaEntityEventHooks {
     /// @see LivingEntity#addEffect
     public static void onMobEffectAdded(MobEffectInstance mobEffectInstance, LivingEntity entity) {
         if (!entity.level().isClientSide()) {
-            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPMobEffectControl(SPMobEffectControl.Action.ACTIVATE, mobEffectInstance.getEffect(), entity.getId()), entity);
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPMobEffectControl(SPMobEffectControl.Action.ACTIVATE, mobEffectInstance, entity.getId()), entity);
         }
     }
 

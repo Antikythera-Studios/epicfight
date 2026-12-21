@@ -224,7 +224,7 @@ public interface EpicFightClientBoundPayloadHandler {
 		
 		if (entity != null && entity instanceof LivingEntity livingEntity) {
 			switch (data.action()) {
-			case ACTIVATE -> livingEntity.addEffect(new MobEffectInstance(data.mobEffect()));
+			case ACTIVATE -> livingEntity.addEffect(new MobEffectInstance(data.mobEffect(), 0, data.amplifier(), data.ambient(), data.visible(), data.showIcon()));
 			case REMOVE -> livingEntity.removeEffect(data.mobEffect());
 			}
 		}
