@@ -102,10 +102,12 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
+	private static final Pattern NUMBER_ARRAY = Pattern.compile("\\[\\s+(-?\\d[^\\[\\]{}\"]*?)\\s+\\]");
 	private static DatapackEditScreen workingPackScreen;
 	
 	public static DatapackEditScreen getCurrentScreen() {
@@ -727,8 +729,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
             root.addProperty("format", ParseUtil.toLowerCase(animation.getTransformFormat().toString()));
 			root.add("animation", animation.getRawAnimationJson());
 			
+			byte[] animationBytes = NUMBER_ARRAY.matcher(gson.toJson(root)).replaceAll(match -> "[" + match.group(1).replaceAll("\\s+", " ") + "]").getBytes();
+			
 			out.putNextEntry(asResource);
-			out.write(gson.toJson(root).getBytes());
+			out.write(animationBytes);
 			out.closeEntry();
 			
 			if (animation.getPropertiesJson().size() > 0) {
@@ -738,7 +742,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			}
 			
 			out.putNextEntry(asData);
-			out.write(gson.toJson(root).getBytes());
+			out.write(animationBytes);
 			out.closeEntry();
 		}
 	}
