@@ -17,14 +17,18 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.caffeinemc.mods.sodium.client.model.quad.BakedQuadView;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
 import net.irisshaders.batchedentityrendering.impl.FullyBufferedMultiBufferSource;
+import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.vertices.sodium.terrain.XHFPModelVertexType;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -55,6 +59,12 @@ public class SodiumFakeBlockRenderer implements FakeBlockRenderer {
 		randomsource.setSeed(seed);
 		
 		Vec3 offset = bs.hasOffsetFunction() ? bs.getOffset(level, bp) : Vec3.ZERO;
+		
+		if (IrisApi.getInstance().isShaderPackInUse()) {
+			this.renderWithShaderPack(camera, poseStack, buffers, level, bp, bs, offset, randomsource, r, g, b, a);
+			return;
+		}
+		
 		VertexConsumer buffer = buffers.getBuffer(EpicFightRenderTypes.blockHighlight());
 		BlockRenderDispatcher blockrenderdispatcher = Minecraft.getInstance().getBlockRenderer();
 		var model = blockrenderdispatcher.getBlockModel(bs);
@@ -104,6 +114,38 @@ public class SodiumFakeBlockRenderer implements FakeBlockRenderer {
 		uniform.set(0.0F, 0.0F, 0.0F);
 		RenderSystem.getModelViewStack().popMatrix();
 		RenderSystem.applyModelViewMatrix();
+	}
+	
+	/// Shader packs draw {@link EpicFightRenderTypes#blockHighlight} as opaque, so the block breaking overlay is used for them
+	private void renderWithShaderPack(Camera camera, PoseStack poseStack, MultiBufferSource buffers, Level level, BlockPos bp, BlockState bs, Vec3 offset, RandomSource randomsource, float r, float g, float b, float a) {
+		RenderType renderType = EpicFightRenderTypes.blockHighlightCrumbling();
+		VertexConsumer buffer = buffers.getBuffer(renderType);
+		BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(bs);
+		ModelData modelData = FakeBlockRenderer.getModelData(level, bp, bs, model);
+		Vec3 camPos = camera.getPosition();
+		float brightness = (1.0F + a) * 0.5F;
+		
+		poseStack.pushPose();
+		poseStack.translate(bp.getX() - camPos.x + offset.x, bp.getY() - camPos.y + offset.y, bp.getZ() - camPos.z + offset.z);
+		
+		for (Direction d : DIRECTIONS) {
+			if (Block.shouldRenderFace(bs, level, bp, d, bp.relative(d))) {
+				putQuads(buffer, poseStack.last(), model.getQuads(bs, d, randomsource, modelData, null), r * brightness, g * brightness, b * brightness);
+			}
+		}
+		
+		putQuads(buffer, poseStack.last(), model.getQuads(bs, null, randomsource, modelData, null), r * brightness, g * brightness, b * brightness);
+		poseStack.popPose();
+		
+		if (buffers instanceof MultiBufferSource.BufferSource bufferSource) {
+			bufferSource.endBatch(renderType);
+		}
+	}
+	
+	private static void putQuads(VertexConsumer consumer, PoseStack.Pose pose, List<BakedQuad> quads, float r, float g, float b) {
+		for (BakedQuad quad : quads) {
+			consumer.putBulkData(pose, quad, r, g, b, 1.0F, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+		}
 	}
 	
 	private void renderPreviewBlocks(VertexConsumer consumer, BlockAndTintGetter level, List<BakedQuad> quads, int originX, int originY, int originZ, Vec3 offset, float r, float g, float b, float a) {
