@@ -186,8 +186,6 @@ public class EpicFightLootTables {
     			))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
     		.build());
     	}
-    	
-    	OnSkillBookDroppedByEntity.registerEntitySkillLootTable();
     }
 
 	public static void createSkillLootTable(RegisterMobSkillBookLootTableEvent skillLootTableRegistryEvent) {

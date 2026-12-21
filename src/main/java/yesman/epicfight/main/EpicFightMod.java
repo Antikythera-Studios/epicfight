@@ -9,6 +9,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -74,6 +75,7 @@ import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.config.CommonConfig;
 import yesman.epicfight.config.ServerConfig;
 import yesman.epicfight.data.loot.EpicFightLootTables;
+import yesman.epicfight.data.loot.OnSkillBookDroppedByEntity;
 import yesman.epicfight.gameasset.Armatures;
 import yesman.epicfight.gameasset.ColliderPreset;
 import yesman.epicfight.generated.LangKeys;
@@ -337,6 +339,7 @@ public class EpicFightMod {
 		event.addListener(new ItemKeywordReloadListener());
 		event.addListener(new ItemCapabilityReloadListener());
 		event.addListener(new MobPatchReloadListener());
+		event.addListener((ResourceManagerReloadListener)resourceManager -> OnSkillBookDroppedByEntity.registerEntitySkillLootTable());
 	}
 
     private void addDatapackRegistryEvent(DataPackRegistryEvent.NewRegistry event) {
