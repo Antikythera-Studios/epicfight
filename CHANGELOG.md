@@ -52,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - KubeJS skills with a cooldown or weapon charge can now be used. Their stack size and duration work too.
 - KubeJS weapon skills now show their icon, and charged skills no longer get stuck.
 - KubeJS scripts can now use Epic Fight skills and players on dedicated servers without errors.
+- Using an item no longer stops when the item in the other hand changes, like with the Galena Gauntlet from Alex's Caves (#1541).
+- Arms that other mods pose while an item is used now show in combat mode too (#1541).
 
 ## [20.15.4] - 2026-12-17
 ### Fixed
