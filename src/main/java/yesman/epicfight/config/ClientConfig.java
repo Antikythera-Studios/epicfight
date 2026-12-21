@@ -108,6 +108,8 @@ public class ClientConfig {
         return false;
     });
 
+    public static final ConfigValue<List<? extends String>> CENTERED_CAMERA_ITEMS = BUILDER.defineListAllowEmpty("ingame.camera.centered_camera_items", Lists.newArrayList(), null, element -> element instanceof String str && ResourceLocation.tryParse(str) != null);
+
     // UI Component positions
 
     // Stamina bar
@@ -178,6 +180,9 @@ public class ClientConfig {
     public static CameraPerspectiveToggleMode cameraPerspectiveToggleMode;
     public static Set<Item> combatCategorizedItems;
     public static Set<Item> miningCategorizedItems;
+
+    /// Items that keep the TPS camera behind the player, without [#cameraHorizontalLocation]
+    public static Set<Item> centeredCameraItems;
 
     // UI Config values
     public static boolean showTargetIndicator;
@@ -251,6 +256,7 @@ public class ClientConfig {
         miningCategorizedItems = MINING_CATEGORIZED_ITEMS.get().stream()
                 .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
                 .collect(Collectors.toSet());
+        centeredCameraItems = readCenteredCameraItems();
 
         showTargetIndicator = SHOW_TARGET_INDICATOR.get();
         healthBarVisibility = HEALTH_BAR_VISIBILITY.get();
@@ -291,6 +297,10 @@ public class ClientConfig {
         if (EpicFightServerConnectionHelper.supported() && ClientEngine.getInstance().getAuthHelper().valid()) {
             ClientEngine.getInstance().getAuthHelper().initialize(ACCESS_TOKEN, REFRESH_TOKNE, PROVIDER);
         }
+    }
+
+    private static Set<Item> readCenteredCameraItems() {
+        return CENTERED_CAMERA_ITEMS.get().stream().map(ResourceLocation::parse).filter(BuiltInRegistries.ITEM::containsKey).map(BuiltInRegistries.ITEM::get).collect(Collectors.toSet());
     }
 
     /// Gathers unsaved configuration changes and enqueues work for each case the user save or discard changes
@@ -541,6 +551,14 @@ public class ClientConfig {
                 miningCategorizedItems.clear();
                 miningCategorizedItems.addAll(MINING_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
             });
+        }
+
+        if (!centeredCameraItems.equals(readCenteredCameraItems())) {
+            save.add(() -> {
+                CENTERED_CAMERA_ITEMS.set(centeredCameraItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList());
+                CENTERED_CAMERA_ITEMS.save();
+            });
+            discard.add(() -> centeredCameraItems = readCenteredCameraItems());
         }
 
         if (showTargetIndicator != SHOW_TARGET_INDICATOR.get()) {

@@ -1191,6 +1191,35 @@ public class EpicFightSettingScreen extends Screen {
                         15,
                         AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
                         AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_CAMERA_CAMERA_OFFSET_ITEMS,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new SubscreenButton(
+                        8,
+                        15,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        button -> {},
+                        () -> new CameraOffsetItemsScreen(EpicFightSettingScreen.this)
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
                         GUI_WIDGET_SETTINGS_CAMERA_LOCK_ON_SNAPPING,
                         this.textBox::setMessage,
                         this::getHoveringSettingTitle,

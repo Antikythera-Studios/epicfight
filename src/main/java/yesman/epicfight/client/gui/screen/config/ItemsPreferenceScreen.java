@@ -24,6 +24,7 @@ import yesman.epicfight.world.item.WeaponItem;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public class ItemsPreferenceScreen extends Screen {
@@ -111,48 +112,57 @@ public class ItemsPreferenceScreen extends Screen {
 	private final Set<Item> miningItems = new HashSet<> ();
 	
 	public ItemsPreferenceScreen(Screen parentScreen) {
-		super(Component.translatable(LangKeys.GUI_TITLE_SETTINGS_CONTROL_ITEM_CATEGORY));
+		this(
+			parentScreen,
+			Component.translatable(LangKeys.GUI_TITLE_SETTINGS_CONTROL_ITEM_CATEGORY),
+			Component.translatable(LangKeys.GUI_WIDGET_SETTINGS_CONTROLS_ITEM_CATEGORY_COMBAT_CATEGORY),
+			Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_COMBAT_CATEGORY),
+			Component.translatable(LangKeys.GUI_WIDGET_SETTINGS_CONTROLS_ITEM_CATEGORY_MINING_CATEGORY),
+			Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_MINING_CATEGORY)
+		);
+		
+		this.sortItems(item -> ClientConfig.combatCategorizedItems.contains(item) || !ClientConfig.miningCategorizedItems.contains(item) && judgeItemPreference(item));
+	}
+	
+	protected ItemsPreferenceScreen(Screen parentScreen, Component title, MutableComponent leftList, Component leftTooltip, MutableComponent rightList, Component rightTooltip) {
+		super(title);
 		
 		this.parentScreen = parentScreen;
 		this.minecraft = parentScreen.getMinecraft();
-
-		BuiltInRegistries.ITEM.forEach(item -> {
-			if (ClientConfig.combatCategorizedItems.contains(item)) {
-				this.combatItems.add(item);
-			} else if (ClientConfig.miningCategorizedItems.contains(item)) {
-				this.miningItems.add(item);
-			} else {
-				if (judgeItemPreference(item)) {
-					this.combatItems.add(item);
-				} else {
-					this.miningItems.add(item);
-				}
-			}
-		});
-
-        this.combatPreferredItems =
-            new ItemsPreferenceScreen.ItemList(
-                200,
-                this.height,
-                true,
-                Component.translatable(LangKeys.GUI_WIDGET_SETTINGS_CONTROLS_ITEM_CATEGORY_COMBAT_CATEGORY),
-                Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_COMBAT_CATEGORY),
-                this::miningPreferredList
-            );
-
-        this.combatItems.stream().sorted(ItemEntry::compare).forEach(this.combatPreferredItems::addEntry);
-
-        this.miningPreferredItems =
-            new ItemsPreferenceScreen.ItemList(
-                200,
-                this.height,
-                false,
-                Component.translatable(LangKeys.GUI_WIDGET_SETTINGS_CONTROLS_ITEM_CATEGORY_MINING_CATEGORY),
-                Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_MINING_CATEGORY),
-                this::combatPreferredList
-            );
-
-        this.miningItems.stream().sorted(ItemEntry::compare).forEach(this.miningPreferredItems::addEntry);
+		this.combatPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, true, leftList, leftTooltip, this::miningPreferredList);
+		this.miningPreferredItems = new ItemsPreferenceScreen.ItemList(200, this.height, false, rightList, rightTooltip, this::combatPreferredList);
+	}
+	
+	/// Puts every item in the left or the right list
+	protected void sortItems(Predicate<Item> isLeft) {
+		this.combatItems.clear();
+		this.miningItems.clear();
+		BuiltInRegistries.ITEM.forEach(item -> (isLeft.test(item) ? this.combatItems : this.miningItems).add(item));
+		
+		this.combatPreferredItems.children().clear();
+		this.miningPreferredItems.children().clear();
+		this.combatItems.stream().sorted(ItemEntry::compare).forEach(this.combatPreferredItems::addEntry);
+		this.miningItems.stream().sorted(ItemEntry::compare).forEach(this.miningPreferredItems::addEntry);
+	}
+	
+	protected void save(Set<Item> leftItems, Set<Item> rightItems) {
+		ClientConfig.combatCategorizedItems.clear();
+		ClientConfig.miningCategorizedItems.clear();
+		ClientConfig.combatCategorizedItems.addAll(leftItems);
+		ClientConfig.miningCategorizedItems.addAll(rightItems);
+	}
+	
+	protected void reset() {
+		resetItems();
+		this.sortItems(ClientConfig.combatCategorizedItems::contains);
+	}
+	
+	protected Component getResetLabel() {
+		return GUI_FIND_WEAPONS;
+	}
+	
+	protected Component getResetTooltip() {
+		return Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_FIND_WEAPONS);
 	}
 
     private ItemsPreferenceScreen.ItemList combatPreferredList() {
@@ -241,10 +251,7 @@ public class ItemsPreferenceScreen extends Screen {
 			Button.builder(
 				CommonComponents.GUI_DONE,
 				(button) -> {
-					ClientConfig.combatCategorizedItems.clear();
-					ClientConfig.miningCategorizedItems.clear();
-					ClientConfig.combatCategorizedItems.addAll(this.combatItems);
-					ClientConfig.miningCategorizedItems.addAll(this.miningItems);
+					this.save(this.combatItems, this.miningItems);
 					this.onClose();
 				}
 			)
@@ -254,35 +261,15 @@ public class ItemsPreferenceScreen extends Screen {
 		
 		this.addRenderableWidget(
 			Button.builder(
-				ItemsPreferenceScreen.GUI_FIND_WEAPONS,
+				this.getResetLabel(),
 				(button) -> {
-					resetItems();
-					
-					this.combatPreferredItems.children().clear();
-					this.miningPreferredItems.children().clear();
-					this.combatItems.clear();
-					this.miningItems.clear();
-					
-					ClientConfig.combatCategorizedItems.stream()
-						.sorted(ItemEntry::compare)
-						.forEach(item -> {
-							this.combatItems.add(item);
-							this.combatPreferredItems.addEntry(item);
-						});
-					
-					ClientConfig.miningCategorizedItems.stream()
-						.sorted(ItemEntry::compare)
-						.forEach(item -> {
-							this.miningItems.add(item);
-							this.miningPreferredItems.addEntry(item);
-						});
-					
+					this.reset();
 					this.combatPreferredItems.setScrollAmount(0.0F);
 					this.miningPreferredItems.setScrollAmount(0.0F);
 				}
 			)
 			.bounds(this.width / 2 + 2, this.height - 28, 100, 20)
-			.tooltip(Tooltip.create(Component.translatable(LangKeys.GUI_TOOLTIP_SETTINGS_CONTROLS_ITEM_CATEGORY_FIND_WEAPONS)))
+			.tooltip(Tooltip.create(this.getResetTooltip()))
 			.build()
 		);
 	}
