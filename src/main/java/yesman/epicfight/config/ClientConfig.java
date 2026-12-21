@@ -53,6 +53,8 @@ public class ClientConfig {
     public static final BooleanValue ACTIVATE_COMPUTE_SHADER = BUILDER.define("ingame.use_compute_shader", () -> false);
     public static final BooleanValue ACTIVATE_PERSISTENT_BUFFER = BUILDER.define("ingame.use_persistent_buffer", () -> false);
     public static final BooleanValue GROUND_SLAMS = BUILDER.define("ingame.ground_slams", () -> true);
+    public static final BooleanValue CUSTOM_CHARGED_SKILL_COLOR = BUILDER.define("ingame.custom_charged_skill_color", () -> false);
+    public static final DoubleValue CHARGED_SKILL_COLOR = BUILDER.defineInRange("ingame.charged_skill_color", 2.0D / 3.0D, 0.0D, 1.0D);
 
     // Model
     public static final IntValue MAX_STUCK_PROJECTILES = BUILDER.defineInRange("ingame.max_hit_projectiles", 30, 0, 30);
@@ -144,6 +146,8 @@ public class ClientConfig {
     public static boolean activateComputeShader;
     public static boolean activatePersistentBuffer;
     public static boolean groundSlams;
+    public static boolean customChargedSkillColor;
+    public static double chargedSkillColor;
 
     // Model Config values
     public static int maxStuckProjectiles;
@@ -215,6 +219,8 @@ public class ClientConfig {
         activateComputeShader = ACTIVATE_COMPUTE_SHADER.get();
         activatePersistentBuffer = ACTIVATE_PERSISTENT_BUFFER.get();
         groundSlams = GROUND_SLAMS.get();
+        customChargedSkillColor = CUSTOM_CHARGED_SKILL_COLOR.get();
+        chargedSkillColor = CHARGED_SKILL_COLOR.get();
         enableAnimatedFirstPersonModel = ENABLE_ANIMATED_FIRST_PERSON_MODEL.get();
         mineBlockGuideOption = MINE_BLOCK_GUIDE_OPTION.get();
         enableTargetEntityGuide = ENABLE_TARGET_ENTITY_GUIDE.get();
@@ -346,6 +352,22 @@ public class ClientConfig {
                 GROUND_SLAMS.save();
             });
             discard.add(() -> groundSlams = GROUND_SLAMS.get());
+        }
+
+        if (customChargedSkillColor != CUSTOM_CHARGED_SKILL_COLOR.get()) {
+            save.add(() -> {
+                CUSTOM_CHARGED_SKILL_COLOR.set(customChargedSkillColor);
+                CUSTOM_CHARGED_SKILL_COLOR.save();
+            });
+            discard.add(() -> customChargedSkillColor = CUSTOM_CHARGED_SKILL_COLOR.get());
+        }
+
+        if (chargedSkillColor != CHARGED_SKILL_COLOR.get()) {
+            save.add(() -> {
+                CHARGED_SKILL_COLOR.set(chargedSkillColor);
+                CHARGED_SKILL_COLOR.save();
+            });
+            discard.add(() -> chargedSkillColor = CHARGED_SKILL_COLOR.get());
         }
 
         if (enableAnimatedFirstPersonModel != ENABLE_ANIMATED_FIRST_PERSON_MODEL.get()) {

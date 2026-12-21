@@ -22,6 +22,7 @@ import yesman.epicfight.client.gui.screen.SideBarScreen;
 import yesman.epicfight.client.gui.widgets.*;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.config.ClientConfig;
+import yesman.epicfight.skill.weaponinnate.WeaponInnateSkill;
 import yesman.epicfight.config.ClientConfig.HealthBarVisibility;
 import yesman.epicfight.main.EpicFightMod;
 
@@ -604,6 +605,73 @@ public class EpicFightSettingScreen extends Screen {
                         value -> ClientConfig.groundSlams = value,
                         Component.translatable(GUI_TOOLTIP_SETTINGS_GRAPHICS_GROUND_SLAMS),
                         false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_GRAPHICS_CUSTOM_CHARGED_SKILL_COLOR,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new CheckBox(
+                        minecraft.font,
+                        9,
+                        12,
+                        0,
+                        12,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.customChargedSkillColor,
+                        value -> ClientConfig.customChargedSkillColor = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_GRAPHICS_CUSTOM_CHARGED_SKILL_COLOR),
+                        false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_GRAPHICS_CHARGED_SKILL_COLOR,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new ColorDeterminator(
+                        minecraft.font,
+                        this.widgetTable.nextX(10),
+                        12,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.chargedSkillColor,
+                        value -> ClientConfig.chargedSkillColor = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_GRAPHICS_CHARGED_SKILL_COLOR),
+                        ColorDeterminator.Theme.SIMPLE,
+                        2.0D / 3.0D,
+                        WeaponInnateSkill.CHARGED_ICON_COLORS
                     )
                 );
 
