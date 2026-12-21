@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Vector3f;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.*;
 import yesman.epicfight.api.animation.Pose;
@@ -94,6 +95,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     protected ResultType lastAttackResultType;
 
     protected Entity lastTryHurtEntity;
+    private final Vector3f drawnScale = new Vector3f(1.0F);
     protected LivingEntity grapplingTarget;
 
     protected ExpandedSyncedData expandedSynchedData;
@@ -596,6 +598,11 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         float correct = (pitch > 0) ? 0.03333F * (float)Math.pow(pitch, 2) : -0.03333F * (float)Math.pow(pitch, 2);
 
         return Mth.clamp(correct, -30.0F, 30.0F);
+    }
+
+    /// The size other mods draw this entity at, on top of {@link #getModelMatrix}
+    public Vector3f getDrawnScale() {
+        return this.drawnScale;
     }
 
     @Override

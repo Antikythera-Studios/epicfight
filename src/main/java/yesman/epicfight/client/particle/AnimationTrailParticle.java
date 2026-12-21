@@ -3,6 +3,7 @@ package yesman.epicfight.client.particle;
 import java.util.List;
 import java.util.Optional;
 
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -52,6 +53,10 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		this.animation = animation;
 		this.invisibleTrailEdges = Lists.newLinkedList();
 		
+		Vector3f drawnScale = this.owner.getDrawnScale();
+		float maxScale = drawnScale.get(drawnScale.maxComponent());
+		this.setSize(this.bbWidth * maxScale, this.bbHeight * maxScale);
+		
 		Pose prevPose = this.owner.getAnimator().getPose(0.0F);
 		Pose middlePose = this.owner.getAnimator().getPose(0.5F);
 		Pose currentPose = this.owner.getAnimator().getPose(1.0F);
@@ -62,14 +67,17 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		OpenMatrix4f prvmodelTf
 			= OpenMatrix4f.createTranslation((float)posOld.x, (float)posOld.y, (float)posOld.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(this.owner.getModelMatrix(0.0F));
 		OpenMatrix4f middleModelTf
 			= OpenMatrix4f.createTranslation((float)posMid.x, (float)posMid.y, (float)posMid.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(this.owner.getModelMatrix(0.5F));
 		OpenMatrix4f curModelTf
 			= OpenMatrix4f.createTranslation((float)posCur.x, (float)posCur.y, (float)posCur.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(this.owner.getModelMatrix(1.0F));
 		
 		OpenMatrix4f prevJointTf = this.owner.getArmature().getBoundTransformFor(prevPose, this.joint).mulFront(prvmodelTf);
@@ -172,6 +180,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		}
 		
 		TrailInfo trailInfo = this.trailInfo;
+		Vector3f drawnScale = this.owner.getDrawnScale();
 		Pose prevPose = this.owner.getAnimator().getPose(0.0F);//this.lastPose;
 		Pose currentPose = this.owner.getAnimator().getPose(1.0F);
 		Pose middlePose = this.owner.getAnimator().getPose(0.5F);//Pose.interpolatePose(prevPose, currentPose, 0.5F);
@@ -189,16 +198,19 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 			= OpenMatrix4f
 				.createTranslation((float)posOld.x, (float)posOld.y, (float)posOld.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(prevModelMatrix);
 		OpenMatrix4f middleModelTf
 			= OpenMatrix4f
 				.createTranslation((float)posMid.x, (float)posMid.y, (float)posMid.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(JointTransform.interpolate(lastTransform, currentTransform, 0.5F).toMatrix());
 		OpenMatrix4f curModelTf
 			= OpenMatrix4f
 				.createTranslation((float)posCur.x, (float)posCur.y, (float)posCur.z)
 				.rotateDeg(180.0F, Vec3f.Y_AXIS)
+				.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 				.mulBack(curModelMatrix);
 		
 		OpenMatrix4f prevJointTf = this.owner.getArmature().getBoundTransformFor(prevPose, this.joint).mulFront(prvmodelTf);

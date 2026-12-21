@@ -422,6 +422,12 @@ public class RenderEngine implements IEventBasedEngine {
             }
 
             if (entitypatch != null && entitypatch.overrideRender()) {
+                boolean isDrawnInGui = RenderSystem.getProjectionMatrix().m33() == 1.0F;
+
+                if (!isDrawnInGui) {
+                    event.getPoseStack().last().pose().getScale(entitypatch.getDrawnScale());
+                }
+
                 this.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getMultiBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
 
                 if (this.shouldRenderVanillaModel()) {

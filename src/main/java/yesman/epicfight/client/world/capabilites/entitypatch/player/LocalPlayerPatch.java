@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -19,6 +20,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
+import org.joml.Vector3f;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Keyframe;
 import yesman.epicfight.api.animation.Pose;
@@ -133,6 +135,16 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 		}
 		
 		return super.overrideRender();
+	}
+	
+	/// The body isn't drawn in first person, so its size comes from the player's height instead
+	@Override
+	public Vector3f getDrawnScale() {
+		if (this.minecraft.options.getCameraType().isFirstPerson()) {
+			return super.getDrawnScale().set(this.original.getDimensions(net.minecraft.world.entity.Pose.STANDING).height() / Player.STANDING_DIMENSIONS.height());
+		}
+		
+		return super.getDrawnScale();
 	}
 	
 	@Override
