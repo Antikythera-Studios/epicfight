@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Fixed
 - Weapons that keep their target at a distance with `reach` now have colliders long enough to hit it (#2186).
+- GeckoLib and AzureLib armor that leaves out some faces now shows its own model in battle mode (#2626).
 
 ## [20.15.5] - 2026-12-21
 ### Added

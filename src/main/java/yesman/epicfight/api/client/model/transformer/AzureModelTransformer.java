@@ -280,6 +280,10 @@ public class AzureModelTransformer extends HumanoidModelTransformer {
 			List<AnimatedPolygon> xyClipPolygons = Lists.newArrayList();
 			
 			for (GeoQuad polygon : cube.quads()) {
+				if (polygon == null) {
+					continue;
+				}
+	
 				Matrix4f matrix = poseStack.last().pose();
 				
 				ModelPart.Vertex pos0 = getTranslatedVertex(polygon.vertices()[0], matrix);
@@ -473,6 +477,10 @@ public class AzureModelTransformer extends HumanoidModelTransformer {
 			List<AnimatedPolygon> polygons = Lists.newArrayList();
 			
 			for (GeoQuad quad : cube.quads()) {
+				if (quad == null) {
+					continue;
+				}
+	
 				Matrix4f matrix = poseStack.last().pose();
 				ModelPart.Vertex pos0 = getTranslatedVertex(quad.vertices()[0], matrix);
 				ModelPart.Vertex pos1 = getTranslatedVertex(quad.vertices()[1], matrix);
@@ -589,6 +597,10 @@ public class AzureModelTransformer extends HumanoidModelTransformer {
 		Matrix4f matrix = poseStack.last().pose();
 		
 		for (GeoQuad quad : cube.quads()) {
+			if (quad == null) {
+				continue;
+			}
+	
 			for (GeoVertex v : quad.vertices()) {
 				Vector4f translatedPosition = new Vector4f(v.position(), 1.0F);
 				translatedPosition.mul(matrix);
