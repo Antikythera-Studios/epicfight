@@ -277,7 +277,7 @@ public interface EpicFightClientBoundPayloadHandler {
 	}
 	
 	static void handleSetSkillContainerValue(final SPSetSkillContainerValue data, final IPayloadContext context) {
-		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), PlayerPatch.class).ifPresent(playerpatch -> {
+		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player().level().getEntity(data.entityId()), PlayerPatch.class).ifPresent(playerpatch -> {
 			SkillContainer container = playerpatch.getSkill(data.skillSlot());
 			
 			switch (data.target()) {
