@@ -94,6 +94,7 @@ public class EpicFightAttributes {
 	public static final UUID IMPACT_MODIFIER = UUID.fromString("b0a746ac-5734-11eb-ae93-0242ac130002");
 	public static final UUID ATTACK_DAMAGE_MODIFIER = UUID.fromString("1c224694-19f3-11ec-9621-0242ac130002");
 	public static final UUID ATTACK_SPEED_MODIFIER = UUID.fromString("1c2249f0-19f3-11ec-9621-0242ac130002");
+	public static final UUID REACH_MODIFIER = UUID.fromString("4f3b1d52-9c6e-4b1a-8d0e-2a7c5e91b6f4");
 	
 	@SubscribeEvent
 	public static void entityAttributeCreationEvent(EntityAttributeCreationEvent event) {
@@ -190,6 +191,10 @@ public class EpicFightAttributes {
 	
 	public static AttributeModifier getDamageBonusModifier(double value) {
 		return new AttributeModifier(ATTACK_DAMAGE_MODIFIER, EpicFightMod.prefix("weapon_modifier"), value, AttributeModifier.Operation.ADDITION);
+	}
+	
+	public static AttributeModifier getReachModifier(double value) {
+		return new AttributeModifier(REACH_MODIFIER, EpicFightMod.prefix("weapon_modifier"), value, AttributeModifier.Operation.ADDITION);
 	}
 	
 	public static AttributeModifier getSpeedBonusModifier(double value) {

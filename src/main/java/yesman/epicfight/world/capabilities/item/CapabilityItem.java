@@ -28,6 +28,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraftforge.common.ForgeMod;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.AttackAnimation;
@@ -182,6 +183,13 @@ public class CapabilityItem {
 				}
 			} else {
 				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(maxStrikes.getDescriptionId() + ".value", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(maxStrikes.getDefaultValue()))));
+			}
+			
+			Attribute reach = ForgeMod.ENTITY_REACH.get();
+			
+			if (attribute.containsKey(reach) && attribute.get(reach).getAmount() != 0.0D) {
+				double value = attribute.get(reach).getAmount();
+				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable("attribute.name.epicfight.reach.value", (value > 0.0D ? "+" : "") + ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 			}
 		}
 	}

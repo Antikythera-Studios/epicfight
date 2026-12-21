@@ -31,6 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.registries.ForgeRegistries;
 import yesman.epicfight.api.collider.Collider;
 import yesman.epicfight.api.utils.ParseUtil;
@@ -223,6 +224,9 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 		}
 		if (tag.contains("speed_bonus")) {
 			modifierMap.put(Attributes.ATTACK_SPEED, EpicFightAttributes.getSpeedBonusModifier(tag.getDouble("speed_bonus")));
+		}
+		if (tag.contains("reach")) {
+			modifierMap.put(ForgeMod.ENTITY_REACH.get(), EpicFightAttributes.getReachModifier(tag.getDouble("reach")));
 		}
 		
 		return modifierMap;

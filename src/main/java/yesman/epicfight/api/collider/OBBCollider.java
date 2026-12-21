@@ -147,6 +147,11 @@ public class OBBCollider extends Collider {
 	}
 	
 	@Override
+	protected double getLength() {
+		return Math.abs(this.modelCenter.z) + Math.abs(this.modelVertices[1].z);
+	}
+	
+	@Override
 	protected AABB getHitboxAABB() {
 		return this.outerAABB.inflate(
 			  (this.outerAABB.maxX - this.outerAABB.minX) * this.scale.x

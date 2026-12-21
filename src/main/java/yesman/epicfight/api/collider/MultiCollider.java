@@ -74,6 +74,8 @@ public abstract class MultiCollider<T extends Collider> extends Collider {
 				transformMatrix = armature.getBoundTransformFor(attackAnimation.getPoseByTime(entitypatch, interpolateTime, 1.0F), joint);
 			}
 			
+			this.applyReach(entitypatch, joint, transformMatrix);
+			
 			if (entitypatch.isMirrorMode()) {
 				PoseMirror.mirror(transformMatrix);
 			}
@@ -114,6 +116,11 @@ public abstract class MultiCollider<T extends Collider> extends Collider {
 		});
 		
 		return entities;
+	}
+	
+	@Override
+	protected double getLength() {
+		return this.colliders.isEmpty() ? super.getLength() : this.colliders.get(0).getLength();
 	}
 	
 	@Override

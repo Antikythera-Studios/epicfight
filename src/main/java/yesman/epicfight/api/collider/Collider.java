@@ -11,10 +11,13 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.entity.PartEntity;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
@@ -24,6 +27,7 @@ import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import yesman.epicfight.model.armature.types.ToolHolderArmature;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public abstract class Collider {
@@ -54,6 +58,8 @@ public abstract class Collider {
 			transformMatrix = armature.getBoundTransformFor(attackAnimation.getPoseByTime(entitypatch, elapsedTime, 1.0F), joint);
 		}
 		
+		this.applyReach(entitypatch, joint, transformMatrix);
+		
 		if (entitypatch.isMirrorMode()) {
 			PoseMirror.mirror(transformMatrix);
 		}
@@ -63,6 +69,35 @@ public abstract class Collider {
 		this.transform(transformMatrix);
 		
 		return this.getCollideEntities(entitypatch.getOriginal());
+	}
+	
+	/// The distance from the joint to the far end of the collider, along the weapon.
+	protected double getLength() {
+		return Math.abs(this.modelCenter.z);
+	}
+	
+	/// Stretches a collider held in a hand along the weapon, so the extra entity reach of a player makes the weapon reach that much further.
+	protected void applyReach(LivingEntityPatch<?> entitypatch, Joint joint, OpenMatrix4f transformMatrix) {
+		if (!(entitypatch.getOriginal() instanceof Player player) || !(entitypatch.getArmature() instanceof ToolHolderArmature armature)) {
+			return;
+		}
+		
+		if (!joint.getName().equals(armature.rightToolJoint().getName()) && !joint.getName().equals(armature.leftToolJoint().getName())) {
+			return;
+		}
+		
+		AttributeInstance reach = player.getAttribute(ForgeMod.ENTITY_REACH.get());
+		double length = this.getLength();
+		
+		if (reach == null || length < 0.01D) {
+			return;
+		}
+		
+		double extraReach = reach.getValue() - reach.getAttribute().getDefaultValue();
+		
+		if (Math.abs(extraReach) > 0.001D) {
+			transformMatrix.mulBack(OpenMatrix4f.createScale(1.0F, 1.0F, (float)Math.max((length + extraReach) / length, 0.25D)));
+		}
 	}
 	
 	public List<Entity> getCollideEntities(Entity entity) {

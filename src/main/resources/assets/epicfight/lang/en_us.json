@@ -15,6 +15,7 @@
 	"attribute.name.epicfight.impact.value": "%s Impact",
 	"attribute.name.epicfight.armor_negation.value": "%s%% Armor Negation",
 	"attribute.name.epicfight.max_strikes.value": "Hit %s Enemies per Swing",
+	"attribute.name.epicfight.reach.value": "%s Reach",
 
 	"attribute.name.generic.max_health.skillbook_tooltip": "Increases player's max health",
 	"attribute.name.generic.attack_damage.skillbook_tooltip": "Increases player's attack damage",

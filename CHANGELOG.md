@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Skills can now require other skills to be equipped with `canEquip`. It works in KubeJS too (#1886).
 - Locking on to a mount now targets its rider first. You can turn this off in the control options (#2549).
 - You can now choose which items keep the TPS camera centered in the graphic options (#1562).
+- Weapons now reach further with more entity reach, like from other mods. Datapack weapons can set `reach` (#2186).
 
 ### Changed
 - Eating, drinking, the spyglass, shields and mining now share one animation for both hands.
