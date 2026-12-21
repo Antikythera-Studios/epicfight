@@ -432,7 +432,7 @@
   "skill.epicfight.guard.tooltip": "Right-click to guard against frontal attacks. Continued guarding will consume more stamina.",
   "skill.epicfight.guard.consume.tooltip": "Impact x guard penalty",
   "skill.epicfight.parrying": "Parrying",
-  "skill.epicfight.parrying.tooltip": "Allows a player to time guards accordingly to prevent stamina use. Player is able to guard against ranged attacks.",
+  "skill.epicfight.parrying.tooltip": "Allows a player to time guards accordingly to prevent stamina use. Player is able to guard against ranged attacks. A successful parry interrupts melee attackers and pushes them away.",
   "skill.epicfight.impact_guard": "Impact Guard",
   "skill.epicfight.impact_guard.tooltip": "Reduces stamina consumption and guard penalty on guarding. You can guard against explosions, fire, magic, and projectiles, taking %d%% of the original damage.",
   "skill.epicfight.adrenaline_fiend": "Adrenaline Fiend",

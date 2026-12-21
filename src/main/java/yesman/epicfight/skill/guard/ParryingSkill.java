@@ -13,6 +13,7 @@ import yesman.epicfight.api.event.EntityEventListener;
 import yesman.epicfight.api.event.types.entity.TakeDamageEvent;
 import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.particle.HitParticleType;
+import yesman.epicfight.registry.entries.EpicFightMobEffects;
 import yesman.epicfight.registry.entries.EpicFightParticles;
 import yesman.epicfight.registry.entries.EpicFightSkillDataKeys;
 import yesman.epicfight.registry.entries.EpicFightSkills;
@@ -20,12 +21,16 @@ import yesman.epicfight.registry.entries.EpicFightSounds;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillDataManager;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.HurtableEntityPatch;
+import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.Styles;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories;
 import yesman.epicfight.world.capabilities.item.WeaponCategory;
+import yesman.epicfight.world.damagesource.StunType;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -41,6 +46,8 @@ public class ParryingSkill extends GuardSkill {
 	}
 	
 	private int parryWindow;
+	private float parryKnockback;
+	private float parryStunTime;
 	
 	public ParryingSkill(GuardSkill.Builder builder) {
 		super(builder);
@@ -55,6 +62,9 @@ public class ParryingSkill extends GuardSkill {
 		if (this.parryWindow <= 0) {
 			this.parryWindow = 8;
 		}
+		
+		this.parryKnockback = parameters.contains("parry_knockback") ? parameters.getFloat("parry_knockback") : 0.5F;
+		this.parryStunTime = parameters.contains("parry_stun_time") ? parameters.getFloat("parry_stun_time") : 0.25F;
 	}
 
     @Override
@@ -110,6 +120,10 @@ public class ParryingSkill extends GuardSkill {
 					
 					// Solution by Cyber2049(github): Fix continuous parry
 					container.getDataManager().setData(EpicFightSkillDataKeys.LAST_ACTIVE, 0);
+					
+					if (damageSource.getDirectEntity() == offender) {
+						this.repel(serverplayer, offender);
+					}
 				} else {
 					penalty += this.getPenalizer(itemCapability);
 					container.getDataManager().setDataSync(EpicFightSkillDataKeys.PENALTY, penalty);
@@ -142,6 +156,30 @@ public class ParryingSkill extends GuardSkill {
 		}
 		
 		super.guard(container, itemCapability, playerPatch, event, knockback, impact, false);
+	}
+	
+	/// Interrupts the attack of a melee offender and pushes it away, offenders that resist stuns are only pushed
+	private void repel(ServerPlayer serverPlayer, Entity offender) {
+		HurtableEntityPatch<?> offenderPatch = EpicFightCapabilities.getEntityPatch(offender, HurtableEntityPatch.class);
+		
+		if (offenderPatch == null) {
+			if (offender instanceof LivingEntity livingentity) {
+				livingentity.knockback(this.parryKnockback, serverPlayer.getX() - offender.getX(), serverPlayer.getZ() - offender.getZ());
+			}
+			
+			return;
+		}
+		
+		boolean stunnable = offenderPatch.getStunShield() <= 0.0F && !offenderPatch.getOriginal().hasEffect(EpicFightMobEffects.STUN_IMMUNITY);
+		boolean hasHitMotion = !(offenderPatch instanceof LivingEntityPatch<?> livingPatch) || livingPatch.getHitAnimation(StunType.SHORT) != null;
+		
+		if (this.parryStunTime > 0.0F && stunnable && hasHitMotion) {
+			offenderPatch.applyStun(StunType.SHORT, this.parryStunTime);
+		}
+		
+		if (this.parryKnockback > 0.0F) {
+			offenderPatch.knockBackEntity(serverPlayer.position(), this.parryKnockback * Math.min(40.0F / offenderPatch.getWeight(), 1.0F));
+		}
 	}
 	
 	@Override
