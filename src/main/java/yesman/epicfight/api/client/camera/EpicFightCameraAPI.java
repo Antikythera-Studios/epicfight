@@ -270,6 +270,15 @@ public final class EpicFightCameraAPI {
 
         boolean newlyFoundFocusingEntity = false;
 
+        if (flag && this.focusingEntity != null) {
+            LivingEntity rider = this.getLockOnTarget(this.focusingEntity);
+
+            if (rider != this.focusingEntity) {
+                this.setFocusingEntity(rider);
+                newlyFoundFocusingEntity = true;
+            }
+        }
+
         // Search a next target when trying to lock there is no focusing entity
         if (flag && this.focusingEntity == null) {
             newlyFoundFocusingEntity = this.setNextLockOnTarget(0, false, false);
@@ -360,6 +369,7 @@ public final class EpicFightCameraAPI {
             .filter(entity ->
                 this.predicateFocusableEntity(entity) &&
                 !entity.is(this.focusingEntity) &&
+                this.getLockOnTarget((LivingEntity)entity) == entity &&
                 MathUtils.canBeSeen(entity, this.minecraft.player, lockOnRange) &&
                 (
                     this.minecraft.getEntityRenderDispatcher().shouldRender(entity, this.minecraft.levelRenderer.getFrustum(), cameraLocation.x(), cameraLocation.y(), cameraLocation.z()) || // Excludes entities out of the view frustum
@@ -626,12 +636,18 @@ public final class EpicFightCameraAPI {
         if (entityHitResult != null) {
             this.crosshairHitResult = entityHitResult;
 
-            if (!entityHitResult.getEntity().is(this.focusingEntity)) {
-                if (entityHitResult.getEntity() instanceof LivingEntity livingentity) {
-                    if (!(entityHitResult.getEntity() instanceof ArmorStand) && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
+            Entity hitEntity = entityHitResult.getEntity();
+
+            if (this.lockingOnTarget && hitEntity instanceof LivingEntity livingentity) {
+                hitEntity = this.getLockOnTarget(livingentity);
+            }
+
+            if (!hitEntity.is(this.focusingEntity)) {
+                if (hitEntity instanceof LivingEntity livingentity) {
+                    if (!(hitEntity instanceof ArmorStand) && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
                         this.setFocusingEntity(livingentity);
                     }
-                } else if (entityHitResult.getEntity() instanceof PartEntity<?> partEntity) {
+                } else if (hitEntity instanceof PartEntity<?> partEntity) {
                     Entity parent = partEntity.getParent();
 
                     if (parent instanceof LivingEntity parentLivingEntity && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
@@ -1002,6 +1018,19 @@ public final class EpicFightCameraAPI {
 
     private boolean predicateFocusableEntity(Entity entity) {
         return entity instanceof LivingEntity livingEntity && !entity.isSpectator() && entity.isPickable() && entity.isAlive() && !entity.is(this.minecraft.player) && this.minecraft.player.canAttack(livingEntity);
+    }
+
+    /// Returns the top rider of the entity when [ClientConfig#lockOnRider] is turned on, or the entity itself
+    private LivingEntity getLockOnTarget(LivingEntity entity) {
+        if (ClientConfig.lockOnRider) {
+            for (Entity passenger : entity.getPassengers()) {
+                if (this.predicateFocusableEntity(passenger) && !passenger.isInvisibleTo(this.minecraft.player)) {
+                    return this.getLockOnTarget((LivingEntity)passenger);
+                }
+            }
+        }
+
+        return entity;
     }
 
     private CoupleTPSCamera predicateCouplingPlayer() {

@@ -69,6 +69,7 @@ public class ClientConfig {
     public static final IntValue CAMERA_VERTICAL_LOCATION = BUILDER.defineInRange("ingame.camera.vertical_location", 0, -2, 5);
     public static final IntValue CAMERA_ZOOM = BUILDER.defineInRange("ingame.camera.zoom", 3, 6, 10);
     public static final BooleanValue LOCK_ON_SNAPPING = BUILDER.define("ingame.camera.lock_on_quick_shift", () -> true);
+    public static final BooleanValue LOCK_ON_RIDER = BUILDER.define("ingame.camera.lock_on_rider", () -> true);
     public static final IntValue ENTITY_FOCUSING_RANGE = BUILDER.defineInRange("ingame.camera.lock_on_range", 20, 5, 25);
 
     // Controls
@@ -166,6 +167,7 @@ public class ClientConfig {
     public static int cameraZoom;
     public static int entityFocusingRange;
     public static boolean lockOnSnapping;
+    public static boolean lockOnRider;
 
     // Control Config values
     public static int holdingThreshold;
@@ -237,6 +239,7 @@ public class ClientConfig {
         autoPerspectiveSwithing = AUTO_PERSPECTIVE_SWITCHING.get();
         dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get();
         lockOnSnapping = LOCK_ON_SNAPPING.get();
+        lockOnRider = LOCK_ON_RIDER.get();
 
         canceledVanillaActions = CANCEL_VANILLA_ACTION.get();
         playerBehaviorStrategy = PLAYER_BEHAVIOR_STRATEGY.get();
@@ -481,6 +484,14 @@ public class ClientConfig {
                 LOCK_ON_SNAPPING.save();
             });
             discard.add(() -> lockOnSnapping = LOCK_ON_SNAPPING.get());
+        }
+
+        if (lockOnRider != LOCK_ON_RIDER.get()) {
+            save.add(() -> {
+                LOCK_ON_RIDER.set(lockOnRider);
+                LOCK_ON_RIDER.save();
+            });
+            discard.add(() -> lockOnRider = LOCK_ON_RIDER.get());
         }
 
         if (canceledVanillaActions != CANCEL_VANILLA_ACTION.get()) {

@@ -216,6 +216,7 @@
   "gui.epicfight.widget.settings.camera.tps_perspective.always": "Always",
   "gui.epicfight.widget.settings.camera.tps_position": "TPS Camera Position",
   "gui.epicfight.widget.settings.camera.lock_on_snapping": "Lock-on Snapping",
+  "gui.epicfight.widget.settings.camera.lock_on_rider": "Lock-on to Riders",
   "gui.epicfight.widget.settings.camera.entity_focusing_range": "Entity Focusing Range",
   "gui.epicfight.widget.settings.camera.perspective_toggle_mode": "Perspective Toggle Mode",
   "gui.epicfight.widget.settings.camera.perspective_toggle_mode.vanilla": "Vanilla",
@@ -261,6 +262,7 @@
   "gui.epicfight.tooltip.settings.camera.tps_perspective.disabled_due_to_mod_conflict": "Epic Fight's TPS perspective is disabled because it conflicts with '%s' mod.\n\nTo enable Epic Fight's TPS perspective, uninstall the conflicting mod and set the camera mode from 'Always Back' to 'Always' after launching the game.",
   "gui.epicfight.tooltip.settings.camera.tps_position": "Sets up the camera location in TPS perspective",
   "gui.epicfight.tooltip.settings.camera.lock_on_snapping": "Toggles the Lock-on target switching by mouse snapping",
+  "gui.epicfight.tooltip.settings.camera.lock_on_rider": "Locking on to a mount targets its rider first",
   "gui.epicfight.tooltip.settings.camera.entity_focusing_range": "Determines the maximum distance that the camera can focus entities",
   "gui.epicfight.tooltip.settings.camera.perspective_toggle_mode": "Defines how the camera toggles perspectives.\n\n● Vanilla (Default): Includes all perspectives.\n\n● Skip Front View: Skips the third-person front view only",
 
