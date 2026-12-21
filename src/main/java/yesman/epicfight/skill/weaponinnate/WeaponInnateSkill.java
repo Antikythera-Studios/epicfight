@@ -1,5 +1,6 @@
 package yesman.epicfight.skill.weaponinnate;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.GlStateManager.DestFactor;
@@ -144,6 +145,8 @@ public abstract class WeaponInnateSkill extends Skill {
 		getProperty(AttackPhaseProperty.ARMOR_NEGATION_MODIFIER, propertyMap).ifPresent(armorNegationModifier::attach);
 		getProperty(AttackPhaseProperty.IMPACT_MODIFIER, propertyMap).ifPresent(impactModifier::attach);
 		getProperty(AttackPhaseProperty.MAX_STRIKES_MODIFIER, propertyMap).ifPresent(maxStrikesModifier::attach);
+		impactModifier.multiply(EpicFightEnchantments.getImpactScale(itemstack));
+		armorNegationModifier.multiply(EpicFightEnchantments.getArmorNegationScale(itemstack));
 		
 		final double fBaseDamage = weaponBaseDamage;
 		weaponBaseDamage = damageModifier.getResult(playerpatch.getModifiedBaseDamage((float)weaponBaseDamage));

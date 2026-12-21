@@ -1,5 +1,11 @@
 package yesman.epicfight.api.event.impl;
 
+import com.google.common.collect.Multimap;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import yesman.epicfight.registry.entries.EpicFightAttributes;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerLevel;
@@ -501,6 +507,14 @@ public final class VanillaEntityEventHooks {
 
                 if (isFromItemArmor || isToItemArmor) {
                     entitypatch.updateArmor(isFromItemArmor ? (ArmorCapability)fromCap : null, isToItemArmor ? (ArmorCapability)toCap : null, slot);
+                }
+
+                if (isToItemArmor && entity.getAttributes().hasAttribute(EpicFightAttributes.STUN_ARMOR)) {
+                    Multimap<Holder<Attribute>, AttributeModifier> enchanted = EpicFightEnchantments.scaleArmorModifiers(to, ((ArmorCapability)toCap).getAttributeModifiersForArmor());
+
+                    if (enchanted != null) {
+                        entity.getAttributes().addTransientAttributeModifiers(enchanted);
+                    }
                 }
             }
         }

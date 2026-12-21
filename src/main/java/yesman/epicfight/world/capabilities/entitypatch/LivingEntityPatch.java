@@ -1,5 +1,6 @@
 package yesman.epicfight.world.capabilities.entitypatch;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -907,11 +908,13 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     public float getArmorNegation(InteractionHand hand) {
-        return (float) (hand == InteractionHand.MAIN_HAND ?
+        float armorNegation = (float) (hand == InteractionHand.MAIN_HAND ?
             this.original.getAttributeValue(EpicFightAttributes.ARMOR_NEGATION) :
                 this.isOffhandItemValid() ?
                     this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ARMOR_NEGATION) :
                         this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION).getBaseValue());
+
+        return armorNegation * EpicFightEnchantments.getArmorNegationScale(this.getValidItemInHand(hand));
     }
 
     public float getImpact(InteractionHand hand) {
@@ -930,7 +933,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             }
         }
 
-        return impact * (1.0F + i * 0.12F);
+        return impact * (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(this.getValidItemInHand(hand));
     }
 
     public float getReach(InteractionHand hand) {

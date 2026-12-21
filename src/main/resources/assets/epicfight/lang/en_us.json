@@ -745,5 +745,13 @@
   "text.epicfight.stun_reduction": "Reduces stun time by",
   "text.epicfight.skill.category": "Skill Category: ",
   "text.epicfight.skill.name": "Skill: ",
-  "text.epicfigt.guard_skill_consumption": "Skill Consumption: "
+  "text.epicfigt.guard_skill_consumption": "Skill Consumption: ",
+  "enchantment.epicfight.lightweight": "Lightweight",
+  "enchantment.epicfight.lightweight.desc": "Reduces the weight of armor by 10% per level",
+  "enchantment.epicfight.unshakable": "Unshakable",
+  "enchantment.epicfight.unshakable.desc": "Raises the stun armor of armor by 7% per level",
+  "enchantment.epicfight.impactful": "Impactful",
+  "enchantment.epicfight.impactful.desc": "Raises the impact of weapons by 7% per level",
+  "enchantment.epicfight.armor_piercing": "Armor Piercing",
+  "enchantment.epicfight.armor_piercing.desc": "Raises the armor negation of weapons by 5% per level"
 }
