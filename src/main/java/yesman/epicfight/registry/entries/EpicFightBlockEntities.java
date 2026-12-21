@@ -10,7 +10,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.level.block.entity.FractureBlockEntity;
-import yesman.epicfight.world.level.block.entity.UniversalBlockEntityType;
 
 public final class EpicFightBlockEntities {
 	private EpicFightBlockEntities() {}
@@ -21,7 +20,7 @@ public final class EpicFightBlockEntities {
 		REGISTRY.register(
 			  "fracture_block"
 			, () ->
-				new UniversalBlockEntityType<>(
+				new BlockEntityType<>(
 					  FractureBlockEntity::new
 					, ImmutableSet.of(EpicFightBlocks.FRACTURE.get())
 					, Util.fetchChoiceType(References.BLOCK_ENTITY, "fracture_block")
