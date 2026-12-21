@@ -6,9 +6,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Additions
+- Added an option to dodge backward when no direction is held (#2582).
+- Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).
+- Parrying now interrupts melee attackers and pushes them away (#2043).
+- Added drops for the skill books that couldn't be obtained (#1536).
+- Each mob now has its own blood color, which datapacks and the datapack editor can change (#1474).
+- Skills can now require other skills to be equipped with `canEquip`. It works in KubeJS too (#1886).
+- Locking on to a mount now targets its rider first. You can turn this off in the camera options (#2549).
+- You can now choose which items keep the TPS camera centered in the camera options (#1562).
+- New armor enchantments: Lightweight (less weight) and Unshakable (more stun armor) (#2570).
+- New weapon enchantments: Impactful (more impact) and Armor Piercing (more armor negation).
+- Weapons now reach further with more entity reach, like from other mods. Datapack weapons can set `reach` (#2186).
+- KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
+### Changes
+- Attacks aimed at a rider now hit the rider before the mount.
+- The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
-- GeckoLib armour models that omit faces in their per-face UV no longer break the armour bake. `GeoModelTransformer` dereferenced the `null` quads GeckoLib leaves for those faces, the exception made `HumanoidModelBaker` add the item to `EXCEPTIONAL_MODELS`, and the armour was then permanently rendered with the vanilla model instead of its own texture.
-- Render layers that a mod adds to the vanilla renderer after Epic Fight built its patched renderer were silently dropped, so the geometry vanished as soon as the patched renderer replaced the vanilla one. `initLayerLast` only patched the layers present at that moment; unregistered layers now fall back to `RenderOriginalModelLayer` the same way, which fixes the Sophisticated Backpacks backpack (and other late-registered layers) disappearing in battle mode.
+- Fixed dedicated servers not starting.
+- Fixed guards showing on the wrong player in multiplayer (#2572).
+- Fixed GeckoLib and AzureLib armor that leaves out some faces not showing its own model in battle mode (#2626).
+- Fixed layers that mods add later, like Sophisticated Backpacks, disappearing in battle mode (#2628).
+- Fixed weapons that keep their target at a distance with `reach` missing it (#2186).
+- Fixed KubeJS skills crashing, ignoring cooldowns, and weapon and charging skills not working.
+- Fixed using items stopping when the other hand changes, and arm poses from other mods not showing (#1541).
+- Fixed the Vengeance sound playing twice (#2566).
+- Fixed holding the use key spamming item use with guard skills that start item use (#2550).
+- Fixed the client freezing on zero-length looping animations (#2625).
+- Fixed log spam when Epic Fight keys are unbound (#2558).
+- Fixed OpenGL error log spam from compute shader rendering (#2556).
+- Fixed a crash when the client player has no movement input, like during replay playback (#2599).
+- Fixed Liechtenauer not cancelling when the skill key is pressed again (#2208).
+- Fixed the Berserker tooltip showing the attack damage and attack speed bonuses swapped (#2229).
+- Fixed mob health bars showing icons for hidden effects (#2607).
+- Fixed old client players being kept in memory after respawning, changing dimensions and logging out (#2596).
+- Fixed a crash when guarding while looking at Create double sliding doors (#2471).
+- Fixed the crossbow reload animation ignoring Quick Charge (#2606).
+- Fixed rotated and mirrored skin textures on the leg tops, soles, sleeves and hat (#2221).
+- Fixed guards not working with a two-handed weapon and a shield in the offhand (#2552).
+- Fixed a crash with weapons whose style provider returns no style (#2293).
+- Fixed a crash when an enderman gets enraged after joining the world with its AI disabled (#2574).
+- Fixed the datapack editor losing mob combat behaviors and weapon trails after saving (#2344, #2091).
+- Fixed the fracture block entity type being valid for blocks of other mods (#2575).
+- Fixed weapon attribute modifiers staying or stacking on mobs and players (#2477).
+- Fixed the guard getting stuck after attacking while holding it (#2074).
+- Fixed interacting with the wrong block in the TPS camera with mods that hook block picking (#2362).
+- Fixed a crash when highlighting blocks whose model depends on their surroundings (#2090).
+- Fixed the ender dragon's eyes not glowing (#2545).
+- Fixed guards and shields failing against dash attacks (#2057).
+- Fixed guards not blocking attacks while looking straight up or down (#2057).
+- Fixed first person attacks being invisible while gliding (#1994).
+- Fixed not being able to dig with weapons in vanilla mode (#2062).
+- Fixed weapon trails and afterimages ignoring the size of the entity (#1594, #2473).
+- Fixed a crash when another mod replaces the player renderer (#1851).
+- Fixed blocks turning gray when looking at them with shaders (#2126).
+- Fixed legs breaking when stiff combo attacks are off (#2624).
+- Fixed attacks not working on saddled mounts like pigs and striders (#2561).
+- Fixed entities with the custom renderer being see-through or black with shaders (#1921).
+- Fixed skill book drops being rebuilt for every loot table on reload (#2609).
+- Fixed exported animations being twice the size in the datapack editor (#2321).
+- Fixed datapack mob patches losing their attacks after /reload in singleplayer.
+- Fixed datapack weapons with capital letters or broken weapon types stopping the server.
+- Fixed weapon stats not updating when a shield is put in the offhand.
+- Fixed attacks losing the height they gain while blending in (#2322).
+- Fixed the player turning when right clicking while looking down in the TPS camera (#2325).
 
 ## [21.17.3] - 2026-5-14
 ### Additions
