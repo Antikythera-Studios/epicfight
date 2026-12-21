@@ -168,12 +168,12 @@ public final class InputManager {
     ///
     /// **Note:** [InputMode#MIXED] is currently unsupported and its behavior is undefined.
     ///
-    /// @param vanillaInput the Minecraft vanilla [Input] which will be mapped to a [PlayerInputState];
-    ///                                                                                                                                                                                                                                                                                                                                                                         ignored if using a controller.
+    /// @param vanillaInput the Minecraft vanilla [Input] which will be mapped to a [PlayerInputState], `null` counts as no input;
+    ///                     ignored if using a controller.
     /// @return an immutable [PlayerInputState] representing the current input state.
     /// @see InputManager#setInputState
     @NotNull
-    public static PlayerInputState getInputState(@NotNull Input vanillaInput) {
+    public static PlayerInputState getInputState(@Nullable Input vanillaInput) {
         final IEpicFightControllerMod controllerMod = getControllerModApi();
         if (controllerMod != null && controllerMod.getInputMode() == InputMode.CONTROLLER) {
             return controllerMod.getInputState();
@@ -201,7 +201,7 @@ public final class InputManager {
     /// @see InputManager#getInputState
     public static void setInputState(@NotNull PlayerInputState inputState) {
         final LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) {
+        if (player != null && player.input != null) {
             final Input input = player.input;
             PlayerInputState.applyToVanillaInput(inputState, input);
         }
