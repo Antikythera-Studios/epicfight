@@ -1015,7 +1015,14 @@ public class ControlEngine implements IEventBasedEngine {
 			combatItemForSwing = net.minecraft.world.item.ItemStack.EMPTY;
 		}
 
+        LocalPlayerPatch playerpatch = EpicFightCapabilities.getEntityPatch(this.minecraft.player, LocalPlayerPatch.class);
+
+        if (playerpatch == null) {
+            return;
+        }
+
 		if (
+            playerpatch.isEpicFightMode() &&
             triggeredAction == MinecraftInputAction.ATTACK_DESTROY &&
             InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.ATTACK, MinecraftInputAction.ATTACK_DESTROY) &&
 			this.minecraft.hitResult.getType() == HitResult.Type.BLOCK &&
@@ -1029,12 +1036,6 @@ public class ControlEngine implements IEventBasedEngine {
 				event.setCanceled(true);
 			}
 		}
-
-        LocalPlayerPatch playerpatch = EpicFightCapabilities.getEntityPatch(this.minecraft.player, LocalPlayerPatch.class);
-
-        if (playerpatch == null) {
-            return;
-        }
 
         if (playerpatch.isVanillaMode() && triggeredAction == MinecraftInputAction.ATTACK_DESTROY) {
             // Blocks vanilla attacks against living entities
