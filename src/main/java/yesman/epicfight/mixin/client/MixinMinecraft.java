@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
+import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.config.ClientConfig;
 
@@ -42,6 +43,9 @@ public class MixinMinecraft {
 
     @Shadow
     public HitResult hitResult;
+
+    @Shadow
+    private Entity crosshairPickEntity;
 
     @Shadow
     public Entity getCameraEntity() { throw new AbstractMethodError(); }
@@ -91,6 +95,7 @@ public class MixinMinecraft {
     )
     private void epicfight$tick(GameRenderer gameRenderer, float partialTick, Operation<Void> originalOperation) {
         if (EpicFightCameraAPI.getInstance().isTPSMode()) {
+            this.epicfight$pickTowardCrosshair(partialTick);
             this.pickInTPSPerspectiveMode();
         } else {
             this.gameRenderer.pick(partialTick);
@@ -110,6 +115,29 @@ public class MixinMinecraft {
         if (cameraApi.isTPSMode()) {
             cameraApi.alignPlayerLookToCrosshair(false, true, false);
         }
+    }
+
+    /// Runs the vanilla pick from the player's eyes toward the crosshair target, so that mods hooking it stay up to date
+    @Unique
+    private void epicfight$pickTowardCrosshair(float partialTick) {
+        HitResult crosshairHitResult = EpicFightCameraAPI.getInstance().getCrosshairHitResult();
+        if (this.player == null || crosshairHitResult == null) return;
+
+        float xRot = this.player.getXRot();
+        float yRot = this.player.getYRot();
+        float yHeadRot = this.player.getYHeadRot();
+        Entity pickEntity = this.crosshairPickEntity;
+        Vec3 toTarget = crosshairHitResult.getLocation().subtract(this.player.getEyePosition(partialTick));
+        float targetYRot = (float)MathUtils.getYRotOfVector(toTarget);
+
+        this.player.setXRot((float)MathUtils.getXRotOfVector(toTarget));
+        this.player.setYRot(targetYRot);
+        this.player.setYHeadRot(targetYRot);
+        this.gameRenderer.pick(partialTick);
+        this.player.setXRot(xRot);
+        this.player.setYRot(yRot);
+        this.player.setYHeadRot(yHeadRot);
+        this.crosshairPickEntity = pickEntity;
     }
 
     /**
