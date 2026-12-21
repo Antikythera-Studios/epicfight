@@ -52,10 +52,11 @@ public class VanillaFakeBlockRenderer implements FakeBlockRenderer {
 		
 		BlockRenderDispatcher blockrenderdispatcher = Minecraft.getInstance().getBlockRenderer();
 		var model = blockrenderdispatcher.getBlockModel(bs);
+		ModelData modelData = FakeBlockRenderer.getModelData(level, bp, bs, model);
 		BlockPos.MutableBlockPos mutablepos = bp.mutable();
 		
 		for (Direction d : DIRECTIONS) {
-			List<BakedQuad> culledFaces = model.getQuads(bs, d, randomsource, ModelData.EMPTY, null);
+			List<BakedQuad> culledFaces = model.getQuads(bs, d, randomsource, modelData, null);
 			mutablepos.setWithOffset(bp, d);
 			
 			if (Block.shouldRenderFace(bs, level, bp, d, mutablepos)) {
@@ -63,7 +64,7 @@ public class VanillaFakeBlockRenderer implements FakeBlockRenderer {
 			}
 		}
 		
-		this.renderPreviewBlocks(poseStack2, buffer, level, model.getQuads(bs, null, randomsource, ModelData.EMPTY, null), r, g, b, a);
+		this.renderPreviewBlocks(poseStack2, buffer, level, model.getQuads(bs, null, randomsource, modelData, null), r, g, b, a);
 		
 		poseStack2.popPose();
 		
