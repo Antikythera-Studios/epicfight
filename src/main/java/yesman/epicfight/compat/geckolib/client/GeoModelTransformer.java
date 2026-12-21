@@ -605,7 +605,6 @@ public class GeoModelTransformer extends HumanoidModelTransformer {
 		double maxZ = Double.MIN_VALUE;
 		
 		Matrix4f matrix = poseStack.last().pose();
-		boolean hasVertex = false;
 		
 		for (GeoQuad quad : cube.quads()) {
 			if (quad == null) {
@@ -613,7 +612,6 @@ public class GeoModelTransformer extends HumanoidModelTransformer {
 			}
 			
 			for (GeoVertex v : quad.vertices()) {
-				hasVertex = true;
 				Vector4f translatedPosition = new Vector4f(v.position(), 1.0F);
 				translatedPosition.mul(matrix);
 				
@@ -641,16 +639,6 @@ public class GeoModelTransformer extends HumanoidModelTransformer {
 					maxZ = translatedPosition.z();
 				}
 			}
-		}
-		
-		if (!hasVertex) {
-			// A cube whose faces are all omitted carries no geometry to measure, so the sentinels above would produce
-			// a meaningless centre. Its pivot is where the bone placed it, which is the best available answer.
-			Vec3 pivot = cube.pivot();
-			Vector4f translatedPivot = new Vector4f((float) pivot.x, (float) pivot.y, (float) pivot.z, 1.0F);
-			translatedPivot.mul(matrix);
-			
-			return new Vec3(translatedPivot.x(), translatedPivot.y(), translatedPivot.z());
 		}
 		
 		return new Vec3(minX + (maxX - minX) * 0.5D, minY + (maxY - minY) * 0.5D, minZ + (maxZ - minZ) * 0.5D);
