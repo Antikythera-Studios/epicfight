@@ -28,9 +28,11 @@ public class PCustomEntityRenderer extends PatchedEntityRenderer<LivingEntity, L
 		super.render(entity, entitypatch, renderer, buffer, poseStack, packedLight, partialTicks);
 		
 		Minecraft mc = Minecraft.getInstance();
+		boolean isVisible = !entity.isInvisible();
+		boolean isVisibleToPlayer = !isVisible && !entity.isInvisibleTo(mc.player);
 		boolean isGlowing = mc.shouldEntityAppearGlowing(entity);
 		ResourceLocation textureLocation = renderer.getTextureLocation(entity);
-		RenderType renderType = isGlowing ? RenderType.outline(textureLocation) : RenderType.entityCutoutNoCull(textureLocation);
+		RenderType renderType = this.getRenderType(textureLocation, isVisible, isVisibleToPlayer, isGlowing);
 		Armature armature = entitypatch.getArmature();
 		poseStack.pushPose();
 		this.mulPoseStack(poseStack, armature, entity, entitypatch, partialTicks);
@@ -41,7 +43,7 @@ public class PCustomEntityRenderer extends PatchedEntityRenderer<LivingEntity, L
             PrepareModelEvent prepareModelEvent = new PrepareModelEvent(this, mesh, entitypatch, buffer, poseStack, packedLight, partialTicks);
 
             if (!EpicFightClientEventHooks.Render.PREPARE_MODEL_TO_RENDER.post(prepareModelEvent).isCanceled()) {
-                mesh.draw(poseStack, buffer, renderType, packedLight, 1.0F, 1.0F, 1.0F, !entity.isInvisibleTo(mc.player) ? 0.15F : 1.0F, this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
+                mesh.draw(poseStack, buffer, renderType, packedLight, 1.0F, 1.0F, 1.0F, isVisibleToPlayer ? 0.15F : 1.0F, this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
             }
         }
 		
@@ -50,6 +52,16 @@ public class PCustomEntityRenderer extends PatchedEntityRenderer<LivingEntity, L
 		}
 		
 		poseStack.popPose();
+	}
+	
+	private RenderType getRenderType(ResourceLocation textureLocation, boolean isVisible, boolean isVisibleToPlayer, boolean isGlowing) {
+		if (isVisibleToPlayer) {
+			return RenderType.itemEntityTranslucentCull(textureLocation);
+		} else if (isVisible) {
+			return RenderType.entityCutoutNoCull(textureLocation);
+		} else {
+			return isGlowing ? RenderType.outline(textureLocation) : null;
+		}
 	}
 	
 	protected int getOverlayCoord(LivingEntity entity, LivingEntityPatch<LivingEntity> entitypatch, float partialTicks) {
