@@ -193,6 +193,7 @@ public class Layer {
 				this.disableLayer();
 			} else {
 				float transitionTimeModifier = entitypatch.getClientAnimator().baseLayer.animationPlayer.getAnimation().get().getTransitionTime();
+				this.layerOffAnimation.setLastJointMask(this.animationPlayer.getAnimation().get().getJointMaskEntry(entitypatch, false).orElse(null));
 				setLayerOffAnimation(this.animationPlayer.getAnimation(), this.getEnabledPose(entitypatch, false, 1.0F), this.layerOffAnimation, transitionTimeModifier);
 				this.playAnimationInstantly(this.layerOffAnimation, entitypatch);
 			}
