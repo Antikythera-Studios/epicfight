@@ -436,8 +436,6 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 
     @Override
     public void playLocalSound(Holder<SoundEvent> sound) {
-        // Playing sound twice fixes volume issue...
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), 1.0F, 1.0F));
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), 1.0F, 1.0F));
     }
 
