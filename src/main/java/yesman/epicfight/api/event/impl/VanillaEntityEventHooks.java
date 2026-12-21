@@ -476,6 +476,10 @@ public final class VanillaEntityEventHooks {
         if (slot != EquipmentSlot.OFFHAND) {
             if (!fromCap.isEmpty()) {
                 entity.getAttributes().removeAttributeModifiers(fromCap.getAttributeModifiers(entitypatch));
+
+                if (slot == EquipmentSlot.MAINHAND) {
+                    entity.getAttributes().removeAttributeModifiers(fromCap.getAllAttributeModifiers());
+                }
             }
 
             if (!toCap.isEmpty()) {
