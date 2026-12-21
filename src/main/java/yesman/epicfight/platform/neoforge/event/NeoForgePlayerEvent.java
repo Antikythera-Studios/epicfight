@@ -61,7 +61,7 @@ public final class NeoForgePlayerEvent {
 
             if (!playerpatch.getEntityState().canUseItem()) {
                 event.setCanceled(true);
-            } else if (event.getItem() == playerpatch.getOriginal().getOffhandItem() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+            } else if (event.getItem() == playerpatch.getOriginal().getOffhandItem() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
                 event.setCanceled(true);
             }
 

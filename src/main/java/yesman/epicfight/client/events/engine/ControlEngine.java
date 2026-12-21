@@ -450,7 +450,7 @@ public class ControlEngine implements IEventBasedEngine {
 
         if (this.playerpatch.isHoldingAny()) {
             shouldCancelGuard = true;
-        } else if (ShieldItem.class.isAssignableFrom(this.player.getMainHandItem().getItem().getClass()) || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass()) && this.playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(this.playerpatch).canUseOffhand()) {
+        } else if (ShieldItem.class.isAssignableFrom(this.player.getMainHandItem().getItem().getClass()) || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass()) && this.playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(this.playerpatch)) {
             shouldCancelGuard = true;
         }
 
