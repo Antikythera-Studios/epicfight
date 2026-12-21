@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [20.15.5] - 2026-12-19
+## [20.15.5] - 2026-12-21
 ### Added
 - Weapons can now be used from either hand. Attacks, guards, skills and bows are mirrored when the weapon is in the offhand.
 - Switching hands now has its own motion: the player passes the weapon over and steps into the new stance.
