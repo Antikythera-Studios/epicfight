@@ -70,6 +70,12 @@ public interface EpicFightServerBoundPayloadHandler {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
 			Skill skill = Skill.skillOrNull(data.skill());
 			SkillContainer skillContainer = playerpatch.getSkill(data.skillSlot());
+			
+			if (skill != null && !skillContainer.canEquip(skill)) {
+				EpicFightNetworkManager.sendToPlayer(skillContainer.createSyncPacketToLocalPlayer(), playerpatch.getOriginal());
+				return;
+			}
+			
 			boolean skillEquipped = (!skillContainer.onReplaceCooldown() || data.skillBookSlotIndex() >= 0) && skillContainer.setSkill(skill);
 			
 			if (skill != null) {
@@ -86,6 +92,7 @@ public interface EpicFightServerBoundPayloadHandler {
 				skillContainer.setReplaceCooldown(EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(playerpatch.getOriginal().level()));
 				EpicFightNetworkManager.sendToPlayer(SPSetSkillContainerValue.replaceCooldown(skillContainer.getSlot(), skillContainer.getReplaceCooldown(), playerpatch.getOriginal().getId()), playerpatch.getOriginal());
 				EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPSetRemotePlayerSkill(data.skillSlot(), playerpatch.getOriginal().getId(), data.skill()), playerpatch.getOriginal());
+				playerpatch.removeUnequippableSkills();
 			}
 		});
 	}

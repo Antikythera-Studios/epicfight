@@ -19,6 +19,7 @@ import yesman.epicfight.skill.modules.ChargeableSkill;
 import yesman.epicfight.skill.modules.HoldableSkill;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
+import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 import org.jetbrains.annotations.Nullable;
@@ -120,6 +121,32 @@ public class SkillContainer {
         }
 
         return true;
+    }
+
+    /// Checks [Skill#canEquip] for this slot, as if the skill it holds was already taken out.
+    public boolean canEquip(Skill skill) {
+        Skill current = this.skill;
+
+        if (skill == current) {
+            return skill.canEquip(this.executor);
+        }
+
+        PlayerSkills playerSkills = this.executor.getPlayerSkills();
+        this.skill = null;
+
+        if (current != null) {
+            playerSkills.removeSkillFromContainer(current);
+        }
+
+        try {
+            return skill.canEquip(this.executor);
+        } finally {
+            this.skill = current;
+
+            if (current != null) {
+                playerSkills.setSkillToContainer(current, this);
+            }
+        }
     }
 
     @ClientOnly

@@ -33,6 +33,7 @@ import yesman.epicfight.network.server.SPInitSkills;
 import yesman.epicfight.network.server.SPModifyPlayerData;
 import yesman.epicfight.network.server.SPSkillFeedback;
 import yesman.epicfight.registry.entries.EpicFightAttributes;
+import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.skill.modules.HoldableSkill;
@@ -183,6 +184,24 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 	
 	public void modifyLivingMotionByCurrentItem() {
 		this.modifyLivingMotionByCurrentItem(false);
+	}
+	
+	/// Takes out every skill whose [Skill#canEquip] no longer passes, until the remaining ones all do.
+	public void removeUnequippableSkills() {
+		boolean removed;
+		
+		do {
+			removed = false;
+			
+			for (SkillContainer container : this.getPlayerSkills().skillContainers) {
+				if (container.hasSkill() && container.getSlot().category().learnable() && !container.canEquip(container.getSkill())) {
+					container.setSkill(null);
+					EpicFightNetworkManager.sendToPlayer(container.createSyncPacketToLocalPlayer(), this.original);
+					EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(container.createSyncPacketToRemotePlayer(), this.original);
+					removed = true;
+				}
+			}
+		} while (removed);
 	}
 	
 	/**

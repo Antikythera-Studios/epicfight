@@ -32,7 +32,7 @@
 
   "commands.epicfight.skill.add.success.single": "Added skill %s to %s",
   "commands.epicfight.skill.add.success.multiple": "Added skill %s to %s targets",
-  "commands.epicfight.skill.add.failed": "Unable to add this skill (skill already applied)",
+  "commands.epicfight.skill.add.failed": "Unable to add this skill (already applied or requirements not met)",
   "commands.epicfight.skill.remove.success.single": "Removed %s from %s",
   "commands.epicfight.skill.remove.success.multiple": "Removed %s from %s targets",
   "commands.epicfight.skill.remove.failed": "Unable to remove this skill (skill does not exist)",
@@ -276,6 +276,7 @@
   "gui.epicfight.message.select_skill.container_on_cooldown": "You can replace skill %d seconds later",
   "gui.epicfight.message.skill_book.must_learn": "You need to equip \"%s\" first",
   "gui.epicfight.message.skill_book.replace": "Following skill will be removed: %s",
+  "gui.epicfight.message.skill.cannot_equip": "Requirements not met",
   "gui.epicfight.message.skill_book.available_weapon_types": "Available Weapon Types",
   "gui.epicfight.message.skill_edit.no_skills": "You have not learned any skills yet! You can learn skills by acquiring skill books from looting mobs and chests.",
   "gui.epicfight.message.version_notifier": "EpicFight-%s",

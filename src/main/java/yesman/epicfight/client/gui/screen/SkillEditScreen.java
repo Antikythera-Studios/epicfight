@@ -156,7 +156,7 @@ public class SkillEditScreen extends Screen {
                                             this.refreshEquipSkillButtonStates();
                                         }
                                     )
-                                    .setActive(this.skills.getSkillContainer(skill) == null)
+                                    .setActive(this.skills.getSkillContainer(skill) == null && this.canEquip(skill))
                                 );
 
                                 widgetHeight.add(EquipSkillButton.SPACING);
@@ -231,8 +231,12 @@ public class SkillEditScreen extends Screen {
 
     private void refreshEquipSkillButtonStates() {
         for (EquipSkillButton button : this.equipSkillButtons) {
-            button.setActive(this.skills.getSkillContainer(button.skill) == null);
+            button.setActive(this.skills.getSkillContainer(button.skill) == null && this.canEquip(button.skill));
         }
+    }
+
+    private boolean canEquip(Skill skill) {
+        return this.skills.getSkillContainersFor(skill.getCategory()).stream().anyMatch(container -> container.canEquip(skill));
     }
 
     /// Populates the equip-skill list for the merged Passive slot. Equipping a skill from this
@@ -270,7 +274,7 @@ public class SkillEditScreen extends Screen {
                         this.equipPassive(skill);
                     }
                 )
-                .setActive(this.skills.getSkillContainer(skill) == null)
+                .setActive(this.skills.getSkillContainer(skill) == null && this.canEquip(skill))
             );
 
             widgetHeight.add(EquipSkillButton.SPACING);
@@ -597,9 +601,11 @@ public class SkillEditScreen extends Screen {
             guiGraphics.drawString(font, this.getMessage(), this.getX() + SPACING, this.getY() + 2, -1, false);
 
             if (!this.active) {
-                guiGraphics.drawString(font, Component.literal(skills.getSkillContainer(this.skill).getSlot().toString().toLowerCase(Locale.ROOT)), this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
+                SkillContainer equippedSlot = skills.getSkillContainer(this.skill);
+                Component reason = equippedSlot == null ? Component.translatable(LangKeys.GUI_MESSAGE_SKILL_CANNOT_EQUIP) : Component.literal(equippedSlot.getSlot().toString().toLowerCase(Locale.ROOT));
+                guiGraphics.drawString(font, reason, this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
 
-                if (this.isHovered) {
+                if (this.isHovered && equippedSlot != null) {
                     int dx = this.getDeequipButtonX();
                     int dy = this.getDeequipButtonY();
                     boolean overX = this.isMouseOverDeequip(mouseX, mouseY);

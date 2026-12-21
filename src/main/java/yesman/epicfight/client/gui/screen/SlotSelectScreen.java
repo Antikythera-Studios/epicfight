@@ -98,6 +98,11 @@ public class SlotSelectScreen extends Screen {
                 );
             }
 
+            if (!container.canEquip(this.parent.skill)) {
+                slotbutton.active = false;
+                slotbutton.setTooltip(Tooltip.create(Component.literal(slotName + ": "+ skillName + "\n").append(Component.translatable(LangKeys.GUI_MESSAGE_SKILL_CANNOT_EQUIP))));
+            }
+
             buttonX+=STRIDE;
             columns++;
 

@@ -147,6 +147,12 @@ public abstract class Skill implements IdentifierProvider {
 	public boolean isExecutableState(PlayerPatch<?> executor) {
 		return !executor.getOriginal().isSpectator() && !executor.isInAir() && executor.getEntityState().canUseSkill();
 	}
+	
+	/// Checks if the player can have this skill equipped. Runs when the skill is equipped, and again each time another skill changes:
+	/// the skill is removed from its slot once this returns false.
+	public boolean canEquip(PlayerPatch<?> playerpatch) {
+		return true;
+	}
 
 	/**
 	 * Check the resource & other restrictions to execute the skill

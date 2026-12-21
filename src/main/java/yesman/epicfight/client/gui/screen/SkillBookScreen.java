@@ -188,10 +188,13 @@ public class SkillBookScreen extends Screen {
 
         boolean isUsing = skillContainer.isPresent();
         boolean meetsCondition = this.skill.getPriorSkill() == null || priorSkillContainer.isPresent();
+        boolean canEquip = this.playerpatch.getPlayerSkills().getSkillContainersFor(this.skill.getCategory()).stream().anyMatch(container -> container.canEquip(this.skill));
         Component tooltip = CommonComponents.EMPTY;
 
         if (!isUsing) {
-            if (meetsCondition) {
+            if (meetsCondition && !canEquip) {
+                tooltip = Component.translatable(GUI_MESSAGE_SKILL_CANNOT_EQUIP);
+            } else if (meetsCondition) {
                 tooltip = Component.translatable(GUI_MESSAGE_SKILL_BOOK_REPLACE, Component.translatable(this.skill.getTranslationKey()).getString());
             } else {
                 tooltip = Component.translatable(GUI_MESSAGE_SKILL_BOOK_MUST_LEARN, Component.translatable(this.skill.getPriorSkill().getTranslationKey()).getString());
@@ -212,7 +215,7 @@ public class SkillBookScreen extends Screen {
 
         if (isUsing) {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_APPLIED;
-        } else if (meetsCondition) {
+        } else if (meetsCondition && canEquip) {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_LEARN;
         } else {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_UNUSABLE;
@@ -236,7 +239,7 @@ public class SkillBookScreen extends Screen {
             .tooltip(Tooltip.create(tooltip, null))
             .build(LearnButton::new);
 
-        if (isUsing || !meetsCondition) {
+        if (isUsing || !meetsCondition || !canEquip) {
             this.learnButton.active = false;
         }
 
