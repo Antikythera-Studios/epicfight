@@ -1,6 +1,5 @@
 package yesman.epicfight.compat.kubejs.skill;
 
-import java.util.Arrays;
 import java.util.function.Consumer;
 
 import dev.latvian.mods.kubejs.typings.Info;
@@ -9,9 +8,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import yesman.epicfight.client.events.engine.ControlEngine;
+import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
+import yesman.epicfight.compat.kubejs.CallbackUtils;
 import yesman.epicfight.network.server.SPSkillFeedback;
 import yesman.epicfight.skill.Skill;
+import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.modules.ChargeableSkill;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
@@ -19,6 +21,8 @@ import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 public class CustomChargeableSkill extends CustomSkill implements ChargeableSkill {
     public record StopHoldingContext(SkillContainer getSkillContainer, SPSkillFeedback getFeedbackPacket) {}
     public record GatherChargingArgumentsContext(Skill getSkill, LocalPlayerPatch getCaster, ControlEngine getControlEngine, CompoundTag arguments) {}
+
+    private static final int DEFAULT_MAX_CHARGING_TICKS = 20;
 
     private final Consumer<PlayerPatch<?>> startCharging;
     private final Consumer<SkillContainer> resetCharging;
@@ -34,8 +38,8 @@ public class CustomChargeableSkill extends CustomSkill implements ChargeableSkil
         super(builder);
         this.startCharging = builder.startCharging;
         this.resetCharging = builder.resetCharging;
-        this.allowedMaxChargingTicks = builder.allowedMaxChargingTicks;
-        this.maxChargingTicks = builder.maxChargingTicks;
+        this.maxChargingTicks = builder.maxChargingTicks > 0 ? builder.maxChargingTicks : builder.allowedMaxChargingTicks > 0 ? builder.allowedMaxChargingTicks : DEFAULT_MAX_CHARGING_TICKS;
+        this.allowedMaxChargingTicks = builder.allowedMaxChargingTicks > 0 ? builder.allowedMaxChargingTicks : this.maxChargingTicks;
         this.minChargingTicks = builder.minChargingTicks;
         this.castSkill = builder.stopHolding;
         this.gatherChargingArguments = builder.gatherChargingArguments;
@@ -49,15 +53,16 @@ public class CustomChargeableSkill extends CustomSkill implements ChargeableSkil
         ChargeableSkill.super.startHolding(container);
         if (startCharging != null)
         {
-            startCharging.accept(container.getExecutor());
+            CallbackUtils.safeCallback(startCharging, container.getExecutor(), "Error while executing startCharging for skill: " + getRegistryName());
         }
     }
 
     @Override
     public void resetHolding(SkillContainer container)
     {
+        ChargeableSkill.super.resetHolding(container);
         if (resetCharging != null) {
-            resetCharging.accept(container);
+            CallbackUtils.safeCallback(resetCharging, container, "Error while executing resetCharging for skill: " + getRegistryName());
         }
     }
 
@@ -79,14 +84,26 @@ public class CustomChargeableSkill extends CustomSkill implements ChargeableSkil
     @Override
     public void onStopHolding(SkillContainer skillContainer, SPSkillFeedback spSkillExecutionFeedback) {
         if (castSkill != null) {
-            castSkill.accept(new StopHoldingContext(skillContainer, spSkillExecutionFeedback));
+            CallbackUtils.safeCallback(castSkill, new StopHoldingContext(skillContainer, spSkillExecutionFeedback), "Error while executing onCastSkill for skill: " + getRegistryName());
         }
+    }
+
+    @Override
+    public void executeOnClient(SkillContainer container, CompoundTag arguments) {
+        super.executeOnClient(container, arguments);
+        container.getExecutor().resetHolding();
+    }
+
+    @Override
+    public void cancelOnClient(SkillContainer container, CompoundTag arguments) {
+        super.cancelOnClient(container, arguments);
+        container.getExecutor().resetHolding();
     }
     
     @Override
 	public void gatherHoldArguments(SkillContainer container, ControlEngine controlEngine, CompoundTag arguments) {
 		if (gatherChargingArguments != null) {
-			gatherChargingArguments.accept(new GatherChargingArgumentsContext(this, container.getClientExecutor(), controlEngine, arguments));
+			CallbackUtils.safeCallback(gatherChargingArguments, new GatherChargingArgumentsContext(this, container.getClientExecutor(), controlEngine, arguments), "Error while executing gatherChargingArguments for skill: " + getRegistryName());
 		}
 	}
 
@@ -95,21 +112,30 @@ public class CustomChargeableSkill extends CustomSkill implements ChargeableSkil
     {
         ChargeableSkill.super.holdTick(container);
         if (chargingTick != null) {
-            chargingTick.accept(container.getExecutor());
+            CallbackUtils.safeCallback(chargingTick, container.getExecutor(), "Error while executing chargingTick for skill: " + getRegistryName());
         }
     }
 
     @Override
     public KeyMapping getKeyMapping() {
-        return Arrays.stream(Minecraft.getInstance().options.keyMappings).filter(keyMapping -> keyMapping.getName().equals(this.keyMapping)).findFirst().orElse(null);
+        for (KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
+            if (mapping.getName().equals(this.keyMapping)) {
+                return mapping;
+            }
+        }
+
+        if (this.category == SkillCategories.DODGE) return EpicFightKeyMappings.DODGE;
+        if (this.category == SkillCategories.GUARD) return EpicFightKeyMappings.GUARD;
+        if (this.category == SkillCategories.MOVER) return EpicFightKeyMappings.MOVER_SKILL;
+        return EpicFightKeyMappings.WEAPON_INNATE_SKILL;
     }
 
     @Info("""
-        Creates a new chargeable skill. Must provide at least one of the following:
-        - allowedMaxChargingTicks
-        - maxChargingTicks
+        Creates a new chargeable skill. It is a weapon innate skill that is held by default. These are optional:
+        - maxChargingTicks: 20 ticks by default
+        - allowedMaxChargingTicks: the same as maxChargingTicks by default
         - minChargingTicks
-        - setKeyMapping
+        - setKeyMapping: the key of the skill category by default
         """)
     public static class CustomChargeableSkillBuilder extends CustomSkillBuilder {
         private Consumer<PlayerPatch<?>> startCharging;
@@ -124,6 +150,8 @@ public class CustomChargeableSkill extends CustomSkill implements ChargeableSkil
 
         public CustomChargeableSkillBuilder(ResourceLocation id) {
             super(id);
+            this.category = SkillCategories.WEAPON_INNATE;
+            this.activateType = ActivateType.HELD;
         }
 
         @Info("""

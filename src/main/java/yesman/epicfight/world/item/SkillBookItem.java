@@ -44,7 +44,7 @@ public class SkillBookItem extends Item {
 		if (stack.has(EpicFightDataComponentTypes.SKILL.get())) {
 			Holder<Skill> skill = stack.get(EpicFightDataComponentTypes.SKILL.get());
 			ResourceLocation registryName = skill.getKey().location();
-			tooltipComponents.add(Component.translatable(String.format("skill.%s.%s", registryName.getNamespace(), registryName.getPath())).withStyle(ChatFormatting.DARK_GRAY));
+			tooltipComponents.add(Component.translatable(skill.isBound() ? skill.value().getTranslationKey() : String.format("skill.%s.%s", registryName.getNamespace(), registryName.getPath())).withStyle(ChatFormatting.DARK_GRAY));
 		}
 	}
 	

@@ -9,9 +9,14 @@ import dev.latvian.mods.kubejs.script.TypeWrapperRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import yesman.epicfight.api.animation.AnimationManager;
+import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
+import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
+import yesman.epicfight.compat.kubejs.skill.CustomChargeableSkill;
+import yesman.epicfight.compat.kubejs.skill.CustomPassiveSkill;
 import yesman.epicfight.compat.kubejs.skill.CustomSkill;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.entries.EpicFightSkillDataKeys;
@@ -28,8 +33,8 @@ public class EpicFightKubeJSPlugin implements KubeJSPlugin {
     	
     	registry.of(EpicFightRegistries.Keys.SKILL, reg -> {
     		reg.add("basic", CustomSkill.CustomSkillBuilder.class, CustomSkill.CustomSkillBuilder::new);
-    		reg.add("passive", CustomSkill.CustomSkillBuilder.class, CustomSkill.CustomSkillBuilder::new);
-    		reg.add("chargeable", CustomSkill.CustomSkillBuilder.class, CustomSkill.CustomSkillBuilder::new);
+    		reg.add("passive", CustomPassiveSkill.CustomPassiveSkillBuilder.class, CustomPassiveSkill.CustomPassiveSkillBuilder::new);
+    		reg.add("chargeable", CustomChargeableSkill.CustomChargeableSkillBuilder.class, CustomChargeableSkill.CustomChargeableSkillBuilder::new);
     	});
     }
     
@@ -54,20 +59,23 @@ public class EpicFightKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerTypeWrappers(TypeWrapperRegistry typeWrappers) {
         typeWrappers.register(Skill.class, o -> {
-            if (o instanceof Skill skill) return skill;
-            if (o instanceof String) {
-                return EpicFightRegistries.SKILL.get(ResourceLocation.parse((String)o));
-            }
-            if (o instanceof ResourceLocation) {
-                return EpicFightRegistries.SKILL.get((ResourceLocation) o);
-            }
-            if (o instanceof DeferredHolder reg) {
-                return (Skill) reg.get();
-            }
-            if (o instanceof BuilderBase builder) {
-                return EpicFightRegistries.SKILL.get(builder.id);
-            }
+            if (o == null || o instanceof Skill) return (Skill) o;
+            if (o instanceof DeferredHolder<?, ?> holder) return (Skill) holder.get();
+            if (o instanceof BuilderBase<?> builder) return EpicFightRegistries.SKILL.get(builder.id);
+            if (o instanceof CharSequence || o instanceof ResourceLocation) return EpicFightRegistries.SKILL.get(ResourceLocation.parse(o.toString()));
             throw new IllegalArgumentException("Object " + o + " of class " + o.getClass().getName() + " cannot be converted to type yesman.epicfight.skill.Skill");
         });
+        typeWrappers.register(AssetAccessor.class, (o, target) -> o instanceof CharSequence, o -> getAnimation(o.toString()));
+        typeWrappers.register(AnimationAccessor.class, (o, target) -> o instanceof CharSequence, o -> getAnimation(o.toString()));
+    }
+
+    private static AnimationAccessor<?> getAnimation(String id) {
+        AnimationAccessor<?> animation = AnimationManager.byKey(id);
+
+        if (animation == null) {
+            throw new IllegalArgumentException("No animation with id '" + id + "'");
+        }
+
+        return animation;
     }
 }

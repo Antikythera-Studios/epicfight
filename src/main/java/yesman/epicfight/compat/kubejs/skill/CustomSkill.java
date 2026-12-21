@@ -1,7 +1,11 @@
 package yesman.epicfight.compat.kubejs.skill;
 
+import dev.latvian.mods.kubejs.client.LangKubeEvent;
 import dev.latvian.mods.kubejs.registry.BuilderBase;
+import dev.latvian.mods.kubejs.script.ConsoleJS;
 import dev.latvian.mods.kubejs.typings.Info;
+import dev.latvian.mods.rhino.util.HideFromJS;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -10,19 +14,23 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.event.EntityEventListener;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.BattleModeGui;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.compat.kubejs.CallbackUtils;
 import yesman.epicfight.registry.entries.EpicFightCreativeTabs;
+import yesman.epicfight.registry.entries.EpicFightSkills;
 import yesman.epicfight.skill.*;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public class CustomSkill extends Skill {
     public record DrawOnGuiContext(BattleModeGui getGui, SkillContainer getContainer, GuiGraphics getGuiGraphics, float getX, float getY) {}
@@ -41,22 +49,23 @@ public class CustomSkill extends Skill {
     private final Predicate<PlayerPatch<?>> executableState;
     private final BiConsumer<SkillContainer, Float> setConsumption;
     private final Consumer<SkillContainer> updateContainer;
-    private final Function<PlayerPatch<?>, Float> cooldownRegenPerSecond;
-    private final int maxStackSize;
-    private final int maxDuration;
+    private final Function<PlayerPatch<?>, Number> cooldownRegenPerSecond;
+    private final int defaultMaxStackSize;
+    private final int defaultMaxDuration;
     private final Predicate<PlayerPatch<?>> shouldDeactivateAutomatically;
     private final Consumer<OnScreenContext> onScreen;
     private final Function<GetTooltipOnItem, List<Component>> getTooltipOnItem;
     private final Function<List<Object>, List<Object>> getTooltipArgsOfScreen;
 
     private final ResourceLocation tab;
-    private ResourceLocation textureLocation = this.getSkillTexture();
-
+    private final ResourceLocation textureLocation;
+    private final String translationKey;
+    private final float defaultConsumption;
 
     public CustomSkill(CustomSkillBuilder builder) {
         super(
             new SkillBuilder<SkillBuilder<?>> (null)
-                .setCategory(builder.category)
+                .setCategory(builder.resolveCategory())
                 .setCreativeTab(BuiltInRegistries.CREATIVE_MODE_TAB.get(builder.tab))
                 .setActivateType(builder.activateType)
                 .setResource(builder.resource)
@@ -76,35 +85,60 @@ public class CustomSkill extends Skill {
         this.setConsumption = builder.setConsumption;
         this.updateContainer = builder.updateContainer;
         this.cooldownRegenPerSecond = builder.cooldownRegenPerSecond;
-        this.maxStackSize = builder.maxStackSize;
-        this.maxDuration = builder.maxDuration;
+        this.defaultMaxStackSize = builder.maxStackSize;
+        this.defaultMaxDuration = builder.maxDuration;
+        this.defaultConsumption = builder.consumption;
+        this.maxStackSize = this.defaultMaxStackSize;
+        this.maxDuration = this.defaultMaxDuration;
+        this.consumption = this.defaultConsumption;
         this.shouldDeactivateAutomatically = builder.shouldDeactivateAutomatically;
         this.onScreen = builder.onScreen;
         this.getTooltipOnItem = builder.getTooltipOnItem;
         this.getTooltipArgsOfScreen = builder.getTooltipArgsOfScreen;
 
-        if (builder.textureLocation != null) {
-            this.textureLocation = builder.textureLocation;
-        }
-
+        this.textureLocation = builder.textureLocation;
+        this.translationKey = builder.getBuilderTranslationKey();
         this.tab = builder.tab;
+    }
+
+    private String errorMessage(String callback) {
+        return "Error while executing " + callback + " for skill: " + this.getRegistryName();
+    }
+
+    /// Skill parameters from a datapack go first, the values set in the script are used for what it leaves out.
+    @Override
+    public void loadDatapackParameters(CompoundTag parameters) {
+        super.loadDatapackParameters(parameters);
+        if (!parameters.contains("consumption")) this.consumption = this.defaultConsumption;
+        if (!parameters.contains("max_duration")) this.maxDuration = this.defaultMaxDuration;
+        if (!parameters.contains("max_stacks")) this.maxStackSize = this.defaultMaxStackSize;
+    }
+
+    @Override
+    public String getTranslationKey() {
+        return this.translationKey.isEmpty() ? super.getTranslationKey() : this.translationKey;
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable(this.getTranslationKey());
     }
 
     @Override
     public boolean shouldDraw(SkillContainer container) {
-        if (shouldDraw != null) return shouldDraw.test(container);
-        return super.shouldDraw(container);
+        if (shouldDraw != null) return CallbackUtils.safeGet(() -> shouldDraw.test(container), false, this.errorMessage("shouldDraw"));
+        return this.category == SkillCategories.WEAPON_INNATE;
     }
 
     @Override
     public boolean canExecute(SkillContainer container) {
-        if (canExecute != null) return canExecute.test(container);
+        if (canExecute != null) return CallbackUtils.safeGet(() -> canExecute.test(container), false, this.errorMessage("canExecute"));
         return super.canExecute(container);
     }
 
     @Override
     public boolean isExecutableState(PlayerPatch<?> executor) {
-        if (executableState != null) return executableState.test(executor);
+        if (executableState != null) return CallbackUtils.safeGet(() -> executableState.test(executor), false, this.errorMessage("executableState"));
         return super.isExecutableState(executor);
     }
 
@@ -137,9 +171,12 @@ public class CustomSkill extends Skill {
     public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
         if (drawOnGui != null) {
             DrawOnGuiContext context = new DrawOnGuiContext(gui, container, guiGraphics, x, y);
-            CallbackUtils.safeCallback(drawOnGui, context, "Error while drawing HUD for skill: " + getRegistryName());
+            CallbackUtils.safeCallback(drawOnGui, context, this.errorMessage("drawOnGui"));
+        } else if (this.category == SkillCategories.WEAPON_INNATE) {
+            EpicFightSkills.SWEEPING_EDGE.get().drawOnGui(gui, container, guiGraphics, x, y, partialTick);
+        } else {
+            guiGraphics.blit(this.getSkillTexture(), (int)x, (int)y, 24, 24, 0.0F, 0.0F, 1, 1, 1, 1);
         }
-        super.drawOnGui(gui, container, guiGraphics, x, y, partialTick);
     }
 
     @Override
@@ -171,23 +208,13 @@ public class CustomSkill extends Skill {
 
     @Override
     public float getCooldownRegenPerSecond(PlayerPatch<?> executor) {
-        if (cooldownRegenPerSecond != null) return cooldownRegenPerSecond.apply(executor);
+        if (cooldownRegenPerSecond != null) return CallbackUtils.safeGet(() -> cooldownRegenPerSecond.apply(executor).floatValue(), 1.0F, this.errorMessage("cooldownRegenPerSecond"));
         return super.getCooldownRegenPerSecond(executor);
     }
 
     @Override
-    public int getMaxStack() {
-        return maxStackSize;
-    }
-
-    @Override
-    public int getMaxDuration() {
-        return maxDuration;
-    }
-
-    @Override
     public boolean shouldDeactivateAutomatically(PlayerPatch<?> executor) {
-        if (shouldDeactivateAutomatically != null) return shouldDeactivateAutomatically.test(executor);
+        if (shouldDeactivateAutomatically != null) return CallbackUtils.safeGet(() -> shouldDeactivateAutomatically.test(executor), super.shouldDeactivateAutomatically(executor), this.errorMessage("shouldDeactivateAutomatically"));
         return super.shouldDeactivateAutomatically(executor);
     }
 
@@ -204,20 +231,32 @@ public class CustomSkill extends Skill {
     public List<Component> getTooltipOnItem(ItemStack itemStack, CapabilityItem cap, PlayerPatch<?> playerPatch) {
         if (getTooltipOnItem != null) {
             GetTooltipOnItem context = new GetTooltipOnItem(itemStack, cap, playerPatch);
-            return getTooltipOnItem.apply(context);
+            List<?> lines = CallbackUtils.safeGet(() -> getTooltipOnItem.apply(context), List.of(), this.errorMessage("getTooltipOnItem"));
+            return lines.stream().map(line -> line instanceof Component component ? component : Component.literal(String.valueOf(line))).collect(Collectors.toCollection(ArrayList::new));
         }
-        return super.getTooltipOnItem(itemStack, cap, playerPatch);
+
+        List<Component> tooltip = super.getTooltipOnItem(itemStack, cap, playerPatch);
+
+        if (this.category == SkillCategories.WEAPON_INNATE) {
+            tooltip.add(Component.translatable(this.getTranslationKey()).withStyle(ChatFormatting.WHITE).append(Component.literal(String.format("[%.0f]", this.consumption)).withStyle(ChatFormatting.AQUA)));
+            tooltip.add(Component.translatable(this.getTranslationKey() + ".tooltip").withStyle(ChatFormatting.DARK_GRAY));
+        }
+
+        return tooltip;
     }
 
     @Override
     public List<Object> getTooltipArgsOfScreen(List<Object> args) {
-        if (getTooltipArgsOfScreen != null) return getTooltipArgsOfScreen.apply(args);
+        if (getTooltipArgsOfScreen != null) {
+            List<Object> result = CallbackUtils.safeGet(() -> getTooltipArgsOfScreen.apply(args), args, this.errorMessage("getTooltipArgsOfScreen"));
+            return result.stream().map(arg -> arg instanceof Double number && number == Math.rint(number) ? (Object)number.longValue() : arg).collect(Collectors.toCollection(ArrayList::new));
+        }
         return super.getTooltipArgsOfScreen(args);
     }
 
     @Override
     public ResourceLocation getSkillTexture() {
-        return textureLocation;
+        return this.textureLocation == null ? super.getSkillTexture() : this.textureLocation;
     }
 
     @Override
@@ -229,7 +268,7 @@ public class CustomSkill extends Skill {
     }
 
     @Info("""
-            Creates a custom skill. The builder requires one of each of the following to function:
+            Creates a custom skill. The builder should set at least these:
             - category
             - activateType
             - resource
@@ -253,7 +292,10 @@ public class CustomSkill extends Skill {
         private Predicate<PlayerPatch<?>> executableState;
         private BiConsumer<SkillContainer, Float> setConsumption;
         private Consumer<SkillContainer> updateContainer;
-        private Function<PlayerPatch<?>, Float> cooldownRegenPerSecond;
+        private Function<PlayerPatch<?>, Number> cooldownRegenPerSecond;
+        private String categoryName;
+        private Component description;
+        private float consumption;
         private int maxStackSize = 1;
         private int maxDuration = 0;
         private Predicate<PlayerPatch<?>> shouldDeactivateAutomatically;
@@ -278,11 +320,60 @@ public class CustomSkill extends Skill {
         }
 
         @Info("""
-                Sets the category of the skill. Input a string of the category.
-                Required.
+                Sets the category of the skill, like `dodge`, `guard`, `passive`, `mover`, `identity` or `weapon_innate`. Categories added by addons work too.
+                Required. Uses `passive` when it's missing or doesn't exist.
                 """)
+        public CustomSkillBuilder category(String category) {
+            this.categoryName = category;
+            return this;
+        }
+
+        @HideFromJS
         public CustomSkillBuilder category(SkillCategories category) {
             this.category = category;
+            return this;
+        }
+
+        private SkillCategory resolveCategory() {
+            SkillCategory defaultCategory = this.category == null ? SkillCategories.PASSIVE : this.category;
+
+            if (this.categoryName == null) {
+                if (this.category == null) {
+                    ConsoleJS.STARTUP.warn("Skill '" + this.id + "' has no category, using 'passive'. Add .category() with one of these: " + categoryNames());
+                }
+
+                return defaultCategory;
+            }
+
+            SkillCategory found = SkillCategory.ENUM_MANAGER.get(this.categoryName);
+
+            if (found == null) {
+                ConsoleJS.STARTUP.error("Skill '" + this.id + "' has an unknown category '" + this.categoryName + "'. Use one of these: " + categoryNames());
+                return defaultCategory;
+            }
+
+            return found;
+        }
+
+        private static String categoryNames() {
+            return SkillCategory.ENUM_MANAGER.universalValues().stream().map(value -> ParseUtil.toLowerCase(value.toString())).collect(Collectors.joining(", "));
+        }
+
+        @Info("""
+                Sets the description shown in the skill book.
+                This will be overridden by a lang file if it exists.
+                """)
+        public CustomSkillBuilder description(Component description) {
+            this.description = description;
+            return this;
+        }
+
+        @Info("""
+                Sets how much of the resource the skill uses: stamina points, seconds of cooldown, or the charge a weapon skill needs.
+                The `consumption` in a skill parameter datapack file goes first.
+                """)
+        public CustomSkillBuilder consumption(float consumption) {
+            this.consumption = consumption;
             return this;
         }
 
@@ -305,7 +396,7 @@ public class CustomSkill extends Skill {
         @Info("""
                 Sets the texture of the skill. Input a string or resource location of the texture.
                 Example: `minecraft:textures/block/stone.png`
-                Required.
+                Uses `<namespace>:textures/gui/skills/<category>/<name>.png` when it's missing.
                 """)
         public CustomSkillBuilder texture(ResourceLocation textureLocation) {
             this.textureLocation = textureLocation;
@@ -363,7 +454,7 @@ public class CustomSkill extends Skill {
         }
 
         @Info("""
-                Called when resource consumption is being calculated.
+                Called when the cooldown or charge of the skill changes. Replaces the default behavior, so the skill no longer gains stacks by itself.
                 """)
         public CustomSkillBuilder setConsumption(BiConsumer<SkillContainer, Float> consumer) {
             this.setConsumption = consumer;
@@ -381,13 +472,13 @@ public class CustomSkill extends Skill {
         @Info("""
                 Called when the cooldown regeneration is being calculated.
                 """)
-        public CustomSkillBuilder cooldownRegenPerSecond(Function<PlayerPatch<?>, Float> consumer) {
+        public CustomSkillBuilder cooldownRegenPerSecond(Function<PlayerPatch<?>, Number> consumer) {
             this.cooldownRegenPerSecond = consumer;
             return this;
         }
 
         @Info("""
-                Sets the max stack size of the skill.
+                Sets the max stack size of the skill. The `max_stacks` in a skill parameter datapack file goes first.
                 """)
         public CustomSkillBuilder maxStackSize(int maxStackSize) {
             this.maxStackSize = maxStackSize;
@@ -395,7 +486,7 @@ public class CustomSkill extends Skill {
         }
 
         @Info("""
-                Sets the max duration of the skill.
+                Sets the max duration of the skill in ticks. The `max_duration` in a skill parameter datapack file goes first.
                 """)
         public CustomSkillBuilder maxDuration(int maxDuration) {
             this.maxDuration = maxDuration;
@@ -411,7 +502,7 @@ public class CustomSkill extends Skill {
         }
 
         @Info("""
-                Consumer that is called to draw the skill on the GUI.
+                Consumer that is called to draw the skill on the GUI. Replaces the default icon.
                 """)
         public CustomSkillBuilder drawOnGui(Consumer<DrawOnGuiContext> consumer) {
             this.drawOnGui = consumer;
@@ -419,7 +510,7 @@ public class CustomSkill extends Skill {
         }
 
         @Info("""
-                Predicate that is called to check if the skill should be drawn on the GUI.
+                Predicate that is called to check if the skill should be drawn on the GUI. Only weapon innate skills are drawn by default.
                 """)
         public CustomSkillBuilder shouldDraw(Predicate<SkillContainer> predicate) {
             this.shouldDraw = predicate;
@@ -464,6 +555,12 @@ public class CustomSkill extends Skill {
         public CustomSkillBuilder getTooltipArgsOfScreen(Function<List<Object>, List<Object>> function) {
             this.getTooltipArgsOfScreen = function;
             return this;
+        }
+
+        @Override
+        public void generateLang(LangKubeEvent lang) {
+            super.generateLang(lang);
+            lang.add(this.id.getNamespace(), this.getBuilderTranslationKey() + ".tooltip", this.description == null ? " " : this.description.getString());
         }
 
         @Override

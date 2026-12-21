@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
 import yesman.epicfight.skill.Skill;
+import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.SkillContainer;
 
 public class CustomPassiveSkill extends CustomSkill {
@@ -28,6 +29,7 @@ public class CustomPassiveSkill extends CustomSkill {
     public static class CustomPassiveSkillBuilder extends CustomSkillBuilder {
         public CustomPassiveSkillBuilder(ResourceLocation id) {
             super(id);
+            this.category = SkillCategories.PASSIVE;
         }
 
         @Override
