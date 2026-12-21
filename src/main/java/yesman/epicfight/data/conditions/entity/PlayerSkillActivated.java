@@ -1,6 +1,5 @@
 package yesman.epicfight.data.conditions.entity;
 
-import com.ibm.icu.text.MessageFormat;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +32,7 @@ public class PlayerSkillActivated extends EntityPatchCondition {
 		String skillName = this.assertTag("skill", "string", tag, StringTag.class, CompoundTag::getString);
 		
 		if ((this.skill = SkillReloadListener.getSkill(skillName)) == null) {
-			throw new NoSuchElementException(MessageFormat.format("{} condition error: Skill named {} does not exist", this.getClass().getSimpleName(), skillName));
+			throw new NoSuchElementException(this.getClass().getSimpleName() + " condition error: Skill named " + skillName + " does not exist");
 		}
 		
 		return this;

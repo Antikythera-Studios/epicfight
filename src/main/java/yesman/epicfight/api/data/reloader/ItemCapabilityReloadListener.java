@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.collider.Collider;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.data.conditions.Condition;
 import yesman.epicfight.gameasset.ColliderPreset;
 import yesman.epicfight.main.EpicFightMod;
@@ -232,7 +233,7 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 
                 if (tag.contains("custom_tags")) {
                     for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                        weaponBuilder.addTag(ResourceLocation.parse(customTag.getAsString()));
+                        weaponBuilder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
                     }
                 }
             }

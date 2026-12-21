@@ -184,7 +184,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
     }
 
     public Function<Item, ? extends CapabilityItem.Builder<?>> getExtraOrBuiltInWeaponType(String typeName) {
-        ResourceLocation typeId = ResourceLocation.parse(typeName);
+        ResourceLocation typeId = ResourceLocation.parse(ParseUtil.toValidLocation(typeName));
 
         if (userWeaponTypes.containsKey(typeId)) {
             return userWeaponTypes.get(typeId);
