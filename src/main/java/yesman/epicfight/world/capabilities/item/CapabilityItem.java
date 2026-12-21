@@ -1,5 +1,6 @@
 package yesman.epicfight.world.capabilities.item;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.google.common.collect.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -155,7 +156,7 @@ public class CapabilityItem {
 			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
 
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
-				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
+				double value = (attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue()) * EpicFightEnchantments.getArmorNegationScale(itemStack);
 
 				if (value > 0.0D) {
 					itemTooltip.add(index, Component.literal(" ").append(Component.translatable(armorNegation.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
@@ -167,7 +168,7 @@ public class CapabilityItem {
 
 				if (value > 0.0D) {
 					int i = itemStack.getEnchantmentLevel(entitypatch.getOriginal().level().holderOrThrow(Enchantments.KNOCKBACK));
-					value *= (1.0F + i * 0.12F);
+					value *= (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(itemStack);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
 			}
@@ -219,7 +220,7 @@ public class CapabilityItem {
 			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
 			
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
-				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
+				double value = (attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue()) * EpicFightEnchantments.getArmorNegationScale(itemstack);
 
 				if (value > 0.0D) {
 					itemTooltip.add(index, Component.literal(" ").append(Component.translatable(armorNegation.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
@@ -231,7 +232,7 @@ public class CapabilityItem {
 
 				if (value > 0.0D) {
 					int i = itemstack.getEnchantmentLevel(entitypatch.getOriginal().level().holderOrThrow(Enchantments.KNOCKBACK));
-					value *= (1.0F + i * 0.12F);
+					value *= (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(itemstack);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
 			}
