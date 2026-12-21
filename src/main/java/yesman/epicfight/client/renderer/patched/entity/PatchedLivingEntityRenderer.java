@@ -243,10 +243,6 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 			PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> patchedLayer = this.patchedLayers.get(layerClass);
 			
 			if (patchedLayer == null) {
-				// initLayerLast only knows the layers that exist when this renderer is built. A mod that adds its
-				// layer later (on a resource reload, for instance) never gets a patched counterpart, and skipping
-				// it silently made its geometry disappear as soon as the vanilla renderer was replaced. Draw those
-				// layers on the original model, the same way initLayerLast does for the vanilla layers it captures.
 				patchedLayer = this.unregisteredLayers.get(layerClass);
 				
 				if (patchedLayer == null) {
