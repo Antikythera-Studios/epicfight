@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -112,7 +113,11 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 			}
 			
 			MOB_PATCH_PROVIDERS.put(entityType, abstractMobpatchProvider);
-			EpicFightCapabilities.ENTITY_PATCH_PROVIDER.putCustomEntityPatch(entityType, (entity) -> MOB_PATCH_PROVIDERS.get(entity.getType()).get(entity));
+			
+			if (!(abstractMobpatchProvider instanceof BuiltinPatchProvider)) {
+				EpicFightCapabilities.ENTITY_PATCH_PROVIDER.putCustomEntityPatch(entityType, (entity) -> MOB_PATCH_PROVIDERS.get(entity.getType()).get(entity));
+			}
+			
 			TAGMAP.put(entityType, filterClientData(tag));
 			
 			if (EpicFightSharedConstants.isPhysicalClient()) {
@@ -122,13 +127,29 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public static abstract class AbstractMobPatchProvider {
+		protected int bloodColor = -1;
+		
 		public abstract EntityPatch<?> get(Entity entity);
+		
+		/// Returns the blood color packed as 0xRRGGBB, or -1 if undefined
+		public int getBloodColor(Entity entity) {
+			return this.bloodColor;
+		}
 	}
 	
 	public static class NullPatchProvider extends AbstractMobPatchProvider {
 		@Override
 		public EntityPatch<?> get(Entity entity) {
 			return null;
+		}
+	}
+	
+	/// Provider for tags that only define a blood color. The entity keeps the patch registered by mods
+	public static class BuiltinPatchProvider extends AbstractMobPatchProvider {
+		@Override
+		public EntityPatch<?> get(Entity entity) {
+			Function<Entity, EntityPatch<?>> provider = EpicFightCapabilities.ENTITY_PATCH_PROVIDER.get(EntityType.getKey(entity.getType()).toString());
+			return provider == null ? null : provider.apply(entity);
 		}
 	}
 	
@@ -145,6 +166,17 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 			}
 			
 			return this.defaultProvider.get(entity);
+		}
+		
+		@Override
+		public int getBloodColor(Entity entity) {
+			for (Pair<HasCustomTag, AbstractMobPatchProvider> provider : this.providers) {
+				if (provider.getFirst().predicate(entity) && provider.getSecond().getBloodColor(entity) >= 0) {
+					return provider.getSecond().getBloodColor(entity);
+				}
+			}
+			
+			return this.defaultProvider.getBloodColor(entity);
 		}
 	}
 	
@@ -308,15 +340,24 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		boolean disabled = tag.contains("disabled") && tag.getBoolean("disabled");
 		
 		if (disabled) {
-			return new NullPatchProvider();
+			NullPatchProvider provider = new NullPatchProvider();
+			provider.bloodColor = deserializeBloodColor(entityType, tag);
+			return provider;
+		} else if (isBloodColorOnly(tag)) {
+			BuiltinPatchProvider provider = new BuiltinPatchProvider();
+			provider.bloodColor = deserializeBloodColor(entityType, tag);
+			return provider;
 		} else if (tag.contains("preset")) {
 			String presetName = tag.getString("preset");
 			Function<Entity, EntityPatch<?>> preset = EpicFightCapabilities.ENTITY_PATCH_PROVIDER.get(presetName);
             if (extraEntryProvider == null) Armatures.registerEntityTypeArmatureByPreset(entityType, presetName); // Register armature when it's not loaded from datapack
-            return new MobPatchPresetProvider(preset);
+            MobPatchPresetProvider provider = new MobPatchPresetProvider(preset);
+            provider.bloodColor = deserializeBloodColor(entityType, tag);
+            return provider;
 		} else {
 			boolean humanoid = tag.getBoolean("isHumanoid");
 			CustomMobPatchProvider provider = humanoid ? new CustomHumanoidMobPatchProvider() : new CustomMobPatchProvider();
+			provider.bloodColor = deserializeBloodColor(entityType, tag);
 			provider.attributeValues = deserializeAttributes(tag.getCompound("attributes"));
 			ResourceLocation modelLocation = ResourceLocation.parse(tag.getString("model"));
 			ResourceLocation armatureId = ResourceLocation.parse(tag.getString("armature"));
@@ -380,6 +421,32 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 			
 			return provider;
 		}
+	}
+	
+	private static int deserializeBloodColor(EntityType<?> entityType, CompoundTag tag) {
+		if (!tag.contains("blood_color")) {
+			return -1;
+		}
+		
+		ListTag rgb = tag.getList("blood_color", Tag.TAG_INT);
+		
+		if (rgb.size() != 3) {
+			EpicFight.LOGGER.warn("Blood color must be a list of 3 integers [r, g, b]: {}", entityType);
+			return -1;
+		}
+		
+		return Mth.clamp(rgb.getInt(0), 0, 255) << 16 | Mth.clamp(rgb.getInt(1), 0, 255) << 8 | Mth.clamp(rgb.getInt(2), 0, 255);
+	}
+	
+	/// Returns true if the tag defines a blood color without defining a mob patch
+	public static boolean isBloodColorOnly(CompoundTag tag) {
+		return tag.contains("blood_color") && !tag.getBoolean("disabled") && Stream.of("preset", "model", "armature", "renderer", "faction").allMatch((key) -> tag.getString(key).isEmpty());
+	}
+	
+	/// Returns the blood color set by datapacks packed as 0xRRGGBB, or -1 if undefined
+	public static int getBloodColor(Entity entity) {
+		AbstractMobPatchProvider provider = MOB_PATCH_PROVIDERS.get(entity.getType());
+		return provider == null ? -1 : provider.getBloodColor(entity);
 	}
 	
 	public static Map<WeaponCategory, Map<Style, CombatBehaviors.Builder<HumanoidMobPatch<?>>>> deserializeHumanoidCombatBehaviors(ListTag tag) {
@@ -553,8 +620,12 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public static CompoundTag extractBranch(CompoundTag extract, CompoundTag original) {
+		if (original.contains("blood_color")) extract.put("blood_color", original.get("blood_color"));
+		
 		if (original.contains("disabled") && original.getBoolean("disabled")) {
 			extract.put("disabled", original.get("disabled"));
+		} else if (isBloodColorOnly(original)) {
+			return extract;
 		} else if (original.contains("preset")) {
 			extract.put("preset", original.get("preset"));
 		} else {
@@ -593,6 +664,11 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 			
 			EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(tag.getString("id")));
 			MOB_PATCH_PROVIDERS.put(entityType, deserialize(entityType, tag, true, Minecraft.getInstance().getResourceManager()));
+			
+			if (isBloodColorOnly(tag)) {
+				continue;
+			}
+			
 			EpicFightCapabilities.ENTITY_PATCH_PROVIDER.putCustomEntityPatch(entityType, (entity) -> MOB_PATCH_PROVIDERS.get(entity.getType()).get(entity));
 			
 			if (!disabled) {

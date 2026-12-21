@@ -9,10 +9,13 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.util.Mth;
+import net.minecraft.util.FastColor;
 import yesman.epicfight.config.ClientConfig;
+import yesman.epicfight.particle.BloodColors;
 
 public class BloodParticle extends TextureSheetParticle {
+	private static final int NEUTRAL_COLOR = 0x999999;
+	
 	protected BloodParticle(ClientLevel world, double x, double y, double z, double motionX, double motionY, double motionZ) {
 		super(world, x, y, z, motionX, motionY, motionZ);
 		this.x = x + (this.random.nextDouble() - 0.5D) * this.bbWidth;
@@ -37,7 +40,7 @@ public class BloodParticle extends TextureSheetParticle {
 		
 		@Override
 		public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-			BloodParticle particle = new BloodParticle(worldIn, x, y, z, xSpeed, ySpeed, zSpeed);
+			BloodParticle particle = new BloodParticle(worldIn, x, y, z, xSpeed, 0.0D, zSpeed);
 			Random random = new Random();
 			particle.move(0, 0.5F, 0);
 			
@@ -48,8 +51,9 @@ public class BloodParticle extends TextureSheetParticle {
 			particle.setSize(mass, mass);
 			particle.pickSprite(this.spriteSet);
 			
-			float green = ClientConfig.bloodEffects ? 0.0F : Mth.clamp(random.nextFloat(), 0.6F, 0.4F);
-			particle.setColor(Mth.clamp(random.nextFloat(), 0.6F, 0.4F), green, 0.0F);
+			int color = ClientConfig.bloodEffects ? BloodColors.fromArgument(ySpeed, worldIn, x, y, z) : NEUTRAL_COLOR;
+			float shade = (random.nextFloat() < 0.6F ? 1.0F : 2.0F / 3.0F) / 255.0F;
+			particle.setColor(FastColor.ARGB32.red(color) * shade, FastColor.ARGB32.green(color) * shade, FastColor.ARGB32.blue(color) * shade);
 			
 			return particle;
 		}

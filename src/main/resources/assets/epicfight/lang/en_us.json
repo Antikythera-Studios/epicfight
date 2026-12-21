@@ -659,6 +659,8 @@
 
   "datapack_edit.mob_patch.disabled": "Disabled",
   "datapack_edit.mob_patch.disabled.tooltip": "Disables epic fight style combat\n(optional)",
+  "datapack_edit.mob_patch.blood_color": "Blood Color",
+  "datapack_edit.mob_patch.blood_color.tooltip": "Defines the blood color of an entity. If nothing else is set, the entity keeps its current patch\n(optional)",
   "datapack_edit.mob_patch.preset": "Preset",
   "datapack_edit.mob_patch.preset.tooltip": "Use a built-in preset\n(optional)",
   "datapack_edit.mob_patch.model": "Model",

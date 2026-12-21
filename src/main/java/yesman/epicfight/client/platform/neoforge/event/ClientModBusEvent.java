@@ -47,6 +47,7 @@ public final class ClientModBusEvent {
     	event.registerSpriteSet(EpicFightParticles.DUST_CONTRACTIVE.get(), DustParticle.ContractiveDustProvider::new);
     	event.registerSpecial(EpicFightParticles.EVISCERATE.get(), new EviscerateParticle.Provider());
     	event.registerSpriteSet(EpicFightParticles.BLOOD.get(), BloodParticle.Provider::new);
+    	event.registerSpriteSet(EpicFightParticles.BLOOD_CUT.get(), BloodCutParticle.Provider::new);
     	event.registerSpriteSet(EpicFightParticles.BLADE_RUSH_SKILL.get(), BladeRushParticle.Provider::new);
     	event.registerSpecial(EpicFightParticles.GROUND_SLAM.get(), new GroundSlamParticle.Provider());
         event.registerSpecial(EpicFightParticles.GROUND_FRACTURE.get(), new GroundSlamParticle.BlockParticleProvider());
