@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.player.Player;
@@ -76,27 +77,38 @@ public abstract class Collider {
 		return Math.abs(this.modelCenter.z);
 	}
 	
-	/// Stretches a collider held in a hand along the weapon, so the extra entity reach of a player makes the weapon reach that much further.
+	/// Stretches a collider held in a hand along the weapon, so it covers the extra entity reach of a player and the [LivingEntityPatch#getReach] the weapon keeps from its target.
 	protected void applyReach(LivingEntityPatch<?> entitypatch, Joint joint, OpenMatrix4f transformMatrix) {
-		if (!(entitypatch.getOriginal() instanceof Player player) || !(entitypatch.getArmature() instanceof ToolHolderArmature armature)) {
+		if (!(entitypatch.getArmature() instanceof ToolHolderArmature armature)) {
 			return;
 		}
 		
-		if (!joint.getName().equals(armature.rightToolJoint().getName()) && !joint.getName().equals(armature.leftToolJoint().getName())) {
+		boolean rightHand = joint.getName().equals(armature.rightToolJoint().getName());
+		
+		if (!rightHand && !joint.getName().equals(armature.leftToolJoint().getName())) {
 			return;
 		}
 		
-		AttributeInstance reach = player.getAttribute(ForgeMod.ENTITY_REACH.get());
 		double length = this.getLength();
 		
-		if (reach == null || length < 0.01D) {
+		if (length < 0.01D) {
 			return;
 		}
 		
-		double extraReach = reach.getValue() - reach.getAttribute().getDefaultValue();
+		double reachLength = length;
 		
-		if (Math.abs(extraReach) > 0.001D) {
-			transformMatrix.mulBack(OpenMatrix4f.createScale(1.0F, 1.0F, (float)Math.max((length + extraReach) / length, 0.25D)));
+		if (entitypatch.getOriginal() instanceof Player player) {
+			AttributeInstance reach = player.getAttribute(ForgeMod.ENTITY_REACH.get());
+			
+			if (reach != null) {
+				reachLength += reach.getValue() - reach.getAttribute().getDefaultValue();
+			}
+		}
+		
+		reachLength = Math.max(reachLength, entitypatch.getReach(rightHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND));
+		
+		if (Math.abs(reachLength - length) > 0.001D) {
+			transformMatrix.mulBack(OpenMatrix4f.createScale(1.0F, 1.0F, (float)Math.max(reachLength / length, 0.25D)));
 		}
 	}
 	
