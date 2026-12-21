@@ -251,7 +251,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     }
 
     public void updateHeldItem(CapabilityItem mainHandCap, CapabilityItem offHandCap) {
-        this.cancelItemUse();
+        if (!this.original.isUsingItem() || this.original.getItemInHand(this.original.getUsedItemHand()) != this.original.getUseItem()) {
+            this.cancelItemUse();
+        }
 
         this.getClientAnimator().iterAllLayers((layer) -> {
             if (layer.isOff()) {
