@@ -1754,7 +1754,7 @@ public class Animations {
                                 ((WitherPatch)entitypatch).setArmorActivated(true);
                             }
                         }
-                    }, Side.CLIENT))
+                    }, Side.CLIENT), SimpleEvent.create((entitypatch, animation, params) -> entitypatch.setLastAttackPosition(), Side.SERVER))
                 .addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create((entitypatch, animation, params) -> {
                         if (entitypatch instanceof WitherPatch witherpatch) {
                             if (!witherpatch.getOriginal().isPowered()) {
