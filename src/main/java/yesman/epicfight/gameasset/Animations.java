@@ -20,6 +20,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.DragonFireball;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -598,7 +600,10 @@ public class Animations {
 
         BIPED_CROSSBOW_AIM = builder.nextAccessor("biped/combat/crossbow_aim", (accessor) -> new AimAnimation(true, accessor, "biped/combat/crossbow_aim_mid", "biped/combat/crossbow_aim_up", "biped/combat/crossbow_aim_down", "biped/combat/crossbow_aim_lying", Armatures.BIPED));
         BIPED_CROSSBOW_SHOT = builder.nextAccessor("biped/combat/crossbow_shot", (accessor) -> new ReboundAnimation(accessor, "biped/combat/crossbow_shot_mid", "biped/combat/crossbow_shot_up", "biped/combat/crossbow_shot_down", "biped/combat/crossbow_shot_lying", Armatures.BIPED));
-        BIPED_CROSSBOW_RELOAD = builder.nextAccessor("biped/combat/crossbow_reload", (accessor) -> new StaticAnimation(false, accessor, Armatures.BIPED));
+        BIPED_CROSSBOW_RELOAD = builder.nextAccessor("biped/combat/crossbow_reload", (accessor) ->
+            new StaticAnimation(false, accessor, Armatures.BIPED)
+                .addProperty(StaticAnimationProperty.PLAY_SPEED_MODIFIER, Animations.ReusableSources.CROSSBOW_CHARGE_SPEED)
+        );
         BIPED_JUMP = builder.nextAccessor("biped/living/jump", (accessor) -> new StaticAnimation(0.083F, false, accessor, Armatures.BIPED));
         BIPED_RUN_SPEAR = builder.nextAccessor("biped/living/run_spear", (accessor) -> new MovementAnimation(true, accessor, Armatures.BIPED));
         BIPED_BLOCK = builder.nextAccessor("biped/living/shield", (accessor) -> new MirrorAnimation(0.25F, true, accessor, "biped/living/shield_mainhand", "biped/living/shield_offhand", Armatures.BIPED));
@@ -2657,6 +2662,17 @@ public class Animations {
             } else {
                 return (float)-Math.pow((self.getTotalTime() - elapsedTime) / self.getTotalTime() - 1.0F, 2) + 1.0F;
             }
+        };
+
+        /// Fits the reload clip, authored for the vanilla 25 tick charge, to the crossbow's real charge duration.
+        public static final AnimationProperty.PlaybackSpeedModifier CROSSBOW_CHARGE_SPEED = (self, entitypatch, speed, prevElapsedTime, elapsedTime) -> {
+            ItemStack useItem = entitypatch.getOriginal().getUseItem();
+
+            if (self.isLinkAnimation() || !(useItem.getItem() instanceof CrossbowItem)) {
+                return speed;
+            }
+
+            return speed * 25.0F / Math.max(CrossbowItem.getChargeDuration(useItem, entitypatch.getOriginal()), 1);
         };
     }
 }
