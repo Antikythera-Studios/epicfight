@@ -2167,15 +2167,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		@Override
 		public void exportEntries(ZipOutputStream out) throws Exception {
 			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
-				String sItemType = packEntry.getValue().getString("item_type");
-				
 				try {
-					ItemType itemType = ItemType.valueOf(sItemType);
-					packEntry.getValue().remove("item_type");
+					CompoundTag tag = packEntry.getValue().copy();
+					ItemType itemType = ItemType.valueOf(tag.getString("item_type"));
+					tag.remove("item_type");
 					
 					ZipEntry zipEntry = new ZipEntry(String.format("data/%s/" + this.directory + "/%s/%s.json", packEntry.getKey().getNamespace(), itemType.directoryName, packEntry.getKey().getPath()));
 					Gson gson = new GsonBuilder().setPrettyPrinting().create();
-					CompoundTag tag = packEntry.getValue();
 					
 					if (tag.contains("trail")) {
 						TrailInfo result = TrailInfo.ANIMATION_DEFAULT_TRAIL.overwrite(TrailInfo.deserialize(tag.getCompound("trail")));
@@ -2207,8 +2205,6 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				} catch (Exception e) {
 					e.printStackTrace();
 					throw new IllegalStateException("Failded to export " + packEntry.getKey() +". "+ e.getMessage());
-				} finally {
-					packEntry.getValue().putString("item_type", sItemType);
 				}
 			}
 		}
@@ -2748,7 +2744,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		public void exportEntries(ZipOutputStream out) throws Exception {
 			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
 				try {
-					CompoundTag packCompound = packEntry.getValue();
+					CompoundTag packCompound = packEntry.getValue().copy();
 					
 					if (packCompound.getBoolean("disabled")) {
 						packCompound.tags.clear();
