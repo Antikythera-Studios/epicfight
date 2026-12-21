@@ -397,7 +397,7 @@ public class RenderEngine implements IEventBasedEngine {
             return;
         }
 
-        if (this.hasRendererFor(livingentity)) {
+        if (this.hasRendererFor(livingentity) && this.getEntityRenderer(livingentity).canReplace(event.getRenderer())) {
             LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(livingentity, LivingEntityPatch.class);
             float originalYRot = 0.0F;
 

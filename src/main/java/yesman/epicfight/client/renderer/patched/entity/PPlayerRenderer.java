@@ -2,6 +2,7 @@ package yesman.epicfight.client.renderer.patched.entity;
 
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.layers.ArrowLayer;
 import net.minecraft.client.renderer.entity.layers.BeeStingerLayer;
@@ -27,6 +28,11 @@ public class PPlayerRenderer extends PHumanoidRenderer<AbstractClientPlayer, Abs
 		this.addPatchedLayer(BeeStingerLayer.class, new PatchedBeeStingerLayer<> ());
 		this.addPatchedLayer(CapeLayer.class, new PatchedCapeLayer());
 		this.addPatchedLayer(PlayerItemInHandLayer.class, new PatchedItemInHandLayer<> ());
+	}
+	
+	@Override
+	public boolean canReplace(EntityRenderer<?> renderer) {
+		return renderer instanceof PlayerRenderer;
 	}
 	
 	@Override
