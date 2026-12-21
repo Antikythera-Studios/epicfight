@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Fixes
 - GeckoLib armour models that omit faces in their per-face UV no longer break the armour bake. `GeoModelTransformer` dereferenced the `null` quads GeckoLib leaves for those faces, the exception made `HumanoidModelBaker` add the item to `EXCEPTIONAL_MODELS`, and the armour was then permanently rendered with the vanilla model instead of its own texture.
+- Render layers that a mod adds to the vanilla renderer after Epic Fight built its patched renderer were silently dropped, so the geometry vanished as soon as the patched renderer replaced the vanilla one. `initLayerLast` only patched the layers present at that moment; unregistered layers now fall back to `RenderOriginalModelLayer` the same way, which fixes the Sophisticated Backpacks backpack (and other late-registered layers) disappearing in battle mode.
 
 ## [21.17.3] - 2026-5-14
 ### Additions
