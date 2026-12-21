@@ -65,8 +65,8 @@ public final class NeoForgePlayerEvent {
                 event.setCanceled(true);
             }
 
-            if (itemCap.getUseAnimation(playerpatch) == UseAnim.BLOCK) {
-                event.setDuration(event.getItem().getUseDuration(event.getEntity()));
+            if (itemCap.getUseAnimation(playerpatch) == UseAnim.BLOCK && event.getItem().getUseDuration(event.getEntity()) <= 0) {
+                event.setDuration(Integer.MAX_VALUE);
             }
         });
     }
