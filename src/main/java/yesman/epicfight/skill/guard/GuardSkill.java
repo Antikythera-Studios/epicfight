@@ -128,7 +128,25 @@ public class GuardSkill extends Skill implements HoldableSkill {
 	}
 
     @Override
-    public void onInitiate(SkillContainer skillContainer, EntityEventListener eventListener) {
+    public void onInitiateClient(SkillContainer skillContainer) {
+        super.onInitiateClient(skillContainer);
+        
+        if (!skillContainer.getExecutor().getOriginal().isLocalPlayer()) {
+            this.registerGuardMotion(skillContainer, skillContainer.getExecutor().getEventListener());
+        }
+    }
+    
+    @Override
+    public void onRemoveClient(SkillContainer skillContainer) {
+        super.onRemoveClient(skillContainer);
+        
+        if (!skillContainer.getExecutor().getOriginal().isLocalPlayer()) {
+            skillContainer.getExecutor().getEventListener().removeListenersBelongTo(this);
+        }
+    }
+    
+    /// Shows the guard motion while the skill is active, for local and remote players.
+    private void registerGuardMotion(SkillContainer skillContainer, EntityEventListener eventListener) {
         eventListener.registerEvent(
             EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE,
             event -> {
@@ -144,6 +162,11 @@ public class GuardSkill extends Skill implements HoldableSkill {
             },
             this
         );
+    }
+    
+    @Override
+    public void onInitiate(SkillContainer skillContainer, EntityEventListener eventListener) {
+        this.registerGuardMotion(skillContainer, eventListener);
 
         eventListener.registerEvent(
             EpicFightClientEventHooks.Control.MAPPED_MOVEMENT_INPUT_UPDATE,

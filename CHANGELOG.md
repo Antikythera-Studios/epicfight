@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
 - Fixed dedicated servers not starting.
-- Fixed guards showing on the wrong player in multiplayer (#2572).
+- Fixed guards showing on the wrong player, or not at all on other players, in multiplayer (#2572).
 - Fixed GeckoLib and AzureLib armor that leaves out some faces not showing its own model in battle mode (#2626).
 - Fixed layers that mods add later, like Sophisticated Backpacks, disappearing in battle mode (#2628).
 - Fixed weapons that keep their target at a distance with `reach` missing it (#2186).
