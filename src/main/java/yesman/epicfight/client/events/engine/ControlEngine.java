@@ -613,22 +613,16 @@ public class ControlEngine implements IEventBasedEngine {
 		this.packetsToSend.add(packet);
 	}
 
-    /**
-     * <b>DEPRECATED:</b> Use {@link InputManager#isActionActive} instead for controller support,
-     * though it only handles Epic Fight supported actions. For checking a custom mod keybind,
-     * use the vanilla {@link KeyMapping#isDown}.
-     * <p>
-     * Please note that there is a difference between vanilla {@link KeyMapping#isDown} and this method,
-     * {@link KeyMapping#isDown} may be <code>false</code> in some cases even if the physical key
-     * is actually down, for example, if a screen is open.
-     * <p>
-     * Even though this is a private method, it is retained in case an Epic Fight addon
-     * accesses it by bypassing Java private access modifier restriction.
-     */
-	@SuppressWarnings({"JavadocReference", "DeprecatedIsStillUsed"})
+    /// Checks whether the key is down, also reading the physical key so it stays `true` while a screen is open.
+    ///
+    /// @deprecated Use [InputManager#isActionActive] for Epic Fight actions, which also supports controllers,
+    /// or [KeyMapping#isDown] for keybinds of other mods.
+	@SuppressWarnings("DeprecatedIsStillUsed")
     @Deprecated(forRemoval = true)
     public static boolean isKeyDown(KeyMapping key) {
-		if (key.getKey().getType() == InputConstants.Type.KEYSYM) {
+		if (key.isUnbound()) {
+			return key.isDown();
+		} else if (key.getKey().getType() == InputConstants.Type.KEYSYM) {
 			return key.isDown() || GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), key.getKey().getValue()) > 0;
 		} else if(key.getKey().getType() == InputConstants.Type.MOUSE) {
 			return key.isDown() || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), key.getKey().getValue()) > 0;
