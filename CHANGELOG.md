@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Datapack item files can now set `swing_sound`, `hit_sound` and `hit_particle` for weapons, like on 1.21.1.
+
 ### Changed
 - The red outline on the targeted entity is now off by default. It can be turned on in the graphics settings.
 

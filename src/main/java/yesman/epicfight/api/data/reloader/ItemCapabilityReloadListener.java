@@ -16,12 +16,14 @@ import com.google.gson.JsonElement;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -40,6 +42,7 @@ import yesman.epicfight.data.conditions.EpicFightConditions;
 import yesman.epicfight.gameasset.ColliderPreset;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.server.SPDatapackSync;
+import yesman.epicfight.particle.HitParticleType;
 import yesman.epicfight.world.capabilities.item.ArmorCapability;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.Style;
@@ -195,16 +198,59 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 				}
 			}
 			
-			if (builder instanceof WeaponCapability.Builder weaponBuilder && tag.contains("custom_tags")) {
-                for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                    weaponBuilder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
-                }
-            }
+			if (builder instanceof WeaponCapability.Builder weaponBuilder) {
+				deserializeHitEffects(item, tag, weaponBuilder);
+				
+				if (tag.contains("custom_tags")) {
+					for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
+						weaponBuilder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
+					}
+				}
+			}
 			
 			capability = builder.build();
 		}
 		
 		return capability;
+	}
+	
+	private static void deserializeHitEffects(Item item, CompoundTag tag, WeaponCapability.Builder builder) {
+		if (tag.contains("hit_particle")) {
+			ResourceLocation particleId = ResourceLocation.tryParse(tag.getString("hit_particle"));
+			ParticleType<?> particleType = particleId == null ? null : ForgeRegistries.PARTICLE_TYPES.getValue(particleId);
+			
+			if (particleType instanceof HitParticleType hitParticleType) {
+				builder.hitParticle(hitParticleType);
+			} else {
+				EpicFightMod.LOGGER.warn("Can't find a hit particle type " + tag.getString("hit_particle") + " in " + item);
+			}
+		}
+		
+		if (tag.contains("swing_sound")) {
+			SoundEvent sound = getSound(tag.getString("swing_sound"));
+			
+			if (sound == null) {
+				EpicFightMod.LOGGER.warn("Can't find a swing sound " + tag.getString("swing_sound") + " in " + item);
+			} else {
+				builder.swingSound(sound);
+			}
+		}
+		
+		if (tag.contains("hit_sound")) {
+			SoundEvent sound = getSound(tag.getString("hit_sound"));
+			
+			if (sound == null) {
+				EpicFightMod.LOGGER.warn("Can't find a hit sound " + tag.getString("hit_sound") + " in " + item);
+			} else {
+				builder.hitSound(sound);
+			}
+		}
+	}
+	
+	@Nullable
+	private static SoundEvent getSound(String soundName) {
+		ResourceLocation soundId = ResourceLocation.tryParse(soundName);
+		return soundId == null ? null : ForgeRegistries.SOUND_EVENTS.getValue(soundId);
 	}
 	
 	private static Map<Attribute, AttributeModifier> deserializeAttributes(CompoundTag tag) {
