@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed exported animations being twice the size in the datapack editor (#2321).
 - Fixed datapack mob patches losing their attacks after /reload in singleplayer.
 - Fixed datapack weapons with capital letters or broken weapon types stopping the server.
+- Fixed a missing sound in a datapack weapon type turning the weapon into fists.
 - Fixed weapon stats not updating when a shield is put in the offhand.
 - Fixed attacks losing the height they gain while blending in (#2322).
 - Fixed the player turning when right clicking while looking down in the TPS camera (#2325).
