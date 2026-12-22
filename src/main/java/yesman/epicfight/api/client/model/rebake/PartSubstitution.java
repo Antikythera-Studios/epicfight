@@ -12,7 +12,6 @@ import yesman.epicfight.api.client.model.MeshPart;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.client.model.VertexBuilder;
 import yesman.epicfight.api.client.model.Meshes;
-import yesman.epicfight.main.EpicFightMod;
 
 public final class PartSubstitution {
 	private static final String[] BASE_PARTS = { "head", "torso", "rightArm", "leftArm", "rightLeg", "leftLeg" };
@@ -182,6 +181,28 @@ public final class PartSubstitution {
 		return body != null ? body : Meshes.BIPED.get();
 	}
 
+	/// Returns the height of the waist if this is a box that wraps the torso like a coat and hangs below it, or NaN.
+	static float waistOfCoat(RawMesh piece, @Nullable TemplateRig rig) {
+		SkinnedMesh body = bodyOf(rig);
+
+		if (body == null || piece.groups().size() != 1 || !body.hasPart("torso")) {
+			return Float.NaN;
+		}
+
+		Bounds torso = boundsOfPart(body, "torso");
+		Bounds box = boundsOfGroup(piece, piece.groups().get(0));
+
+		if (torso == null || !fillsItsBounds(piece, piece.groups().get(0), box) || box.min[LIMB_AXIS] >= torso.min[LIMB_AXIS]) {
+			return Float.NaN;
+		}
+
+		float waist = torso.min[LIMB_AXIS];
+		box.min[LIMB_AXIS] = waist;
+		float inflation = torso.inflationTo(box);
+
+		return inflation >= -CONGRUENCE_TOLERANCE && inflation <= MAX_INFLATION ? waist : Float.NaN;
+	}
+
 	public static Result substitute(RawMesh captured, TemplateRig rig, int jointCount, @Nullable TextureCoverage coverage) {
 		SkinnedMesh body;
 
@@ -199,7 +220,6 @@ public final class PartSubstitution {
 
 		for (String name : BASE_PARTS) {
 			if (!body.hasPart(name)) {
-
 				return null;
 			}
 
@@ -227,7 +247,6 @@ public final class PartSubstitution {
 			float inflation = 0.0F;
 
 			if (!fillsItsBounds(captured, group, box)) {
-
 				return null;
 			}
 
@@ -248,7 +267,6 @@ public final class PartSubstitution {
 				for (String name : BASE_PARTS) {
 					why.append(String.format("%s d=%.4f  ", name, bodyBounds.get(name).inflationTo(box)));
 				}
-
 
 				return null;
 			}
@@ -275,7 +293,6 @@ public final class PartSubstitution {
 				}
 			}
 
-
 			if (holdRigidIfItNeverReachesTheBend(out, dense, before, out.vertexCount(), coverage, group.name, jointCount)) {
 				heldRigid.add(group.name);
 			}
@@ -285,7 +302,6 @@ public final class PartSubstitution {
 
 			if (got[0] < want[0] - UV_TOLERANCE || got[1] > want[1] + UV_TOLERANCE
 					|| got[2] < want[2] - UV_TOLERANCE || got[3] > want[3] + UV_TOLERANCE) {
-
 				return null;
 			}
 
@@ -416,6 +432,7 @@ public final class PartSubstitution {
 		RawMesh.Group group = out.beginGroup(source.name);
 		group.texture = source.texture;
 		group.renderType = source.renderType;
+		group.untrimmed = source.untrimmed;
 		group.liveTransform = source.liveTransform;
 		int[] triangle = new int[3];
 
@@ -691,9 +708,7 @@ public final class PartSubstitution {
 				}
 			}
 
-
 			if (worst * 64.0F > MAX_UV_ERROR_TEXELS) {
-
 				return null;
 			}
 
@@ -843,7 +858,6 @@ public final class PartSubstitution {
 			dense.set(v, rigid);
 		}
 
-
 		return true;
 	}
 
@@ -858,5 +872,4 @@ public final class PartSubstitution {
 
 		return best;
 	}
-
 }

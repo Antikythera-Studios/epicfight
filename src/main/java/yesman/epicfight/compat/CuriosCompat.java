@@ -16,30 +16,27 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
-import top.theillusivec4.curios.api.client.ICurioRenderer.HumanoidRender;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 import top.theillusivec4.curios.client.render.CuriosLayer;
 import yesman.epicfight.api.client.forgeevent.PatchedRenderersEvent;
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 import top.theillusivec4.curios.api.client.ICurioRenderer;
 import yesman.epicfight.api.client.model.SkinnedMesh;
-import yesman.epicfight.api.client.model.rebake.ModelRebaker;
-import yesman.epicfight.api.client.model.rebake.RebakedMesh;
-import yesman.epicfight.api.client.model.rebake.LayerAttachment;
+import yesman.epicfight.api.client.model.rebake.ArmorRebaker;
 import yesman.epicfight.api.client.model.rebake.WornRebaker;
 import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
 import yesman.epicfight.api.client.model.rebake.VanillaPoseSync;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
-import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.renderer.patched.entity.PatchedLivingEntityRenderer;
 import yesman.epicfight.client.renderer.patched.layer.ModelRenderLayer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
@@ -54,11 +51,8 @@ public class CuriosCompat implements ICompatModule {
 		eventBus.<PatchedRenderersEvent.Modify>addListener((event) -> {
 			if (event.get(EntityType.PLAYER) instanceof PatchedLivingEntityRenderer patchedlivingrenderer) {
 				patchedlivingrenderer.addPatchedLayerAlways(CuriosLayer.class, new PatchedCuriosLayerRenderer());
-			} else {
 			}
 		});
-		
-		eventBus.<EntityRenderersEvent.AddLayers>addListener((event) -> PatchedCuriosLayerRenderer.clearCache());
 	}
 	
 	@OnlyIn(Dist.CLIENT)
@@ -78,13 +72,6 @@ public class CuriosCompat implements ICompatModule {
 	public static class PatchedCuriosLayerRenderer extends ModelRenderLayer<LivingEntity, LivingEntityPatch<LivingEntity>, EntityModel<LivingEntity>, CuriosLayer<LivingEntity, EntityModel<LivingEntity>>, SkinnedMesh> {
 		public PatchedCuriosLayerRenderer() {
 			super(null);
-		}
-		
-
-		static void clearCache() {
-			ModelRebaker.clear();
-			LayerAttachment.clear();
-			WornRebaker.clear();
 		}
 		
 		@Override
@@ -148,32 +135,6 @@ public class CuriosCompat implements ICompatModule {
 				return;
 			}
 			
-			if (curioRenderer instanceof HumanoidRender humanoidRenderer && !ClientEngine.getInstance().isVanillaModelDebuggingMode()) {
-				HumanoidModel<LivingEntity> curioModel = humanoidRenderer.getModel(stack, slotContext);
-				ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-				
-				if (curioModel != null && itemId != null) {
-					RebakedMesh mesh = ModelRebaker.bakeHumanoid("curio/" + itemId, curioModel);
-					
-					if (mesh != null) {
-						mesh.initialize();
-						mesh.bindAnimationSource(curioModel);
-						mesh.draw(
-							  poseStack
-							, buffers
-							, RenderType.entityCutoutNoCull(humanoidRenderer.getModelTexture(stack, slotContext))
-							, packedLight
-							, 1.0F, 1.0F, 1.0F, 1.0F
-							, OverlayTexture.NO_OVERLAY
-							, entitypatch.getArmature()
-							, poses
-						);
-						
-						return;
-					}
-				}
-			}
-			
 			LivingEntityRenderer<?, ?> parentRenderer = parentRendererFor(livingEntity);
 			
 			if (parentRenderer == null) {
@@ -185,20 +146,19 @@ public class CuriosCompat implements ICompatModule {
 			if (curioId != null) {
 				String key = WornRebaker.keyed("curio/" + curioId + "#" + slotContext.identifier() + "/" + slotContext.index()
 					+ (slotContext.cosmetic() ? "/cosmetic" : ""),
-					yesman.epicfight.api.client.model.rebake.ArmorRebaker.tintOf(stack));
-				java.util.List<WornRebaker.Baked> baked = WornRebaker.bake(key, livingEntity, entitypatch.getArmature(),
+					ArmorRebaker.tintOf(stack));
+				List<WornRebaker.Baked> baked = WornRebaker.bake(key, livingEntity, entitypatch.getArmature(),
 					(atRest, captureBuffers) -> curioRenderer.render(stack, slotContext, atRest, parentRenderer,
 						captureBuffers, 0, 0.0F, 0.0F, partialTicks, bob, yRot, xRot));
 
 				if (baked != null) {
-					java.util.List<net.minecraft.client.renderer.RenderType> now = WornRebaker.typesNow(key, baked,
+					List<RenderType> now = WornRebaker.typesNow(WornRebaker.wornBy(livingEntity, key), baked,
 						(atRest, probeBuffers) -> curioRenderer.render(stack, slotContext, atRest, parentRenderer,
 							probeBuffers, packedLight, 0.0F, 0.0F, partialTicks, bob, yRot, xRot));
 
 					if (now == null) {
 						return;
 					}
-
 
 					for (int i = 0; i < baked.size(); i++) {
 						WornRebaker.Baked pass = baked.get(i);

@@ -8,7 +8,13 @@ import javax.annotation.Nullable;
 import com.google.common.collect.Lists;
 
 import net.minecraft.client.model.Model;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
 public final class ModelSnapshot {
 	private final List<ModelPart> parts = Lists.newArrayList();
@@ -50,7 +56,11 @@ public final class ModelSnapshot {
 		return snapshot.parts.isEmpty() ? null : snapshot;
 	}
 
-	
+	/// Remembers the armor model of an item, because asking for it through Forge changes its pose and visible parts.
+	@Nullable
+	public static ModelSnapshot ofArmor(LivingEntity entity, ItemStack stack, EquipmentSlot slot, net.minecraft.client.model.HumanoidModel<?> defaultModel) {
+		return of(IClientItemExtensions.of(stack).getHumanoidArmorModel(entity, stack, slot, defaultModel));
+	}
 
 	private void record(@Nullable ModelPart part) {
 		if (part == null) {
@@ -68,6 +78,17 @@ public final class ModelSnapshot {
 		}
 	}
 
+	/// Vanilla moves the lower arms of slim players up to the height of the wide ones when it draws them.
+	static PartPose restingPoseOf(net.minecraft.client.model.HumanoidModel<?> model, ModelPart part) {
+		PartPose pose = part.getInitialPose();
+
+		if (model instanceof PlayerModel<?> && (part == model.rightArm || part == model.leftArm)) {
+			return PartPose.offsetAndRotation(pose.x, 2.0F, pose.z, pose.xRot, pose.yRot, pose.zRot);
+		}
+
+		return pose;
+	}
+
 	public static void restToBindPose(net.minecraft.client.model.HumanoidModel<?> model) {
 		model.young = false;
 		model.crouching = false;
@@ -79,7 +100,7 @@ public final class ModelSnapshot {
 		for (ModelPart part : new ModelPart[] { model.head, model.hat, model.body,
 				model.rightArm, model.leftArm, model.rightLeg, model.leftLeg }) {
 			if (part != null) {
-				part.loadPose(part.getInitialPose());
+				part.loadPose(restingPoseOf(model, part));
 			}
 		}
 	}

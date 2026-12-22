@@ -48,6 +48,17 @@ public final class JointNames {
 		return -1;
 	}
 
+	/// Finds the joint that bends the lower half of a limb, or -1 for the head and torso.
+	static int lowerJointOf(Region region) {
+		return switch (region) {
+			case ARM_RIGHT -> HAND_R;
+			case ARM_LEFT -> HAND_L;
+			case LEG_RIGHT -> LEG_R;
+			case LEG_LEFT -> LEG_L;
+			default -> -1;
+		};
+	}
+
 	public enum Region {
 		UNKNOWN(ROOT),
 		HEAD_REGION(JointNames.HEAD, JointNames.HEAD),

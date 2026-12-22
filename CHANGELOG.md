@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Weapons that keep their target at a distance with `reach` now have colliders long enough to hit it (#2186).
 - GeckoLib and AzureLib armor that leaves out some faces now shows its own model in battle mode (#2626).
+- Modded armor no longer shows scrambled or missing pieces depending on the order you put it on.
+- Capes and other loose parts of modded armor and trinkets now keep moving in battle mode.
+- Armor now updates right away when its dye, trim or modules change while you wear it.
+- Modded armor now fits both slim and wide players at the same time.
 - Mobs riding a chicken, spider or other mob now chase and attack.
 - Clicking on a text box again now lets you type in it.
 

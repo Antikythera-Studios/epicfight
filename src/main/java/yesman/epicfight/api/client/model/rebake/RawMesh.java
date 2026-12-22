@@ -29,6 +29,9 @@ public final class RawMesh {
 		@Nullable
 		public net.minecraft.client.renderer.RenderType renderType;
 
+		/// Whether the piece keeps its look when the armor has a trim.
+		public boolean untrimmed;
+
 		Group(String name, int firstTriangle, int firstFace) {
 			this.name = name;
 			this.firstTriangle = firstTriangle;
@@ -275,6 +278,7 @@ public final class RawMesh {
 				Group copy = out.beginGroup(group.name);
 				copy.texture = group.texture;
 				copy.renderType = group.renderType;
+				copy.untrimmed = group.untrimmed;
 				copy.liveTransform = group.liveTransform;
 
 				for (int f = group.firstFace; f < group.firstFace + group.faceCount; f++) {
@@ -308,6 +312,7 @@ public final class RawMesh {
 			Group copy = out.beginGroup(group.name);
 			copy.texture = group.texture;
 			copy.renderType = group.renderType;
+			copy.untrimmed = group.untrimmed;
 			copy.liveTransform = group.liveTransform;
 
 			for (int f = group.firstFace; f < group.firstFace + group.faceCount; f++) {
@@ -433,6 +438,7 @@ public final class RawMesh {
 				Group copy = out.beginGroup(bucket.getKey());
 				copy.texture = group.texture;
 				copy.renderType = group.renderType;
+				copy.untrimmed = group.untrimmed;
 				copy.liveTransform = group.liveTransform;
 
 				for (int i = 0; i < bucket.getValue().size(); i++) {
@@ -469,6 +475,7 @@ public final class RawMesh {
 			copy.liveTransform = group.liveTransform;
 			copy.texture = group.texture;
 			copy.renderType = group.renderType;
+			copy.untrimmed = group.untrimmed;
 
 			float step = g < stepPerGroup.length ? stepPerGroup[g] : 0.0F;
 

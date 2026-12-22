@@ -16,26 +16,32 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.model.Armature;
-import yesman.epicfight.main.EpicFightMod;
 
 public final class WornRebaker {
-	private static final Map<String, java.util.List<Baked>> CACHE = Maps.newHashMap();
+	private static final Map<String, Wearer> WEARERS = Maps.newHashMap();
+	private static final Map<String, java.util.List<Baked>> MESHES = Maps.newHashMap();
 	private static final Set<String> UNSUITABLE = Sets.newHashSet();
 
 	private static final Map<String, Long> QUIET = Maps.newHashMap();
 
-	private static final Set<String> DRAWS_ITSELF = Sets.newHashSet();
+	private static final long LOOK_AGAIN_INTERVAL_MS = 100L;
 
-	private static final Map<String, Integer> SHAPE_WHEN_BAKED = Maps.newHashMap();
+	private static final long REPAINT_INTERVAL_MS = 2000L;
 
-	private static final Map<String, Long> LOOK_AGAIN_AT = Maps.newHashMap();
+	private static final long SETTLED_AFTER_MS = 300L;
 
-	private static final long LOOK_AGAIN_INTERVAL_MS = 2000L;
+	/// How long a layer that keeps moving, like a cape, has to hold still before it is baked again.
+	private static final long RESTED_AFTER_MS = 10000L;
 
 	private static final long QUIET_RETRY_MS = 500L;
+
+	private static final long FORGET_AFTER_MS = 60000L;
+
+	private static final int RESTLESS = 3;
 
 	private static final float SEPARATE_OBJECT_SHARE = 0.25F;
 
@@ -43,115 +49,193 @@ public final class WornRebaker {
 
 	private static final float PROBE_MOVED = 0.1F;
 
+	private static long forgetAt;
+
 	private WornRebaker() {
 	}
 
 	public record Baked(RebakedMesh mesh, net.minecraft.client.renderer.RenderType renderType) {
 	}
 
-	public static void clear() {
-		CACHE.clear();
-		UNSUITABLE.clear();
-		QUIET.clear();
-		DRAWS_ITSELF.clear();
-		SHAPE_WHEN_BAKED.clear();
-		LOOK_AGAIN_AT.clear();
-		DREW_NOTHING.clear();
-		WONT_SAY.clear();
-		MOVED_ONCE.clear();
+	/// What a layer last drew on one entity.
+	private static final class Wearer {
+		private java.util.List<Baked> baked;
+		private int shape;
+		private int look;
+		private int changesInARow;
+		private int repaints;
+		private long movedAt;
+		private long lookAgainAt;
+		private long repaintAt;
+		private long seenAt;
+
+		/// Returns null while the layer moves, so it draws itself.
+		@Nullable
+		private java.util.List<Baked> current() {
+			return this.movedAt == 0L ? this.baked : null;
+		}
 	}
 
+	public static void clear() {
+		MESHES.values().forEach(WornRebaker::destroy);
+		MESHES.clear();
+		WEARERS.clear();
+		UNSUITABLE.clear();
+		QUIET.clear();
+		DREW_NOTHING.clear();
+		WONT_SAY.clear();
+	}
+
+	private static void destroy(java.util.List<Baked> baked) {
+		baked.forEach(pass -> pass.mesh().destroy());
+	}
+
+	/// Returns a key that keeps apart what a layer draws on different entities.
+	public static String wornBy(LivingEntity entity, String key) {
+		return key + "|" + entity.getId();
+	}
+
+	/// Returns the meshes for what a layer draws on this entity, or null if the layer has to draw itself.
 	@Nullable
 	public static java.util.List<Baked> bake(String rawKey, LivingEntity entity, Armature armature, LayerAttachment.AtRest render) {
 		boolean slim = TemplateRig.isSlim(entity);
 		String key = slim ? rawKey + "#slim" : rawKey;
-		if (DRAWS_ITSELF.contains(key)) {
+
+		if (UNSUITABLE.contains(key)) {
 			return null;
 		}
 
 		long now = System.currentTimeMillis();
-		java.util.List<Baked> cached = CACHE.get(key);
+		String wearerKey = wornBy(entity, key);
+		Wearer wearer = WEARERS.get(wearerKey);
 
-		if (cached != null) {
-			return stillTheSameShape(key, entity, armature, render, now) ? cached : null;
-		}
+		if (wearer != null) {
+			wearer.seenAt = now;
 
-		if (skipFor(key, now)) {
+			if (now < wearer.lookAgainAt) {
+				return wearer.current();
+			}
+
+			wearer.lookAgainAt = now + LOOK_AGAIN_INTERVAL_MS;
+		} else if (now < QUIET.getOrDefault(wearerKey, 0L)) {
 			return null;
 		}
 
 		EntityRenderer<?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
-		boolean[] drewNothing = new boolean[1];
-		java.util.List<Baked> baked = renderer instanceof LivingEntityRenderer<?, ?> living
-			&& living.getModel() instanceof HumanoidModel<?> humanoid
-				? bakeWith(key, humanoid, armature, render, drewNothing, slim) : null;
 
-		if (baked == null || baked.isEmpty()) {
-			remember(key, drewNothing[0], now);
+		if (!(renderer instanceof LivingEntityRenderer<?, ?> living) || !(living.getModel() instanceof HumanoidModel<?> humanoid)) {
+			UNSUITABLE.add(key);
 
 			return null;
 		}
 
-		QUIET.remove(key);
-		CACHE.put(key, baked);
-		LOOK_AGAIN_AT.put(key, now + LOOK_AGAIN_INTERVAL_MS);
+		RawMesh drawn = captureAtRest(humanoid, armature, render);
+
+		if (drawn == null || drawn.isEmpty()) {
+			if (wearer != null) {
+				return wearer.current();
+			}
+
+			if (drawn == null) {
+				UNSUITABLE.add(key);
+			} else {
+				QUIET.put(wearerKey, now + QUIET_RETRY_MS);
+			}
+
+			return null;
+		}
+
+		int shape = shapeSignature(drawn);
+		int painted = lookSignature(drawn, shape);
+
+		if (wearer != null) {
+			if (wearer.shape != shape) {
+				wearer.shape = shape;
+				wearer.movedAt = now;
+				wearer.changesInARow++;
+
+				return null;
+			}
+
+			if (wearer.movedAt != 0L) {
+				if (now - wearer.movedAt < (wearer.changesInARow >= RESTLESS ? RESTED_AFTER_MS : SETTLED_AFTER_MS)) {
+					return null;
+				}
+			} else if (wearer.look == painted) {
+				wearer.repaints = 0;
+
+				return wearer.baked;
+			} else if (now < wearer.repaintAt || wearer.repaints >= RESTLESS) {
+				// A layer that never stops changing its colors would be baked over and over
+				return wearer.baked;
+			} else {
+				wearer.repaints++;
+			}
+		}
+
+		String look = key + "~" + painted;
+		java.util.List<Baked> baked = MESHES.get(look);
+
+		if (baked == null) {
+			boolean[] drewNothing = new boolean[1];
+			baked = bakeWith(key, humanoid, armature, render, drewNothing, slim);
+
+			if (baked == null || baked.isEmpty()) {
+				WEARERS.remove(wearerKey);
+
+				if (drewNothing[0]) {
+					QUIET.put(wearerKey, now + QUIET_RETRY_MS);
+				} else {
+					UNSUITABLE.add(key);
+				}
+
+				return null;
+			}
+
+			MESHES.put(look, baked);
+		}
+
+		if (wearer == null) {
+			forgetUnseen(now);
+			wearer = new Wearer();
+			wearer.lookAgainAt = now + LOOK_AGAIN_INTERVAL_MS;
+			wearer.seenAt = now;
+			WEARERS.put(wearerKey, wearer);
+		}
+
+		wearer.baked = baked;
+		wearer.movedAt = 0L;
+		wearer.changesInARow = 0;
+		wearer.repaintAt = now + REPAINT_INTERVAL_MS;
+		wearer.shape = shape;
+		wearer.look = painted;
 
 		return baked;
 	}
 
-	private static boolean stillTheSameShape(String key, LivingEntity entity, Armature armature,
-			LayerAttachment.AtRest render, long now) {
-		Long lookAgainAt = LOOK_AGAIN_AT.get(key);
-
-		if (lookAgainAt == null || now < lookAgainAt) {
-			return true;
+	/// Drops the entities that were not drawn for a while, and the meshes only they used.
+	private static void forgetUnseen(long now) {
+		if (now < forgetAt) {
+			return;
 		}
 
-		LOOK_AGAIN_AT.put(key, now + LOOK_AGAIN_INTERVAL_MS);
+		forgetAt = now + FORGET_AFTER_MS;
+		WEARERS.values().removeIf(wearer -> now - wearer.seenAt > FORGET_AFTER_MS);
+		QUIET.values().removeIf(until -> until < now);
+		DREW_NOTHING.clear();
+		WONT_SAY.clear();
 
-		EntityRenderer<?> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+		Set<java.util.List<Baked>> used = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<> ());
+		WEARERS.values().forEach(wearer -> used.add(wearer.baked));
+		MESHES.values().removeIf(baked -> {
+			if (used.contains(baked)) {
+				return false;
+			}
 
-		if (!(renderer instanceof LivingEntityRenderer<?, ?> living)
-				|| !(living.getModel() instanceof HumanoidModel<?> humanoid)) {
-			return true;
-		}
-
-		RawMesh now2 = captureAtRest(humanoid, armature, render);
-
-		if (now2 == null || now2.isEmpty()) {
-			return true;
-		}
-
-		Integer wasShaped = SHAPE_WHEN_BAKED.get(key);
-		int isShaped = shapeSignature(now2);
-
-		if (wasShaped == null) {
-			SHAPE_WHEN_BAKED.put(key, isShaped);
+			destroy(baked);
 
 			return true;
-		}
-
-		if (wasShaped == isShaped) {
-			MOVED_ONCE.remove(key);
-
-			return true;
-		}
-
-		if (MOVED_ONCE.add(key)) {
-			CACHE.remove(key);
-			SHAPE_WHEN_BAKED.remove(key);
-			LOOK_AGAIN_AT.remove(key);
-
-			return false;
-		}
-
-		CACHE.remove(key);
-		SHAPE_WHEN_BAKED.remove(key);
-		LOOK_AGAIN_AT.remove(key);
-		MOVED_ONCE.remove(key);
-		DRAWS_ITSELF.add(key);
-
-		return false;
+		});
 	}
 
 	static net.minecraft.client.renderer.RenderType asEntityFormat(net.minecraft.client.renderer.RenderType type) {
@@ -170,10 +254,8 @@ public final class WornRebaker {
 			? net.minecraft.client.renderer.RenderType.entityTranslucentCull(sheet)
 			: net.minecraft.client.renderer.RenderType.entityCutoutNoCull(sheet);
 
-
 		return entity;
 	}
-
 
 	static int shapeSignature(RawMesh mesh) {
 		int signature = mesh.vertexCount();
@@ -187,12 +269,39 @@ public final class WornRebaker {
 		return signature;
 	}
 
-	@Nullable
+	/// Tells apart draws of the same shape with other textures or colors.
+	static int lookSignature(RawMesh mesh, int shape) {
+		int signature = shape;
+
+		for (int v = 0; v < mesh.vertexCount(); v++) {
+			signature = signature * 31 + Float.floatToIntBits(mesh.u(v));
+			signature = signature * 31 + Float.floatToIntBits(mesh.v(v));
+			signature = signature * 31 + Float.floatToIntBits(mesh.red(v) + mesh.green(v) * 3.0F + mesh.blue(v) * 7.0F + mesh.alpha(v) * 13.0F);
+		}
+
+		for (RawMesh.Group group : mesh.groups()) {
+			signature = signature * 31 + java.util.Objects.hashCode(group.texture);
+			signature = signature * 31 + group.triangleCount;
+		}
+
+		return signature;
+	}
+
+	/// Tells apart draws with other parts or textures, but not other colors or texture coordinates.
+	static int partsSignature(RawMesh mesh) {
+		int signature = mesh.vertexCount();
+
+		for (RawMesh.Group group : mesh.groups()) {
+			signature = signature * 31 + java.util.Objects.hashCode(group.texture);
+			signature = signature * 31 + group.triangleCount;
+		}
+
+		return signature;
+	}
+
 	private static final int GONE_FOR_GOOD = 3;
 
 	private static final java.util.Map<String, Integer> DREW_NOTHING = com.google.common.collect.Maps.newHashMap();
-
-	private static final java.util.Set<String> MOVED_ONCE = com.google.common.collect.Sets.newHashSet();
 
 	private static final java.util.Set<String> WONT_SAY = com.google.common.collect.Sets.newHashSet();
 
@@ -260,7 +369,6 @@ public final class WornRebaker {
 
 					return baked.stream().map(Baked::renderType).map(WornRebaker::asEntityFormat).toList();
 				}
-
 			}
 
 			return null;
@@ -281,13 +389,9 @@ public final class WornRebaker {
 			java.util.List<net.minecraft.client.renderer.RenderType> asked) {
 		net.minecraft.client.renderer.RenderType was = baked.get(index).renderType();
 		ResourceLocation sheet = CapturingVertexConsumer.textureOf(was);
-		int rank = 0;
-
-		for (int i = 0; i < index; i++) {
-			if (java.util.Objects.equals(CapturingVertexConsumer.textureOf(baked.get(i).renderType()), sheet)) {
-				rank++;
-			}
-		}
+		int rank = (int) baked.stream().map(Baked::renderType).distinct()
+			.filter(type -> java.util.Objects.equals(CapturingVertexConsumer.textureOf(type), sheet))
+			.takeWhile(type -> type != was).count();
 
 		java.util.List<net.minecraft.client.renderer.RenderType> onSheet = asked.stream()
 			.filter(type -> java.util.Objects.equals(CapturingVertexConsumer.textureOf(type), sheet)).toList();
@@ -304,24 +408,6 @@ public final class WornRebaker {
 
 	public static String keyed(String base, int tint) {
 		return tint == 0 ? base : base + "/" + Integer.toHexString(tint);
-	}
-
-	static boolean skipFor(String key, long now) {
-		if (UNSUITABLE.contains(key)) {
-			return true;
-		}
-
-		Long quietUntil = QUIET.get(key);
-
-		return quietUntil != null && now < quietUntil;
-	}
-
-	static void remember(String key, boolean drewNothing, long now) {
-		if (drewNothing) {
-			QUIET.put(key, now + QUIET_RETRY_MS);
-		} else {
-			UNSUITABLE.add(key);
-		}
 	}
 
 	@Nullable
@@ -356,7 +442,6 @@ public final class WornRebaker {
 				VanillaPoseSync.pushPartSpace(atRest);
 				render.render(atRest, buffers);
 			} catch (Throwable t) {
-
 				return null;
 			} finally {
 				buffers.finish();
@@ -375,74 +460,70 @@ public final class WornRebaker {
 			java.util.List<Baked> shell = asShell(captured, rig, armature, key);
 
 			if (shell != null) {
-
 				return shell;
 			}
 
 			JointNames.Region[] probed = limbPerVertexByProbing(humanoid, armature, render, captured);
 
 			if (probed == null) {
-
 				return null;
 			}
 
 			float[][] weightOfVertex = bindByPiece(captured, rig, armature, probed);
 
 			if (weightOfVertex == null) {
-
-				return null;
-			}
-
-			if (!changesAnything(weightOfVertex, armature)) {
 				return null;
 			}
 
 			java.util.List<Baked> baked = Lists.newArrayList();
+			java.util.List<Baked> held = Lists.newArrayList();
+			boolean anyBends = false;
 
 			for (net.minecraft.client.renderer.RenderType type : renderTypesOf(captured)) {
 				it.unimi.dsi.fastutil.ints.IntArrayList cameFrom = new it.unimi.dsi.fastutil.ints.IntArrayList();
 				RawMesh subset = subsetFor(captured, type, cameFrom);
-				SkinWeights weights = weightsFor(subset, cameFrom, weightOfVertex, armature.getJointNumber());
 
-				if (subset.isEmpty() || weights == null) {
+				if (subset.isEmpty()) {
 					continue;
 				}
 
-				baked.add(new Baked(MeshAssembler.assemble(subset, weights, "worn", null), type));
+				int[] piece = connectedPieces(subset);
+				Map<Integer, java.util.List<Baked>> bending = bendingPieces(subset, piece, rig, armature, type);
+				anyBends |= !bending.isEmpty();
+				bending.values().forEach(baked::addAll);
+
+				it.unimi.dsi.fastutil.ints.IntArrayList restCameFrom = new it.unimi.dsi.fastutil.ints.IntArrayList();
+				RawMesh rest = bending.isEmpty() ? subset : copyTriangles(subset, t -> !bending.containsKey(piece[t]), restCameFrom);
+
+				if (rest.isEmpty()) {
+					continue;
+				}
+
+				if (!bending.isEmpty()) {
+					restCameFrom.replaceAll((int vertex) -> cameFrom.getInt(vertex));
+				}
+
+				SkinWeights weights = weightsFor(rest, bending.isEmpty() ? cameFrom : restCameFrom, weightOfVertex, armature.getJointNumber());
+
+				if (weights != null) {
+					Baked pass = new Baked(MeshAssembler.assemble(rest, weights, "worn", null), type);
+					baked.add(pass);
+					held.add(pass);
+				}
 			}
 
 			if (baked.isEmpty()) {
 				return null;
 			}
 
-			float lowX = Float.MAX_VALUE, lowY = Float.MAX_VALUE, lowZ = Float.MAX_VALUE;
-			float highX = -Float.MAX_VALUE, highY = -Float.MAX_VALUE, highZ = -Float.MAX_VALUE;
-			java.util.TreeSet<String> bones = new java.util.TreeSet<> ();
+			if (!anyBends && !changesAnything(weightOfVertex, armature)) {
+				destroy(held);
 
-			for (int v = 0; v < captured.vertexCount(); v++) {
-				lowX = Math.min(lowX, captured.px(v)); highX = Math.max(highX, captured.px(v));
-				lowY = Math.min(lowY, captured.py(v)); highY = Math.max(highY, captured.py(v));
-				lowZ = Math.min(lowZ, captured.pz(v)); highZ = Math.max(highZ, captured.pz(v));
-
-				float[] weights = weightOfVertex[v];
-				int strongest = -1;
-
-				for (int joint = 0; weights != null && joint < weights.length; joint++) {
-					if (weights[joint] > 0.0F && (strongest < 0 || weights[joint] > weights[strongest])) {
-						strongest = joint;
-					}
-				}
-
-				if (strongest >= 0) {
-					bones.add(armature.searchJointById(strongest) == null ? String.valueOf(strongest)
-						: armature.searchJointById(strongest).getName());
-				}
+				return null;
 			}
-
 
 			return baked;
 		} catch (Throwable t) {
-
 			return null;
 		}
 	}
@@ -502,7 +583,6 @@ public final class WornRebaker {
 			}
 
 			if (weights == null) {
-
 				return null;
 			}
 
@@ -547,7 +627,6 @@ public final class WornRebaker {
 		RawMesh again = captureAtRest(humanoid, armature, render);
 
 		if (again == null || again.vertexCount() != atRest.vertexCount() || !sameGeometry(atRest, again)) {
-
 			return null;
 		}
 
@@ -672,7 +751,6 @@ public final class WornRebaker {
 					PartSubstitution.Result rebuilt = PartSubstitution.substitute(one, rig, armature.getJointNumber(), coverage);
 
 					if (rebuilt == null) {
-
 						return null;
 					}
 
@@ -687,6 +765,107 @@ public final class WornRebaker {
 		}
 
 		return baked.isEmpty() || !anyBends ? null : baked;
+	}
+
+	/// Rebuilds the pieces that wrap a part of the body, so they bend with it even if the rest of the item can't.
+	private static Map<Integer, java.util.List<Baked>> bendingPieces(RawMesh subset, int[] piece, TemplateRig rig, Armature armature,
+			net.minecraft.client.renderer.RenderType type) {
+		Map<Integer, java.util.List<Baked>> bending = Maps.newLinkedHashMap();
+		TextureCoverage coverage = TextureCoverage.of(firstTextureOf(subset));
+
+		try {
+			for (int id : java.util.Arrays.stream(piece).distinct().toArray()) {
+				RawMesh one = copyTriangles(subset, other -> piece[other] == id, null);
+				Baked shell = bendingShell(one, rig, armature, coverage, type);
+
+				if (shell != null) {
+					bending.put(id, java.util.List.of(shell));
+
+					continue;
+				}
+
+				float waist = PartSubstitution.waistOfCoat(one, rig);
+
+				if (Float.isNaN(waist)) {
+					continue;
+				}
+
+				Baked upper = bendingShell(cutAt(one, waist, true), rig, armature, coverage, type);
+
+				if (upper == null) {
+					continue;
+				}
+
+				RawMesh hem = cutAt(one, waist, false);
+				SkinWeights weights = new SkinWeights(hem.vertexCount());
+				float[] hips = new float[armature.getJointNumber()];
+				hips[JointNames.TORSO] = 1.0F;
+
+				for (int v = 0; v < hem.vertexCount(); v++) {
+					weights.store(v, hips);
+				}
+
+				bending.put(id, java.util.List.of(upper, new Baked(MeshAssembler.assemble(hem, weights, "worn hem", null), type)));
+			}
+		} finally {
+			if (coverage != null) {
+				coverage.close();
+			}
+		}
+
+		return bending;
+	}
+
+	@Nullable
+	private static Baked bendingShell(RawMesh piece, TemplateRig rig, Armature armature, @Nullable TextureCoverage coverage,
+			net.minecraft.client.renderer.RenderType type) {
+		PartSubstitution.Result rebuilt = PartSubstitution.substitute(piece, rig, armature.getJointNumber(), coverage);
+
+		if (rebuilt == null || !bends(rebuilt.weights(), armature.getJointNumber())) {
+			return null;
+		}
+
+		return new Baked(MeshAssembler.assemble(rebuilt.mesh(), rebuilt.weights(), "worn shell", null), type);
+	}
+
+	/// Keeps what is above or below a height, cutting the triangles that cross it.
+	private static RawMesh cutAt(RawMesh mesh, float height, boolean above) {
+		RawMesh into = new RawMesh();
+		into.beginGroup("piece").texture = firstTextureOf(mesh);
+
+		for (int t = 0; t < mesh.triangleCount(); t++) {
+			it.unimi.dsi.fastutil.ints.IntArrayList corners = new it.unimi.dsi.fastutil.ints.IntArrayList();
+
+			for (int corner = 0; corner < 3; corner++) {
+				int from = mesh.triangleVertex(t, corner);
+				int to = mesh.triangleVertex(t, (corner + 1) % 3);
+				float start = above ? mesh.py(from) - height : height - mesh.py(from);
+				float end = above ? mesh.py(to) - height : height - mesh.py(to);
+
+				if (start >= 0.0F) {
+					corners.add(copyBetween(mesh, from, from, 0.0F, into));
+				}
+
+				if (start > 0.0F && end < 0.0F || start < 0.0F && end > 0.0F) {
+					corners.add(copyBetween(mesh, from, to, start / (start - end), into));
+				}
+			}
+
+			for (int corner = 2; corner < corners.size(); corner++) {
+				into.addTriangle(corners.getInt(0), corners.getInt(corner - 1), corners.getInt(corner));
+			}
+		}
+
+		into.finish();
+
+		return into;
+	}
+
+	private static int copyBetween(RawMesh mesh, int from, int to, float across, RawMesh into) {
+		return into.addVertex(Mth.lerp(across, mesh.px(from), mesh.px(to)), Mth.lerp(across, mesh.py(from), mesh.py(to)),
+			Mth.lerp(across, mesh.pz(from), mesh.pz(to)), mesh.nx(from), mesh.ny(from), mesh.nz(from),
+			Mth.lerp(across, mesh.u(from), mesh.u(to)), Mth.lerp(across, mesh.v(from), mesh.v(to)),
+			mesh.red(from), mesh.green(from), mesh.blue(from), mesh.alpha(from), mesh.emissive(from));
 	}
 
 	private static boolean bends(SkinWeights weights, int jointCount) {
@@ -1022,5 +1201,4 @@ public final class WornRebaker {
 
 		return null;
 	}
-
 }

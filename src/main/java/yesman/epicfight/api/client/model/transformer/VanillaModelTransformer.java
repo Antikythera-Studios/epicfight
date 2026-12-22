@@ -160,8 +160,25 @@ public class VanillaModelTransformer extends HumanoidModelTransformer {
 		return SingleGroupVertexBuilder.loadVertexInformation(vertices, indices);
 	}
 	
+	/// Vanilla puts the limbs at their place when it draws, so a model may leave them at the origin.
+	private static PartPose getRootPose(String partName, ModelPart part) {
+		PartPose pose = part.getInitialPose();
+		
+		if (pose.x != 0.0F || pose.y != 0.0F || pose.z != 0.0F) {
+			return pose;
+		}
+		
+		return switch (partName) {
+			case "rightArm" -> PartPose.offsetAndRotation(-5.0F, 2.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "leftArm" -> PartPose.offsetAndRotation(5.0F, 2.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "rightLeg" -> PartPose.offsetAndRotation(-1.9F, 12.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "leftLeg" -> PartPose.offsetAndRotation(1.9F, 12.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			default -> pose;
+		};
+	}
+	
 	private static void bake(PoseStack poseStack, String partName, VanillaModelPartition modelpartition, ModelPart part, List<SingleGroupVertexBuilder> vertices, Map<MeshPartDefinition, IntList> indices, List<String> path, PartTransformer.IndexCounter indexCounter, boolean bindPart) {
-		PartPose initialPose = part.getInitialPose();
+		PartPose initialPose = bindPart ? part.getInitialPose() : getRootPose(partName, part);
 		
 		poseStack.pushPose();
 		poseStack.translate(initialPose.x, initialPose.y, initialPose.z);

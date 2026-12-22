@@ -34,13 +34,13 @@ public final class VanillaPoseSync {
 		ModelPart[] parts = { model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg };
 
 		for (int i = 0; i < parts.length; i++) {
-			applyOne(parts[i], armature, poses, JOINT_FOR_PART[i]);
+			applyOne(model, parts[i], armature, poses, JOINT_FOR_PART[i]);
 		}
 
 		copyPose(model.head, model.hat);
 	}
 
-	private static void applyOne(ModelPart part, Armature armature, OpenMatrix4f[] poses, String jointName) {
+	private static void applyOne(HumanoidModel<?> model, ModelPart part, Armature armature, OpenMatrix4f[] poses, String jointName) {
 		if (part == null || !armature.hasJoint(jointName)) {
 			return;
 		}
@@ -55,13 +55,13 @@ public final class VanillaPoseSync {
 		OpenMatrix4f live = OpenMatrix4f.mul(MODEL_TO_PART, poses[id], null);
 		live = OpenMatrix4f.mul(live, joint.getToOrigin(), null);
 		live = OpenMatrix4f.mul(live, MODEL_TO_PART, null);
-		live = OpenMatrix4f.mul(live, bindOf(part), null);
+		live = OpenMatrix4f.mul(live, bindOf(model, part), null);
 
 		decomposeInto(live, part);
 	}
 
-	private static OpenMatrix4f bindOf(ModelPart part) {
-		PartPose bind = part.getInitialPose();
+	private static OpenMatrix4f bindOf(HumanoidModel<?> model, ModelPart part) {
+		PartPose bind = ModelSnapshot.restingPoseOf(model, part);
 		OpenMatrix4f matrix = new OpenMatrix4f();
 		matrix.setIdentity();
 

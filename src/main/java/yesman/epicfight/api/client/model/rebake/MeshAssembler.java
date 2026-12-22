@@ -56,6 +56,7 @@ public final class MeshAssembler {
 		Map<String, Region> regions = Maps.newHashMap();
 		Map<String, net.minecraft.resources.ResourceLocation> textures = Maps.newLinkedHashMap();
 		Map<String, net.minecraft.client.renderer.RenderType> renderTypes = Maps.newLinkedHashMap();
+		Set<String> untrimmed = new java.util.HashSet<>();
 		Set<String> usedNames = Sets.newHashSet();
 
 		for (RawMesh.Group group : mesh.groups()) {
@@ -83,6 +84,10 @@ public final class MeshAssembler {
 			if (group.renderType != null) {
 				renderTypes.put(name, group.renderType);
 			}
+
+			if (group.untrimmed) {
+				untrimmed.add(name);
+			}
 		}
 
 		RebakedMesh result = new RebakedMesh(arrayMap, partBuilders, null, renderProperties);
@@ -93,6 +98,7 @@ public final class MeshAssembler {
 		regions.forEach(result::putRegion);
 		textures.forEach(result::putTexture);
 		renderTypes.forEach(result::putRenderType);
+		result.setUntrimmed(untrimmed);
 		result.setProvenance(provenance);
 
 		return result;

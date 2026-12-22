@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
@@ -42,10 +43,13 @@ import yesman.epicfight.api.client.forgeevent.AnimatedArmorTextureEvent;
 import yesman.epicfight.api.client.model.Mesh.DrawingFunction;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.client.model.Meshes;
+import yesman.epicfight.api.client.model.rebake.ArmorLook;
 import yesman.epicfight.api.client.model.rebake.ArmorRebaker;
 import yesman.epicfight.api.client.model.rebake.BodyDeformation;
 import yesman.epicfight.api.client.model.rebake.JointNames;
+import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
 import yesman.epicfight.api.client.model.rebake.RebakedMesh;
+import yesman.epicfight.api.client.model.rebake.TemplateRig;
 import yesman.epicfight.api.exception.AssetLoadingException;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -58,13 +62,12 @@ import yesman.epicfight.mixin.client.MixinHumanoidArmorLayer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends HumanoidModel<E>, AM extends HumanoidMesh> extends ModelRenderLayer<E, T, M, HumanoidArmorLayer<E, M, M>, AM> {
-	private record ArmorKey(ResourceLocation item, EquipmentSlot slot, int tint, String layer, int shape,
-			String sheet) {
+	private record ArmorKey(ResourceLocation item, EquipmentSlot slot, int tint, boolean slim, String layer, int shape, String sheet, int look) {
 	}
 
 	/// An armor piece prepared by renderPiece, with a texture if renderLayer still has to draw it.
 	private record ArmorPiece(MultiBufferSource buffer, SkinnedMesh mesh, float r, float g, float b, @Nullable ResourceLocation texture,
-			@Nullable ResourceLocation overlay, @Nullable yesman.epicfight.api.client.model.rebake.ModelSnapshot snapshot) {
+			@Nullable ResourceLocation overlay, @Nullable ModelSnapshot snapshot) {
 	}
 	
 	private static String layerNameOf(@Nullable net.minecraft.client.renderer.entity.layers.RenderLayer<?, ?> layer) {
@@ -76,6 +79,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	};
 	
 	private static final Map<ArmorKey, SkinnedMesh> ARMOR_MODELS = new HashMap<> ();
+	private static final Map<ResourceLocation, SkinnedMesh> ASSIGNED_MODELS = new HashMap<> ();
 	private static final Map<String, ResourceLocation> EPICFIGHT_OVERRIDING_TEXTURES = new HashMap<> ();
 
 	private static final Map<ResourceLocation, Boolean> HAND_RIGGED = new HashMap<> ();
@@ -91,9 +95,20 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 		});
 		
 		ARMOR_MODELS.clear();
+		ASSIGNED_MODELS.values().forEach(SkinnedMesh::destroy);
+		ASSIGNED_MODELS.clear();
 		EPICFIGHT_OVERRIDING_TEXTURES.clear();
 		HAND_RIGGED.clear();
 		ArmorRebaker.clear();
+	}
+	
+	/// Assigns a mesh to an item, which is used instead of a rebaked one until the models are reloaded.
+	public static void putModel(ResourceLocation rl, SkinnedMesh skinnedMesh) {
+		SkinnedMesh previous = skinnedMesh == null ? ASSIGNED_MODELS.remove(rl) : ASSIGNED_MODELS.put(rl, skinnedMesh);
+		
+		if (previous != null && previous != skinnedMesh) {
+			previous.destroy();
+		}
 	}
 	
 	public static void putModel(ResourceLocation rl, EquipmentSlot slot, int tint, SkinnedMesh skinnedMesh) {
@@ -101,7 +116,10 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	}
 
 	public static void putModel(ResourceLocation rl, EquipmentSlot slot, int tint, String layer, int shape, String sheet, SkinnedMesh skinnedMesh) {
-		ArmorKey key = new ArmorKey(rl, slot, tint, layer, shape, sheet);
+		putModel(new ArmorKey(rl, slot, tint, false, layer, shape, sheet, 0), skinnedMesh);
+	}
+	
+	private static void putModel(ArmorKey key, SkinnedMesh skinnedMesh) {
 		SkinnedMesh previous = ARMOR_MODELS.put(key, skinnedMesh);
 		
 		if (previous != null && previous != skinnedMesh) {
@@ -120,6 +138,12 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 		
 		if (key == null) {
 			return null;
+		}
+		
+		SkinnedMesh assigned = ASSIGNED_MODELS.get(key);
+		
+		if (assigned != null) {
+			return assigned;
 		}
 
 		for (Map.Entry<ArmorKey, SkinnedMesh> entry : ARMOR_MODELS.entrySet()) {
@@ -186,7 +210,15 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	private void renderTrim(PoseStack poseStack, MultiBufferSource multiBufferSource, int packedLight, SkinnedMesh model, Armature armature, ArmorMaterial armorMaterial, ArmorTrim armorTrim, EquipmentSlot slot, OpenMatrix4f[] poses) {
 		TextureAtlasSprite textureatlassprite = this.armorTrimAtlas.getSprite(innerModel(slot) ? armorTrim.innerTexture(armorMaterial) : armorTrim.outerTexture(armorMaterial));
 		VertexConsumer vertexConsumer = textureatlassprite.wrap(multiBufferSource.getBuffer(EpicFightRenderTypes.getTriangulated(Sheets.armorTrimsSheet())));
-		model.drawPosed(poseStack, vertexConsumer, DrawingFunction.NEW_ENTITY, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+		boolean[] visibility = model instanceof RebakedMesh rebaked ? rebaked.beginTrim() : null;
+		
+		try {
+			model.drawPosed(poseStack, vertexConsumer, DrawingFunction.NEW_ENTITY, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+		} finally {
+			if (model instanceof RebakedMesh rebaked) {
+				rebaked.endTrim(visibility);
+			}
+		}
 	}
 	
 
@@ -273,21 +305,32 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	private void renderPiece(T entitypatch, E entityliving, HumanoidArmorLayer<E, M, M> vanillaLayer, PoseStack poseStack, MultiBufferSource buf, int packedLight,
 			OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks, EquipmentSlot slot, ItemStack itemstack, ArmorItem armorItem, boolean firstPersonChest) {
 		M defaultModel = vanillaLayer.getArmorModel(slot);
+		MixinHumanoidArmorLayer armorLayer = (MixinHumanoidArmorLayer)vanillaLayer;
+		armorLayer.epicfight$setPartVisibility(defaultModel, slot);
+		ModelSnapshot untouched = ModelSnapshot.ofArmor(entityliving, itemstack, slot, defaultModel);
 		
 		if (itemstack.hasFoil()) {
 			// Mods pick the glint color from the stack passed here
-			((MixinHumanoidArmorLayer)vanillaLayer).epicfight$getArmorModelHook(entityliving, itemstack, slot, defaultModel);
+			armorLayer.epicfight$getArmorModelHook(entityliving, itemstack, slot, defaultModel);
 		}
 		
 		Model armorModel = ForgeHooksClient.getArmorModel(entityliving, itemstack, slot, defaultModel);
+		
+		if (untouched != null) {
+			untouched.restore();
+		}
+		
 		SkinnedMesh armorMesh = this.getArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot);
 		
 		if (armorMesh == null) {
 			return;
 		}
 		
-		yesman.epicfight.api.client.model.rebake.ModelSnapshot snapshot =
-			yesman.epicfight.api.client.model.rebake.ModelSnapshot.of(armorModel);
+		if (armorMesh instanceof RebakedMesh rebaked) {
+			ArmorLook.follow(rebaked, entityliving, itemstack, slot, vanillaLayer, armorModel, partialTicks);
+		}
+		
+		ModelSnapshot snapshot = ModelSnapshot.of(armorModel);
 		
 		driveSourceAnimation(armorModel, entityliving, vanillaLayer, bob, yRot, xRot, partialTicks);
 		
@@ -339,7 +382,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 					drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
 						itemstack, entityliving, slot, defaultModel);
 				}
-			} else if (armorMesh instanceof RebakedMesh rebaked && !rebaked.extraPasses().isEmpty()) {
+			} else if (armorMesh instanceof RebakedMesh rebaked && !rebaked.recordedPasses().isEmpty()) {
 				drawUnrecorded(poseStack, buf, packedLight, rebaked, entitypatch.getArmature(), r, g, b, poses,
 					itemstack, entityliving, slot, defaultModel);
 			} else {
@@ -365,7 +408,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			return;
 		}
 		
-		HumanoidModel<?> wearer = yesman.epicfight.api.client.model.rebake.ArmorRebaker.parentModelOf(vanillaLayer);
+		HumanoidModel<?> wearer = ArmorRebaker.parentModelOf(vanillaLayer);
 		
 		if (wearer != null) {
 			try {
@@ -431,10 +474,16 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			return null;
 		}
 		
-		ArmorKey key = new ArmorKey(registryName, slot,
-			yesman.epicfight.api.client.model.rebake.ArmorRebaker.tintOf(itemstack), layerNameOf(vanillaLayer),
-			yesman.epicfight.api.client.model.rebake.ArmorRebaker.shapeOf(armorModel),
-			yesman.epicfight.api.client.model.rebake.ArmorRebaker.sheetOf(entityliving, itemstack, slot));
+		SkinnedMesh assigned = ASSIGNED_MODELS.get(registryName);
+		
+		if (assigned != null) {
+			return assigned;
+		}
+		
+		int shape = ArmorRebaker.shapeOf(armorModel);
+		int look = ArmorLook.of(entityliving, itemstack, slot, vanillaLayer, armorModel, shape);
+		ArmorKey key = new ArmorKey(registryName, slot, ArmorRebaker.tintOf(itemstack), TemplateRig.isSlim(entityliving), layerNameOf(vanillaLayer),
+			shape, ArmorRebaker.sheetOf(entityliving, itemstack, slot), look);
 		
 		if (!ClientEngine.getInstance().renderEngine.shouldRenderVanillaModel()) {
 			SkinnedMesh cached = ARMOR_MODELS.get(key);
@@ -444,17 +493,15 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			}
 		}
 		
-		Resolved resolved = this.resolveArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot, registryName);
+		Resolved resolved = this.resolveArmorModel(vanillaLayer, defaultModel, armorModel, entityliving, armorItem, itemstack, slot, registryName, look);
 		
 		if (resolved == null) {
 			return null;
 		}
 		
 		if (!resolved.provisional()) {
-			putModel(registryName, slot, yesman.epicfight.api.client.model.rebake.ArmorRebaker.tintOf(itemstack),
-				layerNameOf(vanillaLayer), yesman.epicfight.api.client.model.rebake.ArmorRebaker.shapeOf(armorModel),
-				yesman.epicfight.api.client.model.rebake.ArmorRebaker.sheetOf(entityliving, itemstack, slot),
-				resolved.mesh());
+			ArmorRebaker.forgetUnused(ARMOR_MODELS.values());
+			putModel(key, resolved.mesh());
 		}
 		
 		return resolved.mesh();
@@ -464,7 +511,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	}
 	
 	@Nullable
-	private Resolved resolveArmorModel(HumanoidArmorLayer<E, M, M> vanillaLayer, M defaultModel, Model armorModel, E entityliving, ArmorItem armorItem, ItemStack itemstack, EquipmentSlot slot, ResourceLocation registryName) {
+	private Resolved resolveArmorModel(HumanoidArmorLayer<E, M, M> vanillaLayer, M defaultModel, Model armorModel, E entityliving, ArmorItem armorItem, ItemStack itemstack, EquipmentSlot slot, ResourceLocation registryName, int look) {
 		ResourceManager resourceManager = Minecraft.getInstance().getResourceManager();
 		ResourceLocation handRigged = ResourceLocation.fromNamespaceAndPath(registryName.getNamespace(), "animmodels/armor/" + registryName.getPath() + ".json");
 		
@@ -476,7 +523,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			}
 		}
 		
-		RebakedMesh rebaked = ArmorRebaker.bake(entityliving, itemstack, slot, defaultModel, armorModel, vanillaLayer);
+		RebakedMesh rebaked = ArmorRebaker.bake(entityliving, itemstack, slot, defaultModel, armorModel, vanillaLayer, look);
 		
 		if (rebaked != null) {
 			return new Resolved(rebaked, false);
@@ -564,21 +611,17 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			E entityliving, EquipmentSlot slot, M defaultModel) {
 		boolean[] visibility = rebaked.hasUnrecordedParts() ? rebaked.restrictToUnrecorded() : null;
 		
-		ResourceLocation plainSheet = withEpicFightOverride(getArmorResource(entityliving, itemstack, slot, "overlay"));
-		
 		try {
-			if (rebaked.extraPasses().isEmpty()) {
+			if (rebaked.recordedPasses().isEmpty()) {
 				this.renderArmor(poseStack, buf, packedLight, rebaked, armature, r, g, b,
 					this.getArmorTexture(itemstack, entityliving, rebaked, slot, null, defaultModel), poses);
 				
 				return;
 			}
 			
-			for (net.minecraft.client.renderer.RenderType pass : rebaked.extraPasses()) {
-				boolean dyed = takesTheDye(plainSheet, pass);
-				
-				rebaked.draw(poseStack, buf, pass, packedLight, dyed ? r : 1.0F, dyed ? g : 1.0F,
-					dyed ? b : 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, armature, poses);
+			for (RebakedMesh.Pass pass : rebaked.recordedPasses()) {
+				rebaked.draw(poseStack, buf, pass.renderType(), pass.fullBright() ? LightTexture.FULL_BRIGHT : packedLight, pass.red(), pass.green(), pass.blue(), pass.alpha(),
+					OverlayTexture.NO_OVERLAY, armature, poses);
 			}
 		} finally {
 			if (visibility != null) {

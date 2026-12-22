@@ -14,6 +14,10 @@ import yesman.epicfight.api.client.model.VertexBuilder;
 import yesman.epicfight.api.client.model.rebake.JointNames.Region;
 
 public class RebakedMesh extends SkinnedMesh {
+	/// A render type the whole piece was drawn with, and the color and light it was given.
+	public record Pass(net.minecraft.client.renderer.RenderType renderType, float red, float green, float blue, float alpha, boolean fullBright) {
+	}
+
 	private final Map<String, Region> regions = Maps.newHashMap();
 	private final Map<String, net.minecraft.resources.ResourceLocation> textures = Maps.newLinkedHashMap();
 	private final Map<String, net.minecraft.client.renderer.RenderType> renderTypes = Maps.newLinkedHashMap();
@@ -26,11 +30,20 @@ public class RebakedMesh extends SkinnedMesh {
 	@Nullable
 	private float[] tints;
 	private boolean coloursObserved;
-	private java.util.List<net.minecraft.client.renderer.RenderType> extraPasses = com.google.common.collect.Lists.newArrayList();
+	private java.util.List<Pass> extraPasses = com.google.common.collect.Lists.newArrayList();
 	private boolean directGlint;
+	private boolean drawingTrim;
+	private java.util.Set<String> untrimmed = java.util.Set.of();
+	@Nullable
+	private LiveMotion liveMotion;
+	private long lastDrawnAt = System.currentTimeMillis();
 
 	public RebakedMesh(Map<String, Number[]> arrayMap, Map<MeshPartDefinition, List<VertexBuilder>> partBuilders, @Nullable SkinnedMesh parent, RenderProperties properties) {
 		super(arrayMap, partBuilders, parent, properties);
+	}
+
+	long lastDrawnAt() {
+		return this.lastDrawnAt;
 	}
 
 	void setVertexTints(float[] tints) {
@@ -64,8 +77,9 @@ public class RebakedMesh extends SkinnedMesh {
 			float red, float green, float blue, float alpha, int overlay,
 			@Nullable yesman.epicfight.api.model.Armature armature, yesman.epicfight.api.utils.math.OpenMatrix4f[] poses) {
 		float[] corners = this.binding == null ? null : BodyDeformation.deformedCorners();
+		float[] tints = this.drawingTrim ? null : this.tints;
 
-		if (corners == null && this.tints == null) {
+		if (corners == null && tints == null) {
 			super.drawPosed(poseStack, buffer, drawingFunction, packedLight, red, green, blue, alpha, overlay, armature, poses);
 
 			return;
@@ -79,6 +93,7 @@ public class RebakedMesh extends SkinnedMesh {
 		org.joml.Vector3f direction = new org.joml.Vector3f();
 
 		boolean posesReady = false;
+		yesman.epicfight.api.utils.math.OpenMatrix4f readyFor = null;
 
 		for (Map.Entry<String, ? extends MeshPart> entry : this.getPartEntry()) {
 			MeshPart part = entry.getValue();
@@ -87,13 +102,17 @@ public class RebakedMesh extends SkinnedMesh {
 				continue;
 			}
 
+			yesman.epicfight.api.utils.math.OpenMatrix4f transform = part.getVanillaPartTransform();
+			posesReady &= transform == readyFor;
+			readyFor = transform;
+
 			for (yesman.epicfight.api.client.model.VertexBuilder vertex : part.getVertices()) {
 				if (corners != null && this.binding != null && this.binding.evaluate(vertex.position, corners, point, normal)) {
 					position.set(point[0], point[1], point[2], 1.0F);
 					direction.set(normal[0], normal[1], normal[2]);
 				} else {
 					if (!posesReady) {
-						prepareJointMatrices(armature, poses, part);
+						prepareJointMatrices(armature, poses, transform);
 						posesReady = true;
 					}
 
@@ -111,14 +130,14 @@ public class RebakedMesh extends SkinnedMesh {
 				float va = alpha;
 				int vertexLight = packedLight;
 
-				if (this.tints != null && vertex.position * 5 + 4 < this.tints.length) {
-					vr *= this.tints[vertex.position * 5];
-					vg *= this.tints[vertex.position * 5 + 1];
-					vb *= this.tints[vertex.position * 5 + 2];
+				if (tints != null && vertex.position * 5 + 4 < tints.length) {
+					vr *= tints[vertex.position * 5];
+					vg *= tints[vertex.position * 5 + 1];
+					vb *= tints[vertex.position * 5 + 2];
 
-					va *= this.tints[vertex.position * 5 + 3];
+					va *= tints[vertex.position * 5 + 3];
 
-					if (this.tints[vertex.position * 5 + 4] > 0.5F) {
+					if (tints[vertex.position * 5 + 4] > 0.5F) {
 						vertexLight = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
 					}
 				}
@@ -129,9 +148,8 @@ public class RebakedMesh extends SkinnedMesh {
 		}
 	}
 
-	private static void prepareJointMatrices(@Nullable yesman.epicfight.api.model.Armature armature, yesman.epicfight.api.utils.math.OpenMatrix4f[] poses, MeshPart part) {
-		yesman.epicfight.api.utils.math.OpenMatrix4f transform = part.getVanillaPartTransform();
-
+	private static void prepareJointMatrices(@Nullable yesman.epicfight.api.model.Armature armature, yesman.epicfight.api.utils.math.OpenMatrix4f[] poses,
+			@Nullable yesman.epicfight.api.utils.math.OpenMatrix4f transform) {
 		for (int i = 0; i < poses.length; i++) {
 			yesman.epicfight.client.renderer.shader.compute.ComputeShaderSetup.TOTAL_POSES[i].load(poses[i]);
 
@@ -152,6 +170,8 @@ public class RebakedMesh extends SkinnedMesh {
 			net.minecraft.client.renderer.RenderType renderType, yesman.epicfight.api.client.model.Mesh.DrawingFunction drawingFunction,
 			int packedLight, float red, float green, float blue, float alpha, int overlay,
 			@Nullable yesman.epicfight.api.model.Armature armature, yesman.epicfight.api.utils.math.OpenMatrix4f[] poses) {
+		this.lastDrawnAt = System.currentTimeMillis();
+
 		if (this.tints != null || (this.binding != null && BodyDeformation.deformedCorners() != null)) {
 			this.drawPosed(poseStack, bufferSources.getBuffer(yesman.epicfight.client.renderer.EpicFightRenderTypes.getTriangulated(renderType)),
 				drawingFunction, packedLight, red, green, blue, alpha, overlay, armature, poses);
@@ -164,6 +184,15 @@ public class RebakedMesh extends SkinnedMesh {
 
 	void addLiveSources(java.util.List<LiveSource> sources) {
 		this.liveSources.addAll(sources);
+	}
+
+	void setLiveMotion(@Nullable LiveMotion liveMotion) {
+		this.liveMotion = liveMotion;
+	}
+
+	@Nullable
+	LiveMotion liveMotion() {
+		return this.liveMotion;
 	}
 
 	public void bindAnimationSource(net.minecraft.client.model.HumanoidModel<?> model) {
@@ -196,6 +225,11 @@ public class RebakedMesh extends SkinnedMesh {
 		return !this.renderTypes.isEmpty();
 	}
 
+	/// Whether the renderer of the item was seen drawing, so the piece can be drawn the same way.
+	public boolean hasRecordedPasses() {
+		return this.hasCapturedPasses() || !this.extraPasses.isEmpty();
+	}
+
 	public boolean hasDirectGlint() {
 		return this.directGlint;
 	}
@@ -205,10 +239,15 @@ public class RebakedMesh extends SkinnedMesh {
 	}
 
 	public java.util.List<net.minecraft.client.renderer.RenderType> extraPasses() {
+		return this.extraPasses.stream().map(Pass::renderType).toList();
+	}
+
+	/// The same passes with the color and light they were recorded with.
+	public java.util.List<Pass> recordedPasses() {
 		return this.extraPasses;
 	}
 
-	void setExtraPasses(java.util.List<net.minecraft.client.renderer.RenderType> passes) {
+	void setExtraPasses(java.util.List<Pass> passes) {
 		this.extraPasses = passes;
 	}
 
@@ -241,6 +280,33 @@ public class RebakedMesh extends SkinnedMesh {
 		}
 
 		return flags;
+	}
+
+	void setUntrimmed(java.util.Set<String> untrimmed) {
+		this.untrimmed = untrimmed;
+	}
+
+	/// Hides the pieces that the armor's own renderer draws without a trim, and keeps the dye off the trim.
+	public boolean[] beginTrim() {
+		this.drawingTrim = true;
+		boolean[] saved = new boolean[this.getPartEntry().size()];
+		int i = 0;
+
+		for (Map.Entry<String, ? extends MeshPart> entry : this.getPartEntry()) {
+			MeshPart part = entry.getValue();
+			saved[i++] = part.isHidden();
+
+			if (this.untrimmed.contains(entry.getKey())) {
+				part.setHidden(true);
+			}
+		}
+
+		return saved;
+	}
+
+	public void endTrim(boolean[] saved) {
+		this.drawingTrim = false;
+		this.restoreVisibility(saved);
 	}
 
 	public boolean[] restrictToPass(net.minecraft.client.renderer.RenderType pass) {

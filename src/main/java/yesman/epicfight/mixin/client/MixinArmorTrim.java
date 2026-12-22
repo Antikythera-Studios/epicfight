@@ -17,7 +17,7 @@ public abstract class MixinArmorTrim {
 	@Inject(at = @At("HEAD"), method = "getTrim", cancellable = true)
 	private static void epicfight$getTrim(RegistryAccess registryAccess, ItemStack armor, CallbackInfoReturnable<Optional<ArmorTrim>> callback) {
 		if (ArmorRebaker.isCapturing()) {
-			callback.setReturnValue(Optional.empty());
+			callback.setReturnValue(ArmorRebaker.capturedTrim());
 		}
 	}
 }

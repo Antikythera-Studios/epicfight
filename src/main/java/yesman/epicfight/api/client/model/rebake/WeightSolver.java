@@ -13,7 +13,6 @@ import java.util.List;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import yesman.epicfight.api.client.model.rebake.JointNames.Region;
-import yesman.epicfight.main.EpicFightMod;
 
 public final class WeightSolver {
 	private WeightSolver() {
@@ -254,7 +253,6 @@ public final class WeightSolver {
 				} else if (-dot >= RebakeConfig.MATCH_NORMAL_COS) {
 					anyFlipped = true;
 				}
-
 			}
 
 			if (!anyDirect && !anyFlipped) {
@@ -701,10 +699,6 @@ public final class WeightSolver {
 		}
 
 		return regions;
-	}
-
-	private static String f(float value) {
-		return String.format("%.3f", value);
 	}
 
 	private static long weldKey(float x, float y, float z, Region region) {

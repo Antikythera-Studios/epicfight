@@ -50,7 +50,9 @@ import yesman.epicfight.client.renderer.entity.WitherGhostRenderer;
 import yesman.epicfight.client.renderer.entity.WitherSkeletonMinionRenderer;
 import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
 import yesman.epicfight.api.client.model.rebake.BodyDeformation;
+import yesman.epicfight.api.client.model.rebake.LayerAttachment;
 import yesman.epicfight.api.client.model.rebake.ModelRebaker;
+import yesman.epicfight.api.client.model.rebake.WornRebaker;
 import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.particle.EpicFightParticles;
@@ -116,6 +118,8 @@ public class ClientModBusEvent {
 	public static void addLayersEvent(EntityRenderersEvent.AddLayers event) {
 		WearableItemLayer.clearModels();
 		ModelRebaker.clear();
+		LayerAttachment.clear();
+		WornRebaker.clear();
 		BodyDeformation.invalidateRest();
 		ClientEngine.getInstance().renderEngine.reloadEntityRenderers(event.getContext());
 		SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(ClothSimulatable::invalid);

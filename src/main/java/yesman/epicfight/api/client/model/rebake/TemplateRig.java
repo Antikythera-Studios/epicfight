@@ -4,19 +4,16 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-import com.google.common.collect.Lists;
-
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import yesman.epicfight.api.asset.AssetAccessor;
-import yesman.epicfight.api.client.model.Mesh;
 import yesman.epicfight.api.client.model.MeshPart;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.client.model.VertexBuilder;
 import yesman.epicfight.api.client.model.rebake.JointNames.Region;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
-import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.api.utils.math.Vec3f;
 
 public final class TemplateRig {
 	public static final int MAX_INFLUENCES = 4;
@@ -150,6 +147,12 @@ public final class TemplateRig {
 		return dx * towardUpperX + dy * towardUpperY + dz * towardUpperZ <= 0.0F;
 	}
 
+	/// Where a joint rests on the body, or null without an armature.
+	@Nullable
+	Vec3f restingPlaceOf(int joint) {
+		return this.armature == null ? null : OpenMatrix4f.invert(this.armature.searchJointById(joint).getToOrigin(), null).toTranslationVector();
+	}
+
 	@Nullable
 	public static TemplateRig get(int jointCount) {
 		return get(jointCount, false);
@@ -167,7 +170,6 @@ public final class TemplateRig {
 			TemplateRig built = build(jointCount, slim);
 
 			if (built.triangleCount == 0) {
-
 				return null;
 			}
 
@@ -179,7 +181,6 @@ public final class TemplateRig {
 
 			return built;
 		} catch (Exception e) {
-
 			return null;
 		}
 	}
@@ -392,11 +393,6 @@ public final class TemplateRig {
 		for (int t = 0; t < this.triangleCount; t++) {
 			this.cellTriangles[cursor[cellOf[t]]++] = t;
 		}
-
-	}
-
-	private static String fmt(float value) {
-		return String.format("%.3f", value);
 	}
 
 	private float centroid(int triangle, int axis) {

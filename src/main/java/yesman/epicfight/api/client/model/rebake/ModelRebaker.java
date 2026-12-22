@@ -11,7 +11,6 @@ import com.google.common.collect.Sets;
 import net.minecraft.client.model.HumanoidModel;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.gameasset.Armatures;
-import yesman.epicfight.main.EpicFightMod;
 
 public final class ModelRebaker {
 	private ModelRebaker() {
@@ -89,7 +88,6 @@ public final class ModelRebaker {
 		if (refined == null) {
 			return null;
 		}
-
 
 		RebakedMesh assembled = MeshAssembler.assemble(refined.mesh(), refined.weights(), "part tree", null);
 		assembled.addLiveSources(liveSources);

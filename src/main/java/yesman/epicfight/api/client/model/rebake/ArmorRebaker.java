@@ -2,6 +2,7 @@ package yesman.epicfight.api.client.model.rebake;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -12,14 +13,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.armortrim.ArmorTrim;
 import net.minecraftforge.registries.ForgeRegistries;
 import yesman.epicfight.api.client.model.SkinnedMesh;
+import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.gameasset.Armatures;
 import yesman.epicfight.main.EpicFightMod;
@@ -29,7 +34,7 @@ public final class ArmorRebaker {
 	}
 	
 	record CacheKey(ResourceLocation item, EquipmentSlot slot, int tint, boolean slim, String layer, int shape,
-			String sheet) {
+			String sheet, int look) {
 	}
 
 	public static String sheetOf(LivingEntity entity, ItemStack stack, EquipmentSlot slot) {
@@ -96,6 +101,10 @@ public final class ArmorRebaker {
 	
 	private static final Map<CacheKey, RebakedMesh> CACHE = Maps.newHashMap();
 
+	private static final int MANY_MODELS = 512;
+
+	private static final long FORGET_AFTER_MS = 60000L;
+
 	private static final int SETTLED_EMPTY = 4;
 
 	private static final Map<CacheKey, Integer> EMPTY_CAPTURES = Maps.newHashMap();
@@ -103,7 +112,6 @@ public final class ArmorRebaker {
 	private static final Map<CacheKey, Attempt> FAILURES = Maps.newHashMap();
 
 	private static final java.util.Set<CacheKey> NOT_DRAWN = com.google.common.collect.Sets.newHashSet();
-
 
 	private record Attempt(int count, long lastTried) {
 	}
@@ -124,6 +132,9 @@ public final class ArmorRebaker {
 	
 	private static boolean capturing;
 	private static boolean capturingGlint;
+
+	@Nullable
+	private static ArmorTrim capturingTrim;
 	
 	public static void exportModels(java.io.File resourcePackDirectory) throws java.io.IOException {
 		java.io.File zipFile = new java.io.File(resourcePackDirectory, "epicfight_custom_armors.zip");
@@ -159,7 +170,27 @@ public final class ArmorRebaker {
 		CACHE.clear();
 		NOT_DRAWN.clear();
 		FAILURES.clear();
+		ArmorLook.clear();
 		TemplateRig.invalidate();
+	}
+
+	/// Drops the meshes that were not drawn for a while, once there are many of them.
+	public static void forgetUnused(java.util.Collection<SkinnedMesh> models) {
+		if (CACHE.size() <= MANY_MODELS) {
+			return;
+		}
+
+		long unusedSince = System.currentTimeMillis() - FORGET_AFTER_MS;
+		models.removeIf(mesh -> mesh instanceof RebakedMesh rebaked && rebaked.lastDrawnAt() < unusedSince);
+		CACHE.values().removeIf(mesh -> {
+			if (mesh.lastDrawnAt() >= unusedSince) {
+				return false;
+			}
+
+			mesh.destroy();
+
+			return true;
+		});
 	}
 
 	public static boolean hasGivenUp(LivingEntity entity, ItemStack stack, EquipmentSlot slot, RenderLayer<?, ?> vanillaLayer) {
@@ -175,15 +206,27 @@ public final class ArmorRebaker {
 	@Nullable
 	public static RebakedMesh cached(LivingEntity entity, ItemStack stack, EquipmentSlot slot, RenderLayer<?, ?> vanillaLayer,
 			@Nullable Model armorModel) {
+		return cached(entity, stack, slot, vanillaLayer, armorModel, 0);
+	}
+	
+	@Nullable
+	public static RebakedMesh cached(LivingEntity entity, ItemStack stack, EquipmentSlot slot, RenderLayer<?, ?> vanillaLayer,
+			@Nullable Model armorModel, int look) {
 		ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
 		
 		return id == null ? null : CACHE.get(new CacheKey(id, slot, tintOf(stack), TemplateRig.isSlim(entity),
-			layerNameOf(vanillaLayer), shapeOf(armorModel), sheetOf(entity, stack, slot)));
+			layerNameOf(vanillaLayer), shapeOf(armorModel), sheetOf(entity, stack, slot), look));
 	}
 	
 	@Nullable
 	public static RebakedMesh bake(LivingEntity entity, ItemStack stack, EquipmentSlot slot,
 			HumanoidModel<?> defaultModel, Model armorModel, RenderLayer<?, ?> vanillaLayer) {
+		return bake(entity, stack, slot, defaultModel, armorModel, vanillaLayer, 0);
+	}
+	
+	@Nullable
+	public static RebakedMesh bake(LivingEntity entity, ItemStack stack, EquipmentSlot slot,
+			HumanoidModel<?> defaultModel, Model armorModel, RenderLayer<?, ?> vanillaLayer, int look) {
 		ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
 		
 		if (id == null) {
@@ -191,7 +234,7 @@ public final class ArmorRebaker {
 		}
 		
 		CacheKey key = new CacheKey(id, slot, tintOf(stack), TemplateRig.isSlim(entity), layerNameOf(vanillaLayer),
-			shapeOf(armorModel), sheetOf(entity, stack, slot));
+			shapeOf(armorModel), sheetOf(entity, stack, slot), look);
 
 		if (NOT_DRAWN.contains(key)) {
 			return null;
@@ -238,6 +281,11 @@ public final class ArmorRebaker {
 		return capturing && RenderSystem.isOnRenderThread();
 	}
 
+	/// The trim the recorded piece should have, which is only there while looking for the parts that take one.
+	public static java.util.Optional<ArmorTrim> capturedTrim() {
+		return java.util.Optional.ofNullable(capturingTrim);
+	}
+
 	/// Whether the recorded piece should look enchanted, which is only the case while looking for its glint.
 	public static boolean isCapturingGlint() {
 		return capturingGlint;
@@ -249,7 +297,7 @@ public final class ArmorRebaker {
 
 		try {
 			capturingGlint = true;
-			drawLayer(buffers, vanillaLayer, entity, stack, slot, armorModel, parentModelOf(vanillaLayer), false, null);
+			drawLayer(buffers, vanillaLayer, entity, stack, slot, armorModel, parentModelOf(vanillaLayer), false, null, 0.0F);
 		} finally {
 			capturingGlint = false;
 		}
@@ -257,11 +305,87 @@ public final class ArmorRebaker {
 		return buffers.requestedTypes().stream().anyMatch(EpicFightRenderTypes::isDirectGlint);
 	}
 
+	/// Finds the pieces that keep their look on trimmed armor, since many mods only trim some of theirs or none.
+	private static void markUntrimmed(RawMesh mesh, RawMesh captured, boolean perPiece, RenderLayer<?, ?> vanillaLayer, LivingEntity entity,
+			ItemStack stack, EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent) {
+		RawMesh trimmed;
+
+		try {
+			capturingTrim = anyTrim(entity);
+
+			if (capturingTrim == null) {
+				return;
+			}
+
+			trimmed = captureLayer(vanillaLayer, entity, stack, slot, armorModel, parent, false);
+		} finally {
+			capturingTrim = null;
+		}
+
+		Set<List<Float>> trimPoints = new java.util.HashSet<>();
+		List<RawMesh.Group> pieces = Lists.newArrayList();
+
+		for (RawMesh.Group group : trimmed.groups()) {
+			if (Sheets.ARMOR_TRIMS_SHEET.equals(group.texture)) {
+				forEachVertex(trimmed, group, v -> trimPoints.add(pointOf(trimmed, v)));
+			} else {
+				pieces.add(group);
+			}
+		}
+
+		if (!perPiece) {
+			mesh.groups().forEach(group -> group.untrimmed = trimPoints.isEmpty());
+
+			return;
+		}
+
+		// Moving pieces may be elsewhere in the second draw, so they are paired by the order they are drawn in
+		it.unimi.dsi.fastutil.ints.IntArrayList before = new it.unimi.dsi.fastutil.ints.IntArrayList();
+		it.unimi.dsi.fastutil.ints.IntArrayList after = new it.unimi.dsi.fastutil.ints.IntArrayList();
+		captured.groups().forEach(group -> forEachVertex(captured, group, before::add));
+		pieces.forEach(group -> forEachVertex(trimmed, group, after::add));
+
+		if (before.size() != after.size()) {
+			return;
+		}
+
+		Set<List<Float>> plainPoints = new java.util.HashSet<>();
+
+		for (int i = 0; i < before.size(); i++) {
+			if (!trimPoints.contains(pointOf(trimmed, after.getInt(i)))) {
+				plainPoints.add(pointOf(captured, before.getInt(i)));
+			}
+		}
+
+		for (RawMesh.Group group : mesh.groups()) {
+			forEachVertex(mesh, group, v -> group.untrimmed |= plainPoints.contains(pointOf(mesh, v)));
+		}
+	}
+
+	private static void forEachVertex(RawMesh mesh, RawMesh.Group group, java.util.function.IntConsumer action) {
+		for (int t = group.firstTriangle; t < group.firstTriangle + group.triangleCount; t++) {
+			for (int corner = 0; corner < 3; corner++) {
+				action.accept(mesh.triangleVertex(t, corner));
+			}
+		}
+	}
+
+	private static List<Float> pointOf(RawMesh mesh, int v) {
+		return List.of(mesh.px(v), mesh.py(v), mesh.pz(v));
+	}
+
+	@Nullable
+	private static ArmorTrim anyTrim(LivingEntity entity) {
+		var material = entity.level().registryAccess().registryOrThrow(Registries.TRIM_MATERIAL).holders().findFirst();
+		var pattern = entity.level().registryAccess().registryOrThrow(Registries.TRIM_PATTERN).holders().findFirst();
+
+		return material.isPresent() && pattern.isPresent() ? new ArmorTrim(material.get(), pattern.get()) : null;
+	}
+
 	private static void noteFailure(CacheKey key, ResourceLocation id, EquipmentSlot slot, String reason) {
 		Attempt previous = FAILURES.get(key);
 		int count = (previous == null ? 0 : previous.count()) + 1;
 		FAILURES.put(key, new Attempt(count, System.currentTimeMillis()));
-
 	}
 	
 	@Nullable
@@ -287,9 +411,7 @@ public final class ArmorRebaker {
 		RawMesh again = captureLayer(vanillaLayer, entity, stack, slot, armorModel, parent, false);
 		boolean steady = sameGeometry(captured, again);
 
-
 		java.util.Set<String> moving = partsThatMove(armorModel, entity);
-
 
 		RawMesh drawn = captured.isEmpty() ? null : captured;
 		String provenance;
@@ -324,6 +446,10 @@ public final class ArmorRebaker {
 			boolean treeDrawsIt = drawsTheTree(captured, silenced);
 
 			if (treeDrawsIt) {
+				if (silenced.isEmpty()) {
+					partTree = withoutUndrawnParts(partTree, liveSources, captured.vertexCount(), vanillaLayer, entity, stack, slot, (HumanoidModel<?>)armorModel, parent);
+				}
+
 				mesh = partTree;
 				provenance = "part tree";
 				watchedItDraw = false;
@@ -332,7 +458,6 @@ public final class ArmorRebaker {
 				provenance = "vertex capture";
 				watchedItDraw = true;
 				liveSources.clear();
-
 			}
 		}
 
@@ -341,7 +466,6 @@ public final class ArmorRebaker {
 
 			if (regions != null) {
 				mesh = regroupedByRegion(mesh, regions);
-			} else {
 			}
 		}
 
@@ -360,33 +484,17 @@ public final class ArmorRebaker {
 		sheets.remove(null);
 
 		TextureCoverage coverage = TextureCoverage.of(sheets);
+		LiveMotion motion;
 
 		try {
 			mesh = mesh.splitConnectedPieces();
+			motion = LiveMotion.attach(mesh, captured);
 
-		int carryingMotion = 0;
-
-		for (RawMesh.Group group : mesh.groups()) {
-			if (group.liveTransform != null) {
-				carryingMotion++;
+			if (drawn != null) {
+				markUntrimmed(mesh, captured, watchedItDraw, vanillaLayer, entity, stack, slot, armorModel, parent);
 			}
-		}
 
-
-		float lowestAlpha = 1.0F;
-		int selfLit = 0;
-
-		for (int v = 0; v < mesh.vertexCount(); v++) {
-			lowestAlpha = Math.min(lowestAlpha, mesh.alpha(v));
-
-			if (mesh.emissive(v) > 0.5F) {
-				selfLit++;
-			}
-		}
-
-
-
-		java.util.Set<String> congruent = PartSubstitution.congruentGroups(mesh, rig);
+			java.util.Set<String> congruent = PartSubstitution.congruentGroups(mesh, rig);
 			RawMesh bodyShaped = mesh.selectGroups(congruent::contains);
 			RawMesh remainder = mesh.selectGroups(name -> !congruent.contains(name));
 
@@ -398,6 +506,7 @@ public final class ArmorRebaker {
 					built.setColoursObserved(watchedItDraw);
 					built.setExtraPasses(passesOf(drawn));
 					built.addLiveSources(liveSources);
+					built.setLiveMotion(motion);
 					bindToBody(built, substituted.mesh());
 
 					return built;
@@ -408,6 +517,7 @@ public final class ArmorRebaker {
 					WeightSolver.Refined solved = WeightSolver.solveRefined(remainder, rig, rest);
 
 					if (solved != null) {
+						separateLimbHalves(solved.mesh(), solved.weights(), rig, moving);
 						holdSmallPiecesRigid(solved.mesh(), solved.weights(), jointCount, moving);
 						RawMesh combined = RawMesh.concat(substituted.mesh(), solved.mesh());
 						SkinWeights weights = concat(substituted.weights(), solved.weights(), jointCount);
@@ -415,8 +525,8 @@ public final class ArmorRebaker {
 						built.setColoursObserved(watchedItDraw);
 						built.setExtraPasses(passesOf(drawn));
 						built.addLiveSources(liveSources);
+						built.setLiveMotion(motion);
 						bindToBody(built, combined);
-
 
 						return built;
 					}
@@ -435,12 +545,14 @@ public final class ArmorRebaker {
 			return null;
 		}
 
+		separateLimbHalves(refined.mesh(), refined.weights(), rig, moving);
 		holdSmallPiecesRigid(refined.mesh(), refined.weights(), jointCount, moving);
 
 		RebakedMesh result = MeshAssembler.assemble(refined.mesh(), refined.weights(), provenance, null);
 		result.setColoursObserved(watchedItDraw);
 		result.setExtraPasses(passesOf(drawn));
 		result.addLiveSources(liveSources);
+		result.setLiveMotion(motion);
 		bindToBody(result, refined.mesh());
 
 		return result;
@@ -570,6 +682,8 @@ public final class ArmorRebaker {
 
 	private static final float SEAM = 2.0F / 16.0F;
 
+	private static final float STICKS_OUT_SHARE = 0.5F;
+
 	private record Fold(float below, float above, int jointBelow, int jointAbove, float boundary) {
 	}
 
@@ -641,7 +755,6 @@ public final class ArmorRebaker {
 	private static final float CREASE_BAND = 1.0F / 32.0F;
 
 	private static void articulate(RawMesh mesh, SkinWeights weights, RawMesh.Group group, int jointCount, Fold fold) {
-
 		int crease = JointNames.creaseJoint(fold.jointBelow(), fold.jointAbove());
 		boolean gusseted = crease >= 0 && crease < jointCount;
 
@@ -677,12 +790,106 @@ public final class ArmorRebaker {
 		float[] dense = new float[jointCount];
 		dense[joint] = 1.0F;
 
-
 		for (int t = group.firstTriangle; t < group.firstTriangle + group.triangleCount; t++) {
 			for (int corner = 0; corner < 3; corner++) {
 				weights.store(mesh.triangleVertex(t, corner), dense);
 			}
 		}
+	}
+
+	/// Keeps everything above an elbow or knee from being pulled by the lower half of the limb, and the other way around.
+	private static void separateLimbHalves(RawMesh mesh, SkinWeights weights, TemplateRig rig, java.util.Set<String> moving) {
+		for (RawMesh.Group group : mesh.groups()) {
+			JointNames.Region region = JointNames.regionOf(group.name);
+			int upper = region.fallbackJoint;
+			int lower = JointNames.lowerJointOf(region);
+			Vec3f hinge = lower < 0 ? null : rig.restingPlaceOf(lower);
+
+			if (hinge == null || group.isEmpty() || animates(group.name, moving)) {
+				continue;
+			}
+
+			int crease = JointNames.creaseJoint(upper, lower);
+			int side = sideOfLimb(mesh, group, hinge);
+
+			for (int t = group.firstTriangle; t < group.firstTriangle + group.triangleCount; t++) {
+				for (int corner = 0; corner < 3; corner++) {
+					int vertex = mesh.triangleVertex(t, corner);
+					float height = mesh.py(vertex) - hinge.y;
+
+					if (side == 0 && Math.abs(height) <= SEAM) {
+						continue;
+					}
+
+					int own = side > 0 || side == 0 && height > 0.0F ? upper : lower;
+
+					if (isPulledBy(weights, vertex, own == upper ? lower : upper, crease)) {
+						float[] dense = new float[rig.jointCount];
+						dense[own] = 1.0F;
+						weights.store(vertex, dense);
+					}
+				}
+			}
+		}
+	}
+
+	/// Returns 1 for a piece that belongs to the upper half of the limb, -1 for the lower half, and 0 for one that has to bend.
+	private static int sideOfLimb(RawMesh mesh, RawMesh.Group group, Vec3f hinge) {
+		float[] low = { Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE };
+		float[] high = { -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE };
+		float nearest = Float.MAX_VALUE;
+		float farthest = 0.0F;
+		float root = 0.0F;
+
+		for (int t = group.firstTriangle; t < group.firstTriangle + group.triangleCount; t++) {
+			for (int corner = 0; corner < 3; corner++) {
+				int vertex = mesh.triangleVertex(t, corner);
+				float[] point = { mesh.px(vertex), mesh.py(vertex), mesh.pz(vertex) };
+				float away = (float) Math.hypot(point[0] - hinge.x, point[2] - hinge.z);
+
+				for (int axis = 0; axis < 3; axis++) {
+					low[axis] = Math.min(low[axis], point[axis]);
+					high[axis] = Math.max(high[axis], point[axis]);
+				}
+
+				if (away < nearest) {
+					nearest = away;
+					root = point[1];
+				}
+
+				farthest = Math.max(farthest, away);
+			}
+		}
+
+		float height = high[1] - low[1];
+
+		if (hinge.y - low[1] < height * CROSSING_SHARE) {
+			return 1;
+		}
+
+		if (high[1] - hinge.y < height * CROSSING_SHARE) {
+			return -1;
+		}
+
+		boolean aroundLimb = low[0] <= hinge.x && high[0] >= hinge.x && low[2] <= hinge.z && high[2] >= hinge.z;
+
+		if (aroundLimb || farthest - nearest < height * STICKS_OUT_SHARE) {
+			return 0;
+		}
+
+		return root >= hinge.y ? 1 : -1;
+	}
+
+	private static boolean isPulledBy(SkinWeights weights, int vertex, int joint, int crease) {
+		int base = vertex * TemplateRig.MAX_INFLUENCES;
+
+		for (int i = base; i < base + weights.counts[vertex]; i++) {
+			if ((weights.jointIds[i] == joint || weights.jointIds[i] == crease) && weights.weights[i] > 0.0F) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	static void holdSmallPiecesRigid(RawMesh mesh, SkinWeights weights, int jointCount) {
@@ -746,7 +953,6 @@ public final class ArmorRebaker {
 			if (!animates(group.name, moving)) {
 				Fold limb = creases.get(JointNames.regionOf(group.name));
 
-
 				if (limb != null && lowest < limb.boundary() - CONGRUENT && highest > limb.boundary() + CONGRUENT) {
 					float below = limb.boundary() - lowest;
 					float above = highest - limb.boundary();
@@ -786,7 +992,6 @@ public final class ArmorRebaker {
 				}
 			}
 
-
 			int top = -1;
 			float highestPoint = -Float.MAX_VALUE;
 
@@ -823,7 +1028,6 @@ public final class ArmorRebaker {
 			float[] dense = new float[jointCount];
 			dense[strongest] = 1.0F;
 
-
 			for (int t = group.firstTriangle; t < group.firstTriangle + group.triangleCount; t++) {
 				for (int corner = 0; corner < 3; corner++) {
 					weights.store(mesh.triangleVertex(t, corner), dense);
@@ -842,26 +1046,46 @@ public final class ArmorRebaker {
 		return false;
 	}
 
-	private static java.util.List<net.minecraft.client.renderer.RenderType> passesOf(@Nullable RawMesh captured) {
-		java.util.List<net.minecraft.client.renderer.RenderType> passes = Lists.newArrayList();
+	private static List<RebakedMesh.Pass> passesOf(@Nullable RawMesh captured) {
+		List<RebakedMesh.Pass> passes = Lists.newArrayList();
 
 		if (captured == null) {
 			return passes;
 		}
 
 		for (RawMesh.Group group : captured.groups()) {
-			if (group.renderType != null && !passes.contains(group.renderType)) {
-				passes.add(group.renderType);
+			if (group.renderType == null || group.isEmpty()
+					|| passes.stream().anyMatch(pass -> pass.renderType() == group.renderType)) {
+				continue;
 			}
+
+			int vertex = captured.triangleVertex(group.firstTriangle, 0);
+			passes.add(new RebakedMesh.Pass(group.renderType, captured.red(vertex), captured.green(vertex), captured.blue(vertex),
+				captured.alpha(vertex), captured.emissive(vertex) > 0.5F));
 		}
 
 		return passes;
 	}
-
 	private static void bindToBody(RebakedMesh result, RawMesh source) {
 		SurfaceBinder.bind(result, source);
 	}
 	
+	/// Records what the armor layer draws for one piece, at the bind pose.
+	static RawMesh captureWorn(RenderLayer<?, ?> vanillaLayer, LivingEntity entity, ItemStack stack, EquipmentSlot slot, Model armorModel, float partialTicks) {
+		boolean nested = capturing;
+
+		try {
+			capturing = true;
+
+			RawMesh drawn = new RawMesh();
+			drawLayer(new CapturingVertexConsumer.Buffers(drawn), vanillaLayer, entity, stack, slot, armorModel, parentModelOf(vanillaLayer), false, null, partialTicks);
+
+			return drawn;
+		} finally {
+			capturing = nested;
+		}
+	}
+
 	private static RawMesh captureLayer(RenderLayer<?, ?> vanillaLayer, LivingEntity entity, ItemStack stack,
 			EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent, boolean muteTree) {
 		return captureLayer(vanillaLayer, entity, stack, slot, armorModel, parent, muteTree, null);
@@ -871,14 +1095,14 @@ public final class ArmorRebaker {
 			EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent, boolean muteTree,
 			@Nullable java.util.function.Consumer<HumanoidModel<?>> displace) {
 		RawMesh out = new RawMesh();
-		drawLayer(new CapturingVertexConsumer.Buffers(out), vanillaLayer, entity, stack, slot, armorModel, parent, muteTree, displace);
+		drawLayer(new CapturingVertexConsumer.Buffers(out), vanillaLayer, entity, stack, slot, armorModel, parent, muteTree, displace, 0.0F);
 
 		return out;
 	}
 
 	private static void drawLayer(CapturingVertexConsumer.Buffers buffers, RenderLayer<?, ?> vanillaLayer, LivingEntity entity,
 			ItemStack stack, EquipmentSlot slot, Model armorModel, @Nullable HumanoidModel<?> parent, boolean muteTree,
-			@Nullable java.util.function.Consumer<HumanoidModel<?>> displace) {
+			@Nullable java.util.function.Consumer<HumanoidModel<?>> displace, float partialTicks) {
 		SlotIsolation isolation = SlotIsolation.begin(entity, stack, slot);
 		ModelSnapshot armorBefore = ModelSnapshot.of(armorModel);
 		ModelSnapshot parentBefore = parent == null ? null : ModelSnapshot.of(parent);
@@ -900,7 +1124,7 @@ public final class ArmorRebaker {
 
 			VanillaPoseSync.pushPartSpace(poseStack);
 
-			((RenderLayer<LivingEntity, ?>) vanillaLayer).render(poseStack, buffers, 0, entity, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+			((RenderLayer<LivingEntity, ?>) vanillaLayer).render(poseStack, buffers, 0, entity, 0.0F, 0.0F, partialTicks, 0.0F, 0.0F, 0.0F);
 		} catch (Throwable t) {
 			EpicFightMod.LOGGER.warn("Failed to capture {} in {}: {}",
 				ForgeRegistries.ITEMS.getKey(stack.getItem()), slot, t.toString());
@@ -984,17 +1208,6 @@ public final class ArmorRebaker {
 		});
 	}
 
-	private static String describe(JointNames.Region[] regions) {
-		Map<String, Integer> tally = Maps.newLinkedHashMap();
-
-		for (JointNames.Region region : regions) {
-			String segment = segmentFor(region);
-			tally.merge(segment == null ? "nothing" : segment, 1, Integer::sum);
-		}
-
-		return "follows the body as " + tally;
-	}
-
 	@Nullable
 	private static JointNames.Region majorityRegion(JointNames.Region[] regions, int a, int b, int c, int d) {
 		Map<JointNames.Region, Integer> tally = Maps.newLinkedHashMap();
@@ -1068,6 +1281,55 @@ public final class ArmorRebaker {
 		}
 
 		return true;
+	}
+
+	/// Leaves out the parts a model has but never draws, which are the ones that can be muted without a difference.
+	private static RawMesh withoutUndrawnParts(RawMesh partTree, List<LiveSource> liveSources, int drawnVertices, RenderLayer<?, ?> vanillaLayer,
+			LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> model, @Nullable HumanoidModel<?> parent) {
+		List<net.minecraft.client.model.geom.ModelPart> undrawn = Lists.newArrayList();
+
+		for (net.minecraft.client.model.geom.ModelPart part : new net.minecraft.client.model.geom.ModelPart[] {
+				model.head, model.hat, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg }) {
+			if (part == null || !part.visible || !VanillaPartCapture.hasGeometry(part)) {
+				continue;
+			}
+
+			ModelSnapshot before = ModelSnapshot.of(model);
+
+			try {
+				muteBranch(part);
+
+				if (captureLayer(vanillaLayer, entity, stack, slot, model, parent, false).vertexCount() == drawnVertices) {
+					undrawn.add(part);
+				}
+			} finally {
+				if (before != null) {
+					before.restore();
+				}
+			}
+		}
+
+		if (undrawn.isEmpty()) {
+			return partTree;
+		}
+
+		undrawn.forEach(part -> part.visible = false);
+
+		try {
+			List<LiveSource> drawnSources = Lists.newArrayList();
+			RawMesh drawn = MeshCapture.captureHumanoid(model, drawnSources, parent);
+
+			if (drawn == null) {
+				return partTree;
+			}
+
+			liveSources.clear();
+			liveSources.addAll(drawnSources);
+
+			return drawn;
+		} finally {
+			undrawn.forEach(part -> part.visible = true);
+		}
 	}
 
 	static boolean drawsTheTree(RawMesh captured, RawMesh withoutTree) {
