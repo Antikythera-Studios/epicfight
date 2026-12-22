@@ -6,6 +6,7 @@
   "client": [
     "client.MixinAbstractContainerEventHandler",
     "client.MixinAgeableListModel",
+    "client.MixinBufferBuilderIris",
     "client.MixinCamera",
     "client.MixinClientCommonPacketListenerImpl",
     "client.MixinClientPacketListener",

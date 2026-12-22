@@ -52,6 +52,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.client.renderer.RenderedItemContext;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends HumanoidModel<E>, AM extends HumanoidMesh> extends ModelRenderLayer<E, T, M, HumanoidArmorLayer<E, M, M>, AM> {
@@ -206,27 +207,33 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 				AnimatedArmorTextureEvent textureEvent = EpicFightClientEventHooks.Render.ANIMATED_ARMOR_TEXTURE.post(new AnimatedArmorTextureEvent(livingentity, itemstack, slot, vanillaModel));
 				ResourceLocation overriddenTexture = textureEvent.getResultLocation();
 
-				for (int layerIdx = 0; layerIdx < armormaterial.layers().size(); layerIdx++) {
-					ArmorMaterial.Layer armormaterial$layer = armormaterial.layers().get(layerIdx);
-					int packedColor = extensions.getArmorLayerTintColor(itemstack, livingentity, armormaterial$layer, layerIdx, fallbackColor);
-
-					if (packedColor != 0) {
-						Vector4f color = ColorUtil.unpackToARGBF(packedColor);
-						ResourceLocation texture = overriddenTexture != null
-								? overriddenTexture
-								: ParseUtil.tryGetOr(() -> armorMesh.getRenderProperties().customTexturePath(), () -> ClientHooks.getArmorTexture(livingentity, itemstack, armormaterial$layer, innerModel, slot));
-						this.renderArmor(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), color.x, color.y, color.z, texture, poses);
+				RenderedItemContext.set(BuiltInRegistries.ITEM.getKey(armorItem));
+				
+				try {
+					for (int layerIdx = 0; layerIdx < armormaterial.layers().size(); layerIdx++) {
+						ArmorMaterial.Layer armormaterial$layer = armormaterial.layers().get(layerIdx);
+						int packedColor = extensions.getArmorLayerTintColor(itemstack, livingentity, armormaterial$layer, layerIdx, fallbackColor);
+						
+						if (packedColor != 0) {
+							Vector4f color = ColorUtil.unpackToARGBF(packedColor);
+							ResourceLocation texture = overriddenTexture != null
+									? overriddenTexture
+									: ParseUtil.tryGetOr(() -> armorMesh.getRenderProperties().customTexturePath(), () -> ClientHooks.getArmorTexture(livingentity, itemstack, armormaterial$layer, innerModel, slot));
+							this.renderArmor(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), color.x, color.y, color.z, texture, poses);
+						}
 					}
-				}
-				
-				ArmorTrim armorTrim = itemstack.get(DataComponents.TRIM);
-				
-				if (armorTrim != null) {
-					this.renderTrim(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), armorItem.getMaterial(), armorTrim, slot, poses);
-				}
-				
-				if (itemstack.hasFoil()) {
-					this.renderGlint(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), poses);
+					
+					ArmorTrim armorTrim = itemstack.get(DataComponents.TRIM);
+					
+					if (armorTrim != null) {
+						this.renderTrim(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), armorItem.getMaterial(), armorTrim, slot, poses);
+					}
+					
+					if (itemstack.hasFoil()) {
+						this.renderGlint(poseStack, buffers, packedLight, armorMesh, entitypatch.getArmature(), poses);
+					}
+				} finally {
+					RenderedItemContext.set(null);
 				}
 				
 				poseStack.popPose();

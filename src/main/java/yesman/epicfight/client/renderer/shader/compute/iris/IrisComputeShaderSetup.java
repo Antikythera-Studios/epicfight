@@ -52,30 +52,27 @@ public class IrisComputeShaderSetup extends ComputeShaderSetup {
 	@Override
 	protected void initAttachmentSSBO(List<ElemInfo> elements, List<Float> uvList) {
 		List<Float> midUVList = Lists.newArrayList();
-		float[] midUVs = new float[(elements.size() / 3) * 2];
 		
-		for (int i = 0; i < elements.size(); i++) {
-			int vertPoolIdx = elements.get(i).poolId();
-			float u = uvList.get(vertPoolIdx * 2);
-			float v = uvList.get(vertPoolIdx * 2 + 1);
-			int faceIdx = i / 3;
-
-			if (i % 3 == 0) {
-				midUVs[faceIdx * 2] = u / 3;
-				midUVs[faceIdx * 2 + 1] = v / 3;
-			} else {
-				midUVs[faceIdx * 2] += u / 3;
-				midUVs[faceIdx * 2 + 1] += v / 3;
+		for (int i = 0; i + 2 < elements.size(); i += 3) {
+			float midU = faceCenter(elements, uvList, i, 0);
+			float midV = faceCenter(elements, uvList, i, 1);
+			
+			for (int j = 0; j < 3; j++) {
+				midUVList.add(midU);
+				midUVList.add(midV);
 			}
 		}
 		
-		for (int i = 0; i < elements.size(); i++) {
-			int faceIdx = i / 3;
-			midUVList.add(midUVs[faceIdx * 2]);
-			midUVList.add(midUVs[faceIdx * 2 + 1]);
-		}
-		
 		this.midUVBO = new StaticSSBO<> (midUVList, 1, (v, b) -> b.put(v));
+	}
+	
+	/// Returns the texture center of the whole face that the triangle starting at the given element belongs to
+	private static float faceCenter(List<ElemInfo> elements, List<Float> uvList, int start, int axis) {
+		float first = uvList.get(elements.get(start).poolId() * 2 + axis);
+		float second = uvList.get(elements.get(start + 1).poolId() * 2 + axis);
+		float third = uvList.get(elements.get(start + 2).poolId() * 2 + axis);
+		
+		return (Math.min(first, Math.min(second, third)) + Math.max(first, Math.max(second, third))) * 0.5F;
 	}
 	
 	@Override
