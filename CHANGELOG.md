@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed guards showing on the wrong player, or not at all on other players, in multiplayer (#2572).
 - Fixed GeckoLib and AzureLib armor that leaves out some faces not showing its own model in battle mode (#2626).
 - Fixed layers that mods add later, like Sophisticated Backpacks, disappearing in battle mode (#2628).
+- Fixed edited emotes being lost after leaving the world, and no warning for unsaved changes.
+- Fixed a crash with datapack emotes that have no animation, and emotes cancelling attacks.
 - Fixed weapons that keep their target at a distance with `reach` missing it (#2186).
 - Fixed KubeJS skills crashing, ignoring cooldowns, and weapon and charging skills not working.
 - Fixed using items stopping when the other hand changes, and arm poses from other mods not showing (#1541).

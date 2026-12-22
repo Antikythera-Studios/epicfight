@@ -43,7 +43,10 @@ public class EmoteWheelScreen extends Screen {
             AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
             AnchoredWidget.VerticalAnchorType.TOP_BOTTOM,
             emote -> {
-                playerpatch.playAnimationInClientSide(emote.value().animation(), 0.0F);
+                if (!playerpatch.getEntityState().inaction()) {
+                    playerpatch.playAnimationInClientSide(emote.value().animation(), 0.0F);
+                }
+
                 this.onClose();
             },
             false
@@ -122,8 +125,7 @@ public class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    public void onClose() {
-        super.onClose();
+    public void removed() {
         this.emoteWheelTab.destroyModelPreviewerBuffers();
     }
 

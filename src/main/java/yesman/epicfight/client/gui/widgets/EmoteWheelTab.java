@@ -106,6 +106,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             }
 
             emoteSlots.listEmotes(this::setWheelEmote);
+            this.edited = false;
             this.setPageIndex(0);
         }
 
@@ -209,9 +210,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
 
     public void destroyModelPreviewerBuffers() {
         for (WheelPage page : this.wheelPages) {
-            for (EmoteWheelButton wheelButton : page.wheelButtons) {
-                wheelButton.modelPreviewer.onDestroy();
-            }
+            page.destroyModelPreviewerBuffers();
         }
     }
 
@@ -239,8 +238,9 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         WheelPage newPage = new WheelPage(this.playerSkin);
         newPage.relocateButtons(this.getRectangle());
         this.wheelPages.add(newPage);
+        this.edited = true;
         this.setPageIndex(this.tabButtons.size() - 1);
-        this.addPageButton.active = this.tabButtons.size() < 9;
+        this.addPageButton.active = this.tabButtons.size() < PlayerEmoteSlots.MAX_PAGES;
         this.removePageButton.active = this.tabButtons.size() > 1;
         this.repositionTabButtons();
     }
@@ -251,8 +251,9 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         this.tabButtons.remove(this.pageIndex);
-        this.wheelPages.remove(this.pageIndex);
-        this.addPageButton.active = this.tabButtons.size() < 9;
+        this.wheelPages.remove(this.pageIndex).destroyModelPreviewerBuffers();
+        this.edited = true;
+        this.addPageButton.active = this.tabButtons.size() < PlayerEmoteSlots.MAX_PAGES;
         this.removePageButton.active = this.tabButtons.size() > 1;
         this.setPageIndex(Math.min(this.pageIndex, this.tabButtons.size() - 1));
         this.repositionTabButtons();
@@ -454,6 +455,12 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             return this.getFocused() instanceof EmoteWheelButton emoteWheelButton ? emoteWheelButton : null;
         }
 
+        private void destroyModelPreviewerBuffers() {
+            for (EmoteWheelButton emoteWheelButton : this.wheelButtons) {
+                emoteWheelButton.modelPreviewer.onDestroy();
+            }
+        }
+
         private void relocateButtons(ScreenRectangle screenRectangle) {
             for (EmoteWheelButton emoteWheelButton : this.wheelButtons) {
                 emoteWheelButton.relocate(screenRectangle);
@@ -580,14 +587,16 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         public void setEmote(@Nullable Holder.Reference<Emote> emote) {
-            this.emote = emote;
+            this.emote = emote != null && emote.value().animation().isPresent() ? emote : null;
+            edited = true;
 
             if (!editable) {
-                this.active = emote != null;
-                edited = true;
+                this.active = this.emote != null;
             }
 
-            if (emote != null) {
+            this.modelPreviewer.clearAnimations();
+
+            if (this.emote != null) {
                 this.modelPreviewer.addAnimationToPlay(this.emote.value().animation());
                 this.setBasePoseAndPause();
                 this.modelPreviewer.setCameraTransform(
@@ -597,8 +606,6 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
                     this.emote.value().previewCameraTransform().xMove(),
                     this.emote.value().previewCameraTransform().yMove()
                 );
-            } else {
-                this.modelPreviewer.clearAnimations();
             }
         }
 

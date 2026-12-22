@@ -37,6 +37,7 @@ import static yesman.epicfight.generated.LangKeys.*;
 public class EmoteEditScreen extends Screen {
     private static final int EMOTE_PREVIEWER_WIDTH = 120;
 
+    private final LocalPlayerPatch playerpatch;
     private final EmoteSelectionList emoteSelectionList;
     private final EmoteWheelTab emoteWheelTab;
     private final ModelPreviewer emotePreviewer;
@@ -45,6 +46,8 @@ public class EmoteEditScreen extends Screen {
 
     protected EmoteEditScreen(LocalPlayerPatch playerpatch) {
         super(Component.translatable(LangKeys.GUI_TITLE_EMOTE_SETTINGS));
+
+        this.playerpatch = playerpatch;
 
         // Load minecraft instance preemptively
         this.minecraft = Minecraft.getInstance();
@@ -96,9 +99,7 @@ public class EmoteEditScreen extends Screen {
                 Component.translatable(GUI_WIDGET_COMMON_SAVE),
                 button -> {
                     this.saveChanges(playerpatch);
-                    EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
-                    screen.relieveHolding();
-                    this.minecraft.setScreen(screen);
+                    this.openWheel();
                 }
             )
             .xParams(120, 80)
@@ -112,29 +113,7 @@ public class EmoteEditScreen extends Screen {
 
         this.discardButton = AnchoredButton.buttonBuilder(
                 Component.translatable(GUI_WIDGET_COMMON_DISCARD),
-                button -> {
-                    if (this.emoteWheelTab.isEdited()) {
-                        this.minecraft.setScreen(new MessageScreen<>(
-                            "",
-                            Component.translatable(GUI_MESSAGE_SETTINGS_DISCARD_CHANGES_NOTIFICATION),
-                            this,
-                            button$2 -> {
-                                EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
-                                screen.relieveHolding();
-                                this.minecraft.setScreen(screen);
-                            },
-                            button$2 -> {
-                                this.minecraft.setScreen(this);
-                            },
-                            180,
-                            0
-                        ).autoCalculateHeight());
-                    } else {
-                        EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
-                        screen.relieveHolding();
-                        this.minecraft.setScreen(screen);
-                    }
-                }
+                button -> this.onClose()
             )
             .xParams(15, 100)
             .yParams(10, 20)
@@ -181,8 +160,35 @@ public class EmoteEditScreen extends Screen {
 
     @Override
     public void onClose() {
-        super.onClose();
+        if (!this.emoteWheelTab.isEdited()) {
+            this.openWheel();
+            return;
+        }
+
+        this.minecraft.setScreen(new MessageScreen<>(
+            "",
+            Component.translatable(GUI_MESSAGE_SETTINGS_DISCARD_CHANGES_NOTIFICATION),
+            this,
+            button -> {
+                this.removed();
+                this.openWheel();
+            },
+            button -> this.minecraft.setScreen(this),
+            180,
+            0
+        ).autoCalculateHeight());
+    }
+
+    @Override
+    public void removed() {
         this.emotePreviewer.onDestroy();
+        this.emoteWheelTab.destroyModelPreviewerBuffers();
+    }
+
+    private void openWheel() {
+        EmoteWheelScreen screen = new EmoteWheelScreen(this.playerpatch);
+        screen.relieveHolding();
+        this.minecraft.setScreen(screen);
     }
 
     private void saveChanges(LocalPlayerPatch playerpatch) {

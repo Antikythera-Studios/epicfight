@@ -5,10 +5,8 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import org.apache.commons.lang3.mutable.MutableInt;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.client.online.cosmetics.Emote;
 import yesman.epicfight.main.EpicFightMod;
@@ -17,9 +15,10 @@ import yesman.epicfight.util.TagUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class PlayerEmoteSlots {
+    public static final int MAX_PAGES = 9;
+
     private final List<EmoteTab> emoteTabs = new ArrayList<>();
 
     public void serialize(CompoundTag compoundTag) {
@@ -46,27 +45,23 @@ public class PlayerEmoteSlots {
         ListTag listTag = compoundTag.getList("emotes", CompoundTag.TAG_LIST);
         this.emoteTabs.clear();
 
-        for (Tag pageTag : listTag) {
+        for (int i = 0; i < Math.min(listTag.size(), MAX_PAGES); i++) {
             EmoteTab page = new EmoteTab();
-            MutableInt slotIndex = new MutableInt();
+            ListTag pageTag = listTag.getList(i);
 
-            for (Tag registyNameTag : (ListTag)pageTag) {
-                String emoteName = registyNameTag.getAsString();
+            for (int j = 0; j < Math.min(pageTag.size(), page.emotes.length); j++) {
+                String emoteName = pageTag.getString(j);
 
                 if (emoteName.isEmpty()) {
-                    page.emotes[slotIndex.getValue()] = null;
-                } else {
-                    ResourceKey<Emote> emoteResourceKey = ResourceKey.create(EpicFightRegistries.Keys.EMOTE, ResourceLocation.parse(emoteName));
-                    Optional<Holder.Reference<Emote>> emoteHolder = registryAccess.holder(emoteResourceKey);
-
-                    emoteHolder.ifPresentOrElse(emote -> {
-                        page.emotes[slotIndex.getValue()] = emote;
-                    }, () -> {
-                        EpicFightMod.LOGGER.error("Unknown emote: {}. Ignored.", registyNameTag.getAsString());
-                    });
+                    continue;
                 }
 
-                slotIndex.increment();
+                ResourceLocation emoteId = ResourceLocation.tryParse(emoteName);
+                page.emotes[j] = emoteId == null ? null : registryAccess.holder(ResourceKey.create(EpicFightRegistries.Keys.EMOTE, emoteId)).orElse(null);
+
+                if (page.emotes[j] == null) {
+                    EpicFightMod.LOGGER.warn("Unknown emote: {}. Ignored.", emoteName);
+                }
             }
 
             if (page.hasAny()) {
