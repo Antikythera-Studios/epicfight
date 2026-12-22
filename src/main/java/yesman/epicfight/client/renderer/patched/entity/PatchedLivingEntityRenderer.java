@@ -35,6 +35,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec2i;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.renderer.LayerRenderer;
+import yesman.epicfight.client.renderer.ModelOverlays;
 import yesman.epicfight.client.renderer.patched.layer.LayerUtil;
 import yesman.epicfight.client.renderer.patched.layer.PatchedLayer;
 import yesman.epicfight.client.renderer.patched.layer.RenderOriginalModelLayer;
@@ -144,6 +145,10 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 				entitypatch.getEntityDecorations().modifyLight(lightUv, partialTicks);
 				int modifiedLight = LightTexture.pack(lightUv.x, lightUv.y);
 				mesh.draw(poseStack, buffer, renderType, modifiedLight, color.x(), color.y(), color.z(), color.w(), this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
+				
+				for (ModelOverlays.Overlay overlay : ModelOverlays.of(renderType, modifiedLight)) {
+					mesh.draw(poseStack, buffer, overlay.renderType(), overlay.packedLight(), color.x(), color.y(), color.z(), color.w(), this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
+				}
 				
 				entitypatch.getEntityDecorations().listDecorationOverlays().forEach(decorationOverlay -> {
 					if (decorationOverlay.shouldRender()) {

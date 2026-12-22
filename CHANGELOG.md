@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed glowing and enchanted skin pixels from Entity Texture Features being invisible on animated bodies (#1940).
 - Fixed modded swords, axes and other tools getting no Epic Fight moveset.
 - Fixed weapons that share a preset changing each other's impact and armor negation.
 - Fixed jump attacks costing stamina in creative mode, a raw text in the datapack editor, and the battle crosshair showing for spectators.
