@@ -46,6 +46,7 @@ import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.input.action.InputAction;
 import yesman.epicfight.api.client.input.action.MinecraftInputAction;
 import yesman.epicfight.client.ClientEngine;
+import yesman.epicfight.client.gui.screen.EmoteWheelScreen;
 import yesman.epicfight.client.gui.screen.SkillEditScreen;
 import yesman.epicfight.client.gui.screen.config.IngameConfigurationScreen;
 import yesman.epicfight.client.input.InputUtils;
@@ -150,6 +151,8 @@ public class ControlEngine {
         InputManager.triggerOnPress(EpicFightInputAction.OPEN_SKILL_SCREEN, this::openSkillEditor);
 
         InputManager.triggerOnPress(EpicFightInputAction.OPEN_CONFIG_SCREEN, this::openConfig);
+
+        InputManager.triggerOnPress(EpicFightInputAction.OPEN_EMOTE_WHEEL_SCREEN, this::openEmoteWheel);
 
         InputManager.triggerOnPress(EpicFightInputAction.SWITCH_VANILLA_MODEL_DEBUGGING, this::switchVanillaModelDebugging);
 
@@ -347,6 +350,12 @@ public class ControlEngine {
 
     private void openConfig() {
         minecraft.setScreen(new IngameConfigurationScreen(null));
+    }
+
+    private void openEmoteWheel() {
+        if (this.minecraft.screen == null) {
+            this.minecraft.setScreen(new EmoteWheelScreen(this.playerPatch, true));
+        }
     }
 
     private void switchVanillaModelDebugging() {

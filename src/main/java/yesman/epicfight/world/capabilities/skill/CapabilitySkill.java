@@ -197,12 +197,17 @@ public class CapabilitySkill {
 			compound.put("learned:" + ParseUtil.toLowerCase(entry.getKey().toString()), learnedNBT);
 		}
 		
-		compound.putString("playerMode", this.skillContainers[0].getExecutor().getPlayerMode().toString());
+		PlayerPatch<?> playerpatch = this.skillContainers[0].getExecutor();
+		compound.putString("playerMode", playerpatch.getPlayerMode().toString());
+		playerpatch.getEmoteSlots().serialize(compound);
 		
 		return compound;
 	}
 	
 	public void deserialize(CompoundTag compound) {
+		PlayerPatch<?> playerpatch = this.skillContainers[0].getExecutor();
+		playerpatch.getEmoteSlots().deserialize(compound, playerpatch.getOriginal().level().registryAccess());
+		
 		for (SkillContainer container : this.skillContainers) {
 			String key = ParseUtil.toLowerCase(container.getSlot().toString());
 			

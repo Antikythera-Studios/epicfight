@@ -55,6 +55,7 @@ import yesman.epicfight.skill.modules.HoldableSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.Faction;
 import yesman.epicfight.world.capabilities.entitypatch.Factions;
+import yesman.epicfight.world.capabilities.emote.PlayerEmoteSlots;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.WeaponCapability;
@@ -93,6 +94,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	protected boolean useModelYRot;
 	protected int tickSinceLastAction;
 	protected int sprintTickCount;
+	private final PlayerEmoteSlots emoteSlots = new PlayerEmoteSlots();
 	protected int staminaRegenAwaitTicks;
 	protected int lastChargingTick;
 	protected int chargingAmount;
@@ -170,6 +172,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	
 	public void copySkillsFrom(PlayerPatch<?> old, boolean isDeath) {
 		this.getSkillCapability().copyFrom(old.getSkillCapability());
+		this.emoteSlots.copyFrom(old.emoteSlots);
 		
 		if (!isDeath) {
 			old.getSkillCapability().listSkillContainers().forEach(skillContainer -> {
@@ -690,6 +693,10 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	
 	public int getTickSinceLastAction() {
 		return this.tickSinceLastAction;
+	}
+	
+	public PlayerEmoteSlots getEmoteSlots() {
+		return this.emoteSlots;
 	}
 	
 	/// Ticks since the player started sprinting, only counted on the server

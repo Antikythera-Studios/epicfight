@@ -122,6 +122,12 @@
 	"epicfight.skill_category.guard": "Guard",
 
 	"epicfight.skill_slot.dodge": "Dodge",
+	"emote.epicfight.frustrated": "Frustrated",
+	"emote.epicfight.hopak": "Hopak",
+	"emote.epicfight.laugh": "Laugh",
+	"emote.epicfight.salute": "Salute",
+	"emote.epicfight.slit_throat": "Slit Throat",
+	"emote.epicfight.wave_hand": "Wave Hand",
 	"epicfight.skill_slot.passive1": "Passive 1",
 	"epicfight.skill_slot.passive2": "Passive 2",
 	"epicfight.skill_slot.passive3": "Passive 3",
@@ -306,6 +312,9 @@
 	"gui.epicfight.preference_work.tooltip": "Determines how the Item preference works\nAdaptive: judge the player's next action based on a holding item and a crosshair hit.\nSwitch Mode: toggle the player's mode vanilla and epic fight, forcing combat or mining",
 	"gui.epicfight.replace": "Following skill will be removed: %s",
 	"gui.epicfight.require_to_learn": "You need to equip \"%s\" first",
+	"gui.epicfight.title.emote_settings": "Emote Settings",
+	"gui.epicfight.message.emote.edit": "Edit Emotes",
+	"gui.epicfight.message.settings.discard_changes_notification": "Do you really want to quit without saving?",
 	"gui.epicfight.on_cooldown": "On cooldown (%ss)",
 	"gui.epicfight.no_free_slot": "No free slot",
 	"gui.epicfight.cannot_equip": "Requirements not met",
@@ -414,6 +423,7 @@
 	"key.epicfight.dodge": "Dodge Skill",
 	"key.epicfight.guard": "Guard",
 	"key.epicfight.mover_skill": "Mobility Skill",
+	"key.epicfight.emote": "Open Emote Wheel",
 	"key.epicfight.config": "Open Configuration Screen",
 	"key.epicfight.switch_vanilla_model_debug": "Switch Vanilla Model Debugging",
 
@@ -430,6 +440,7 @@
   "key.epicfight.dodge.description": "Performs a dodge maneuver to avoid attacks",
   "key.epicfight.guard.description": "Blocks incoming attacks with your weapon",
   "key.epicfight.mover_skill.description": "Uses a skill that enhances movement or mobility",
+	"key.epicfight.emote.description": "Opens the emote wheel screen to play player emotes",
   "key.epicfight.config.description": "Opens the mod configuration screen",
   "key.epicfight.switch_vanilla_model_debug.description": "Toggles debugging for vanilla player models",
 

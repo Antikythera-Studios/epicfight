@@ -120,7 +120,7 @@ public class ImportAnimationsScreen extends Screen {
 				
 				if (fakeAnim.getAnimationClass() != null) {
 				switch (fakeAnim.getAnimationClass()) {
-				case STATIC, MOVEMENT:
+				case STATIC, MOVEMENT, EMOTE:
 					ImportAnimationsScreen.this.animationType._setResponder(null);
 					
 					this.setDataBindingComponenets(new Object[] {
@@ -346,7 +346,7 @@ public class ImportAnimationsScreen extends Screen {
 		
 		if (animationClass != null) {
 		switch (animationClass) {
-		case STATIC, MOVEMENT:
+		case STATIC, MOVEMENT, EMOTE:
 		{
 			final ResizableEditBox convertTime = new ResizableEditBox(this.font, 0, 35, 0, 15, Component.translatable("datapack_edit.import_animation.convert_time"), HorizontalSizing.LEFT_WIDTH, null);
 			Boolean isRepeat = this.fakeAnimations.get(this.animationGrid.getRowposition()).getParameter("isRepeat");

@@ -115,6 +115,7 @@ public class EpicFightNetworkManager {
 		INSTANCE.registerMessage(id++, SPPlayUISound.class, SPPlayUISound::toBytes, SPPlayUISound::fromBytes, SPPlayUISound::handle);
 		INSTANCE.registerMessage(id++, SPSetRemotePlayerSkill.class, SPSetRemotePlayerSkill::toBytes, SPSetRemotePlayerSkill::fromBytes, SPSetRemotePlayerSkill::handle);
 		INSTANCE.registerMessage(id++, SPInitSkills.class, SPInitSkills::toBytes, SPInitSkills::fromBytes, SPInitSkills::handle);
+		INSTANCE.registerMessage(id++, CPSyncEmoteSlots.class, CPSyncEmoteSlots::toBytes, CPSyncEmoteSlots::fromBytes, CPSyncEmoteSlots::handle);
 	}
 	
 	public static class PayloadBundleBuilder {

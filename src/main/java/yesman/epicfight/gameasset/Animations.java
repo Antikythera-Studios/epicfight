@@ -78,6 +78,7 @@ import yesman.epicfight.api.animation.property.AnimationProperty.AttackAnimation
 import yesman.epicfight.api.animation.property.AnimationProperty.AttackPhaseProperty;
 import yesman.epicfight.api.animation.property.AnimationProperty.StaticAnimationProperty;
 import yesman.epicfight.api.animation.property.MoveCoordFunctions;
+import yesman.epicfight.api.animation.types.EmoteAnimation;
 import yesman.epicfight.api.animation.types.ActionAnimation;
 import yesman.epicfight.api.animation.types.AimAnimation;
 import yesman.epicfight.api.animation.types.AirSlashAnimation;
@@ -262,6 +263,12 @@ public class Animations {
 	public static AnimationAccessor<AttackAnimation> BIPED_MOB_DAGGER_ONEHAND3;
 	public static AnimationAccessor<AttackAnimation> BIPED_MOB_DAGGER_TWOHAND1;
 	public static AnimationAccessor<AttackAnimation> BIPED_MOB_DAGGER_TWOHAND2;
+	public static AnimationAccessor<EmoteAnimation> BIPED_FRUSTRATED;
+	public static AnimationAccessor<EmoteAnimation> BIPED_HOPAK;
+	public static AnimationAccessor<EmoteAnimation> BIPED_LAUGH;
+	public static AnimationAccessor<EmoteAnimation> BIPED_SALUTE;
+	public static AnimationAccessor<EmoteAnimation> BIPED_SLIT_THROAT;
+	public static AnimationAccessor<EmoteAnimation> BIPED_WAVE_HAND;
 	public static AnimationAccessor<RangedAttackAnimation> BIPED_MOB_THROW;
 	public static AnimationAccessor<StaticAnimation> CREEPER_IDLE;
 	public static AnimationAccessor<MovementAnimation> CREEPER_WALK;
@@ -1192,6 +1199,38 @@ public class Animations {
 		BIPED_MOB_DAGGER_TWOHAND2 = builder.nextAccessor("biped/combat/mob_dagger_twohand2", (accessor) ->
 			new AttackAnimation(0.1F, 0.25F, 0.75F, 0.85F, 1.0F, null, Armatures.BIPED.get().toolR, accessor, Armatures.BIPED)
 				.addProperty(StaticAnimationProperty.POSE_MODIFIER, Animations.ReusableSources.COMBO_ATTACK_DIRECTION_MODIFIER));
+		BIPED_FRUSTRATED = builder.nextAccessor("biped/emote/frustrated", (accessor) ->
+			new EmoteAnimation(0.1F, accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT))
+				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true));
+
+		BIPED_HOPAK = builder.nextAccessor("biped/emote/hopak", (accessor) ->
+			new EmoteAnimation(0.2F, true, accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT)));
+
+		BIPED_LAUGH = builder.nextAccessor("biped/emote/laugh", (accessor) ->
+			new EmoteAnimation(0.1F, accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT)));
+
+		BIPED_SALUTE = builder.nextAccessor("biped/emote/salute", (accessor) ->
+			new EmoteAnimation(accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT)));
+
+		BIPED_SLIT_THROAT = builder.nextAccessor("biped/emote/slit_throat", (accessor) ->
+			new EmoteAnimation(0.15F, accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT))
+				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true));
+
+		BIPED_WAVE_HAND = builder.nextAccessor("biped/emote/wave_hand", (accessor) ->
+			new EmoteAnimation(accessor, Armatures.BIPED)
+				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK, Side.CLIENT))
+				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT)));
+
 		BIPED_MOB_THROW = builder.nextAccessor("biped/combat/mob_throw", (accessor) -> new RangedAttackAnimation(0.11F, 0.1F, 0.45F, 0.49F, 0.95F, null, Armatures.BIPED.get().rootJoint, accessor, Armatures.BIPED));
 		
 		SWORD_GUARD_HIT = builder.nextAccessor("biped/skill/guard_sword_hit", (accessor) -> new GuardAnimation(0.05F, accessor, Armatures.BIPED));

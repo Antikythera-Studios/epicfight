@@ -30,6 +30,7 @@ import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.BasicAttackAnimation;
 import yesman.epicfight.api.animation.types.DashAttackAnimation;
 import yesman.epicfight.api.animation.types.DynamicAnimation;
+import yesman.epicfight.api.animation.types.EmoteAnimation;
 import yesman.epicfight.api.animation.types.HitAnimation;
 import yesman.epicfight.api.animation.types.KnockdownAnimation;
 import yesman.epicfight.api.animation.types.LongHitAnimation;
@@ -147,7 +148,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		}
 		
 		switch (this.animationType) {
-		case STATIC, MOVEMENT:
+		case STATIC, MOVEMENT, EMOTE:
 			return String.format("(%s#F,%b#Z,%s#java.lang.String,%s#" + Armature.class.getTypeName() + ")#%s", this.constructorParams.get("convertTime"), this.constructorParams.get("isRepeat"), this.constructorParams.get("path"), this.constructorParams.get("armature"), this.animationType.animCls.getTypeName());
 		case SHORT_HIT, LONG_HIT, KNOCK_DOWN:
 			return String.format("(%s#F,%s#java.lang.String,%s#" + Armature.class.getTypeName() + ")#%s", this.constructorParams.get("convertTime"), this.constructorParams.get("path"), this.constructorParams.get("armature"), this.animationType.animCls.getTypeName());
@@ -417,6 +418,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		
 		PARAMETERS.put(AnimationType.STATIC, staticAnimationParameters);
 		PARAMETERS.put(AnimationType.MOVEMENT, staticAnimationParameters);
+		PARAMETERS.put(AnimationType.EMOTE, staticAnimationParameters);
 		PARAMETERS.put(AnimationType.ATTACK, attackAnimationParameters);
 		PARAMETERS.put(AnimationType.BASIC_ATTACK, attackAnimationParameters);
 		PARAMETERS.put(AnimationType.DASH_ATTACK, attackAnimationParameters);
@@ -427,6 +429,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		
 		FAKE_ANIMATIONS.put(AnimationType.STATIC, DatapackStaticAnimation.class);
 		FAKE_ANIMATIONS.put(AnimationType.MOVEMENT, DatapackMovementAnimation.class);
+		FAKE_ANIMATIONS.put(AnimationType.EMOTE, DatapackEmoteAnimation.class);
 		FAKE_ANIMATIONS.put(AnimationType.ATTACK, DatapackAttackAnimation.class);
 		FAKE_ANIMATIONS.put(AnimationType.BASIC_ATTACK, DatapackBasicAttackAnimation.class);
 		FAKE_ANIMATIONS.put(AnimationType.DASH_ATTACK, DatapackDashAttackAnimation.class);
@@ -460,7 +463,8 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		AIR_SLASH(AirSlashAnimation.class),
 		SHORT_HIT(HitAnimation.class),
 		LONG_HIT(LongHitAnimation.class),
-		KNOCK_DOWN(KnockdownAnimation.class);
+		KNOCK_DOWN(KnockdownAnimation.class),
+		EMOTE(EmoteAnimation.class);
 		
 		final Class<? extends StaticAnimation> animCls;
 		

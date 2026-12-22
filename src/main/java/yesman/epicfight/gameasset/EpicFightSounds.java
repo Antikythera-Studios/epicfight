@@ -14,6 +14,7 @@ public class EpicFightSounds {
 	public static final RegistryObject<SoundEvent> BLADE_HIT = registerSound("entity.hit.blade");
 	public static final RegistryObject<SoundEvent> BLUNT_HIT = registerSound("entity.hit.blunt");
 	public static final RegistryObject<SoundEvent> BLUNT_HIT_HARD = registerSound("entity.hit.blunt_hard");
+	public static final RegistryObject<SoundEvent> HOVER_WIDGET = registerSound("ui.hover");
 	public static final RegistryObject<SoundEvent> CLASH = registerSound("entity.hit.clash");
 	public static final RegistryObject<SoundEvent> EVISCERATE = registerSound("entity.hit.eviscerate");
 	public static final RegistryObject<SoundEvent> BLADE_RUSH_FINISHER = registerSound("entity.hit.blade_rush_last");

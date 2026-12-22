@@ -244,5 +244,11 @@
         "category":"master",
         "subtitle":"skill.vengeance",
         "sounds":[{"name":"epicfight:entity/skill/vengeance", "stream":false, "attenuation_distance":50}]
+    },
+    "ui.hover":
+    {
+        "category":"master",
+        "subtitle":"ui.hover",
+        "sounds":[{"name":"epicfight:ui/hover", "stream":false}]
     }
 }

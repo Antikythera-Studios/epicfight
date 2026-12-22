@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Emotes: hold Y to open the emote wheel, where you can also edit it. Datapacks can add their own.
 - Datapack item files can now set `swing_sound`, `hit_sound` and `hit_particle` for weapons, like on 1.21.1.
 - New `maxPassiveSkills` game rule for how many passive skills a player can equip, up to 16.
 - Skills can now be unequipped in the skill window, which also stays open after you pick one.
