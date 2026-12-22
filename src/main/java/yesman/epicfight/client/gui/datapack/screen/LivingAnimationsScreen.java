@@ -12,12 +12,14 @@ import com.google.common.collect.Sets;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.types.MainFrameAnimation;
@@ -260,6 +262,22 @@ public class LivingAnimationsScreen extends Screen {
 		this.addRenderableWidget(this.modelPreviewer);
 		this.addRenderableWidget(new Static(this, this.width - 188, 100, 40, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.weapon_type.living_animations.modifiers"));
 		this.addRenderableWidget(this.animationsGrid);
+		this.addRenderableWidget(Button.builder(Component.translatable("datapack_edit.weapon_type.living_animations.layer"), (button) -> this.openLayerScreen())
+				.pos(this.width - 84, 41).size(40, 14).tooltip(Tooltip.create(Component.translatable("datapack_edit.weapon_type.living_animations.layer.tooltip"))).build(EditorButton::new));
+	}
+	
+	private void openLayerScreen() {
+		int rowposition = this.animationsGrid.getRowposition();
+		AssetAccessor<? extends StaticAnimation> animation = rowposition < 0 || rowposition >= this.animationsGrid.children().size() ? null : this.animationsGrid.getValue(rowposition, "living_animation");
+		
+		if (animation == null) {
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.nothing_selected_title", EditorException.of("nothing_selected"), this, (button) -> this.minecraft.setScreen(this)));
+			return;
+		}
+		
+		ResourceLocation animationId = animation.registryName();
+		DatapackEditScreen editScreen = DatapackEditScreen.getCurrentScreen();
+		this.minecraft.setScreen(new StaticAnimationPropertyScreen(this, editScreen.getAnimationProperties(animationId), (properties) -> editScreen.setAnimationProperties(animationId, properties)));
 	}
 	
 	@Override

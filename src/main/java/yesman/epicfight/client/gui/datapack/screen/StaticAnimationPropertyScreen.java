@@ -29,6 +29,7 @@ import yesman.epicfight.client.gui.datapack.widgets.InputComponentList;
 import yesman.epicfight.client.gui.datapack.widgets.PopupBox;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.HorizontalSizing;
 import yesman.epicfight.client.gui.datapack.widgets.Static;
+import yesman.epicfight.EpicFight;
 import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
 import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
@@ -37,7 +38,8 @@ public class StaticAnimationPropertyScreen extends Screen {
 	private final ComboBox<LayerOptions> layerTypeCombo;
 	private final Consumer<LayerOptions> layerTypeResponder;
 	private final Screen parentScreen;
-	private final EditorAnimation animation;
+	private final JsonObject properties;
+	private final Consumer<JsonObject> onSave;
 	
 	private Layer.Priority baseLayerPriority;
 	private Layer.Priority compositeLayerPriority;
@@ -45,12 +47,18 @@ public class StaticAnimationPropertyScreen extends Screen {
 	private List<PackEntry<LivingMotion, JointMaskSet>> compositeLayerMasks = Lists.newArrayList();
 	
 	protected StaticAnimationPropertyScreen(Screen parentScreen, EditorAnimation animation) {
+		this(parentScreen, animation.getPropertiesJson(), (properties) -> {});
+	}
+	
+	/// Edits the content of an animation's client data file, which is passed on after it's saved.
+	protected StaticAnimationPropertyScreen(Screen parentScreen, JsonObject properties, Consumer<JsonObject> onSave) {
 		super(Component.translatable("datapack_edit.import_animation.client_data"));
 		
 		this.parentScreen = parentScreen;
 		this.minecraft = parentScreen.getMinecraft();
 		this.font = parentScreen.getMinecraft().font;
-		this.animation = animation;
+		this.properties = properties;
+		this.onSave = onSave;
 		
 		this.inputComponentsList = new InputComponentList<> (this, 0, 0, 0, 30) {
 			@Override
@@ -64,6 +72,8 @@ public class StaticAnimationPropertyScreen extends Screen {
 					layerOption = LayerOptions.valueOf(GsonHelper.getAsString(tag, "layer"));
 				} else if (tag.has("multilayer")) {
 					layerOption = LayerOptions.MULTILAYER;
+				} else if (tag.has("priority")) {
+					layerOption = LayerOptions.BASE_LAYER;
 				}
 				
 				StaticAnimationPropertyScreen.this.rearrangeComponents(layerOption);
@@ -71,27 +81,16 @@ public class StaticAnimationPropertyScreen extends Screen {
 				Object[] data;
 				
 				if (layerOption == LayerOptions.BASE_LAYER) {
-					StaticAnimationPropertyScreen.this.baseLayerPriority = Layer.Priority.valueOf(GsonHelper.getAsString(tag, "priority"));
+					StaticAnimationPropertyScreen.this.baseLayerPriority = readPriority(tag);
+					readMasks(tag, StaticAnimationPropertyScreen.this.baseLayerMasks);
 					
 					data = new Object[] {
 						layerOption,
 						StaticAnimationPropertyScreen.this.baseLayerPriority
 					};
 				} else if (layerOption == LayerOptions.COMPOSITE_LAYER) {
-					StaticAnimationPropertyScreen.this.compositeLayerPriority = Layer.Priority.valueOf(GsonHelper.getAsString(tag, "priority"));
-					Grid.PackImporter packImporter = new Grid.PackImporter();
-					
-					for (JsonElement maskTag : tag.getAsJsonArray("masks")) {
-						JsonObject maskCompoundTag = maskTag.getAsJsonObject();
-						LivingMotion livingMotion = LivingMotion.ENUM_MANAGER.get(GsonHelper.getAsString(maskCompoundTag, "livingmotion"));
-						JointMaskSet jointMask = JointMaskReloadListener.getJointMaskEntry(GsonHelper.getAsString(maskCompoundTag, "type"));
-						
-						packImporter.newRow();
-						packImporter.newValue("living_motion", livingMotion);
-						packImporter.newValue("joint_mask", jointMask);
-						
-						StaticAnimationPropertyScreen.this.compositeLayerMasks.add(PackEntry.ofValue(livingMotion, jointMask));
-					}
+					StaticAnimationPropertyScreen.this.compositeLayerPriority = readPriority(tag);
+					Grid.PackImporter packImporter = readMasks(tag, StaticAnimationPropertyScreen.this.compositeLayerMasks);
 					
 					data = new Object[] {
 						layerOption,
@@ -103,35 +102,11 @@ public class StaticAnimationPropertyScreen extends Screen {
 					JsonObject base = tag.getAsJsonObject("multilayer").getAsJsonObject("base");
 					JsonObject composite = tag.getAsJsonObject("multilayer").getAsJsonObject("composite");
 					
-					StaticAnimationPropertyScreen.this.baseLayerPriority = Layer.Priority.valueOf(GsonHelper.getAsString(base, "priority"));
-					Grid.PackImporter basePackImporter = new Grid.PackImporter();
+					StaticAnimationPropertyScreen.this.baseLayerPriority = readPriority(base);
+					Grid.PackImporter basePackImporter = readMasks(base, StaticAnimationPropertyScreen.this.baseLayerMasks);
 					
-					for (JsonElement maskTag : base.getAsJsonArray("masks")) {
-						JsonObject maskCompoundTag = maskTag.getAsJsonObject();
-						LivingMotion livingMotion = LivingMotion.ENUM_MANAGER.get(GsonHelper.getAsString(maskCompoundTag, "livingmotion"));
-						JointMaskSet jointMask = JointMaskReloadListener.getJointMaskEntry(GsonHelper.getAsString(maskCompoundTag, "type"));
-						
-						basePackImporter.newRow();
-						basePackImporter.newValue("living_motion", livingMotion);
-						basePackImporter.newValue("joint_mask", jointMask);
-						
-						StaticAnimationPropertyScreen.this.baseLayerMasks.add(PackEntry.ofValue(livingMotion, jointMask));
-					}
-					
-					StaticAnimationPropertyScreen.this.compositeLayerPriority = Layer.Priority.valueOf(GsonHelper.getAsString(composite, "priority"));
-					Grid.PackImporter compositePackImporter = new Grid.PackImporter();
-					
-					for (JsonElement maskTag : composite.getAsJsonArray("masks")) {
-						JsonObject maskCompoundTag = maskTag.getAsJsonObject();
-						LivingMotion livingMotion = LivingMotion.ENUM_MANAGER.get(GsonHelper.getAsString(maskCompoundTag, "livingmotion"));
-						JointMaskSet jointMask = JointMaskReloadListener.getJointMaskEntry(GsonHelper.getAsString(maskCompoundTag, "type"));
-						
-						compositePackImporter.newRow();
-						compositePackImporter.newValue("living_motion", livingMotion);
-						compositePackImporter.newValue("joint_mask", jointMask);
-						
-						StaticAnimationPropertyScreen.this.compositeLayerMasks.add(PackEntry.ofValue(livingMotion, jointMask));
-					}
+					StaticAnimationPropertyScreen.this.compositeLayerPriority = readPriority(composite);
+					Grid.PackImporter compositePackImporter = readMasks(composite, StaticAnimationPropertyScreen.this.compositeLayerMasks);
 					
 					data = new Object[] {
 						layerOption,
@@ -156,7 +131,30 @@ public class StaticAnimationPropertyScreen extends Screen {
 		this.layerTypeCombo = new ComboBox<>(this, this.font, 0, 124, 100, 15, HorizontalSizing.LEFT_WIDTH, null, 8, Component.translatable("datapack_edit.import_animation.client_data.layer_type"),
 												List.of(LayerOptions.values()), ParseUtil::snakeToSpacedCamel, this.layerTypeResponder);
 		
-		this.inputComponentsList.importTag(animation.getPropertiesJson());
+		this.inputComponentsList.importTag(properties);
+	}
+	
+	private static Layer.Priority readPriority(JsonObject tag) {
+		return tag.has("priority") ? Layer.Priority.valueOf(GsonHelper.getAsString(tag, "priority")) : null;
+	}
+	
+	private static Grid.PackImporter readMasks(JsonObject tag, List<PackEntry<LivingMotion, JointMaskSet>> masks) {
+		Grid.PackImporter packImporter = new Grid.PackImporter();
+		
+		for (JsonElement maskTag : GsonHelper.getAsJsonArray(tag, "masks", new JsonArray())) {
+			JsonObject maskCompoundTag = maskTag.getAsJsonObject();
+			String maskName = GsonHelper.getAsString(maskCompoundTag, "type");
+			LivingMotion livingMotion = LivingMotion.ENUM_MANAGER.get(GsonHelper.getAsString(maskCompoundTag, "livingmotion"));
+			JointMaskSet jointMask = JointMaskReloadListener.getJointMaskEntry(maskName.contains(":") ? maskName : EpicFight.identifier(maskName).toString());
+			
+			packImporter.newRow();
+			packImporter.newValue("living_motion", livingMotion);
+			packImporter.newValue("joint_mask", jointMask);
+			
+			masks.add(PackEntry.ofValue(livingMotion, jointMask));
+		}
+		
+		return packImporter;
 	}
 	
 	protected void rearrangeComponents(LayerOptions layerType) {
@@ -323,7 +321,7 @@ public class StaticAnimationPropertyScreen extends Screen {
 	}
 	
 	public void save() throws IllegalStateException {
-		this.animation.getPropertiesJson().asMap().clear();
+		JsonObject data = new JsonObject();
 		LayerOptions layerOption = this.layerTypeCombo._getValue();
 		
 		if (layerOption == null) {
@@ -392,7 +390,7 @@ public class StaticAnimationPropertyScreen extends Screen {
 			composite.add("masks", compositeMasks);
 			multilayer.add("base", base);
 			multilayer.add("composite", composite);
-			this.animation.getPropertiesJson().add("multilayer", multilayer);
+			data.add("multilayer", multilayer);
 		} else {
 			if (layerOption == LayerOptions.BASE_LAYER && this.baseLayerPriority == null) {
 				throw EditorException.of("priority_undefined");
@@ -402,8 +400,8 @@ public class StaticAnimationPropertyScreen extends Screen {
 				throw EditorException.of("priority_undefined");
 			}
 			
-			this.animation.getPropertiesJson().addProperty("layer", layerOption.toString());
-			this.animation.getPropertiesJson().addProperty("priority", layerOption == LayerOptions.BASE_LAYER ? this.baseLayerPriority.toString() : this.compositeLayerPriority.toString());
+			data.addProperty("layer", layerOption.toString());
+			data.addProperty("priority", layerOption == LayerOptions.BASE_LAYER ? this.baseLayerPriority.toString() : this.compositeLayerPriority.toString());
 			
 			JsonArray masks = new JsonArray();
 			List<PackEntry<LivingMotion, JointMaskSet>> list = layerOption == LayerOptions.BASE_LAYER ? this.baseLayerMasks : this.compositeLayerMasks;
@@ -427,8 +425,12 @@ public class StaticAnimationPropertyScreen extends Screen {
 				masks.add(jointEntryTag);
 			}
 			
-			this.animation.getPropertiesJson().add("masks", masks);
+			data.add("masks", masks);
 		}
+		
+		List.of("layer", "priority", "masks", "multilayer").forEach(this.properties::remove);
+		data.entrySet().forEach((entry) -> this.properties.add(entry.getKey(), entry.getValue()));
+		this.onSave.accept(this.properties);
 	}
 	
 	@Override

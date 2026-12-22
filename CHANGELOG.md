@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Additions
+- Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
 - The datapack editor can now remove imported animations, and warns when the pack still uses them.
 - The datapack editor can now change how fast attack animations play (#1787).
 - Added an option to dodge backward when no direction is held (#2582).
