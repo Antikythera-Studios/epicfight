@@ -119,7 +119,7 @@ public class CapabilityItem {
 		ImmutableMap.Builder<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMapbuilder = ImmutableMap.builder();
 		
 		for (Map.Entry<Style, Map<Holder<Attribute>, AttributeModifier>> entry : builder.attributeMap.entrySet()) {
-			attributeMapbuilder.put(entry.getKey(), (entry.getValue()));
+			attributeMapbuilder.put(entry.getKey(), new HashMap<>(entry.getValue()));
 		}
 		
 		this.attributeMap = attributeMapbuilder.build();
@@ -649,7 +649,7 @@ public class CapabilityItem {
 			Builder<T> result = new Builder<>();
 			result.parent = this.parent;
 			result.identifier = this.identifier;
-			result.attributeMap = this.attributeMap;
+			result.attributeMap = copyAttributes(this.attributeMap);
 			result.category = this.category;
 			result.collider = this.collider;
 			return (T) result;
@@ -659,10 +659,17 @@ public class CapabilityItem {
 		{
 			builder.parent = this.parent;
 			builder.identifier = this.identifier;
-			builder.attributeMap = this.attributeMap;
+			builder.attributeMap = copyAttributes(this.attributeMap);
 			builder.category = this.category;
 			builder.collider = this.collider;
-			builder.customData = this.customData;
+			builder.customData = Maps.newHashMap(this.customData);
+		}
+		
+		/// Copies the attributes of each style, so builders and capabilities made from one another never share them.
+		protected static Map<Style, Map<Holder<Attribute>, AttributeModifier>> copyAttributes(Map<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMap) {
+			Map<Style, Map<Holder<Attribute>, AttributeModifier>> copy = Maps.newHashMap();
+			attributeMap.forEach((style, attributes) -> copy.put(style, new HashMap<>(attributes)));
+			return copy;
 		}
 
 		public T parent(ResourceLocation parent)
@@ -774,7 +781,7 @@ public class CapabilityItem {
 				result.constructor = builder.constructor;
 			}
 			if (builder.attributeMap != null) {
-				result.attributeMap.putAll(builder.attributeMap);
+				result.attributeMap.putAll(copyAttributes(builder.attributeMap));
 			}
 			if (builder.category != null) {
 				result.category = builder.category;
