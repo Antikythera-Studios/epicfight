@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Additions
 - Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
-- The datapack editor can now remove imported animations, and warns when the pack still uses them.
+- The datapack editor can now remove imported animations, and warns when the pack still uses them (#2324).
 - The datapack editor can now change how fast attack animations play (#1787).
 - Added an option to dodge backward when no direction is held (#2582).
 - Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).
@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed a crash with newer versions of 3D Skin Layers.
 - Fixed list titles in the datapack editor showing a raw text.
 - Fixed armor materials and detailed (PBR) textures with shader packs (#2617, #2581).
 - Fixed glowing and enchanted skin pixels from Entity Texture Features being invisible on animated bodies (#1940).

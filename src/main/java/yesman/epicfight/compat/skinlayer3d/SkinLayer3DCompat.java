@@ -1,10 +1,14 @@
 package yesman.epicfight.compat.skinlayer3d;
 
+import javax.annotation.Nullable;
+
+import org.lwjgl.opengl.GL11;
+
 import com.google.common.collect.Maps;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tr7zw.skinlayers.SkinLayersModBase;
-import dev.tr7zw.skinlayers.SkinUtil;
 import dev.tr7zw.skinlayers.accessor.PlayerEntityModelAccessor;
 import dev.tr7zw.skinlayers.accessor.PlayerSettings;
 import dev.tr7zw.skinlayers.api.Mesh;
@@ -13,7 +17,6 @@ import dev.tr7zw.skinlayers.render.CustomizableModelPart;
 import dev.tr7zw.skinlayers.renderlayers.CustomLayerFeatureRenderer;
 import dev.tr7zw.skinlayers.util.NMSWrapper.WrappedNativeImage;
 import dev.tr7zw.skinlayers.versionless.util.wrapper.SolidPixelWrapper;
-import dev.tr7zw.transition.mc.PlayerUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -36,6 +39,7 @@ import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.event.EpicFightEventHooks;
@@ -87,7 +91,11 @@ public class SkinLayer3DCompat implements ICompatModule {
 	public void onGameEventBusClient(IEventBus eventBus) {
         EpicFightEventHooks.Entity.ON_REMOVED.registerEvent(event -> {
             event.getEntityPatch().getOriginal().getExistingData(SKINLAYER_MESH).ifPresent(skinlayerMesh -> {
-                skinlayerMesh.partMeshes.forEach((k, v) -> v.destroy());
+                skinlayerMesh.partMeshes.forEach((k, v) -> {
+                    if (v != null) {
+                        v.destroy();
+                    }
+                });
                 skinlayerMesh.partMeshes.clear();
             });
         });
@@ -106,7 +114,7 @@ public class SkinLayer3DCompat implements ICompatModule {
 			if (this.partMeshes.containsKey(playerModelPart)) {
 				SkinnedMesh oldMesh = this.partMeshes.get(playerModelPart);
 				
-				if (oldMesh != animatedMesh) {
+				if (oldMesh != null && oldMesh != animatedMesh) {
 					oldMesh.destroy();
 				}
 			}
@@ -196,22 +204,44 @@ public class SkinLayer3DCompat implements ICompatModule {
 		}
 		
 		private static SkinnedMesh createEpicFight3DSkinLayer(AbstractClientPlayer player, PlayerModelPart playerModelPart, Mesh skinlayerModelPart, ModelPart vanillaModelPart, int width, int height, int depth, int textureU, int textureV, boolean topPivot, float rotationOffset) {
-			CustomizableCubeListBuilder builder = new CustomizableCubeListBuilder();
-            ResourceLocation skinLocation = PlayerUtil.getPlayerSkin(player);
-			NativeImage skinImage = SkinUtil.getTexture(skinLocation, null);
-            
-            if (SolidPixelWrapper.wrapBox(builder, new WrappedNativeImage(skinImage), width, height, depth, textureU, textureV, topPivot, rotationOffset) != null) {
-                return SkinLayer3DTransformer.transformMesh(
-            			player
-            		 , (skinlayerModelPart == null) ? new CustomizableModelPart(builder.getVanillaCubes(), builder.getCubes(), Collections.emptyMap()) : (CustomizableModelPart)skinlayerModelPart
-            		 , vanillaModelPart
-            		 , playerModelPart
-            		 , builder.getVanillaCubes()
-            		 , builder.getCubes()
-        	   );
-            }
-            
-            return null;
-        }
+			try (NativeImage skinImage = readTexture(player.getSkin().texture())) {
+				if (skinImage == null) {
+					return null;
+				}
+				
+				CustomizableCubeListBuilder builder = new CustomizableCubeListBuilder();
+				
+				if (SolidPixelWrapper.wrapBox(builder, new WrappedNativeImage(skinImage), width, height, depth, textureU, textureV, topPivot, rotationOffset) != null) {
+					return SkinLayer3DTransformer.transformMesh(
+								player
+							 , (skinlayerModelPart == null) ? new CustomizableModelPart(builder.getVanillaCubes(), builder.getCubes(), Collections.emptyMap()) : (CustomizableModelPart)skinlayerModelPart
+							 , vanillaModelPart
+							 , playerModelPart
+							 , builder.getVanillaCubes()
+							 , builder.getCubes()
+						   );
+				}
+			} catch (LinkageError e) {
+				EpicFight.LOGGER.warn("This version of 3D Skin Layers is not supported: {}", e.toString());
+			}
+			
+			return null;
+		}
+		
+		/// Reads the skin back from the uploaded texture, whichever mod or loader provided it.
+		@Nullable
+		private static NativeImage readTexture(ResourceLocation location) {
+			Minecraft.getInstance().getTextureManager().getTexture(location).bind();
+			int width = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+			int height = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+			
+			if (width <= 0 || height <= 0) {
+				return null;
+			}
+			
+			NativeImage image = new NativeImage(width, height, false);
+			image.downloadTexture(0, false);
+			return image;
+		}
 	}
 }
