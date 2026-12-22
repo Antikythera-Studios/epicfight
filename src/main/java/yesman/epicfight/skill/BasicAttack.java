@@ -32,6 +32,8 @@ import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 public class BasicAttack extends Skill {
 	private static final double MIN_AIR_ATTACK_Y_VELOCITY = -0.05D;
+	/// How long a player has to sprint before a dash attack
+	public static final int MIN_SPRINT_TICKS_FOR_DASH = 8;
 
 	private static final UUID EVENT_UUID = UUID.fromString("a42e0198-fdbc-11eb-9a03-0242ac130003");
 	
@@ -115,7 +117,7 @@ public class BasicAttack extends Skill {
 		ServerPlayer player = executor.getOriginal();
 		SkillDataManager dataManager = skillContainer.getDataManager();
 		int comboCounter = dataManager.getDataValue(SkillDataKeys.COMBO_COUNTER.get());
-        boolean dashAttack = player.isSprinting();
+        boolean dashAttack = player.isSprinting() && executor.getSprintTickCount() >= MIN_SPRINT_TICKS_FOR_DASH;
 		boolean airAttack = !skillContainer.getExecutor().getOriginal().onGround() && !skillContainer.getExecutor().getOriginal().isInWater() && skillContainer.getExecutor().getOriginal().getDeltaMovement().y() > MIN_AIR_ATTACK_Y_VELOCITY;
         
 		if (player.isPassenger()) {
@@ -161,6 +163,11 @@ public class BasicAttack extends Skill {
 			}
 			
 			EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(animatorControlPacket, player);
+			
+			if (dashAttack) {
+				player.setSprinting(false);
+				executor.resetSprintTickCount();
+			}
 		}
 		
 		executor.updateEntityState();

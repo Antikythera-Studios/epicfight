@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.phys.Vec3;
@@ -130,6 +131,8 @@ public abstract class MobPatch<T extends Mob> extends LivingEntityPatch<T> {
 				currentCompositeMotion = LivingMotions.AIM;
 		} else {
 			if (CrossbowItem.isCharged(this.original.getMainHandItem()))
+				currentCompositeMotion = LivingMotions.AIM;
+			else if (this.currentLivingMotion == LivingMotions.MOUNT && this.getTarget() != null && this.original.getMainHandItem().getItem() instanceof ProjectileWeaponItem)
 				currentCompositeMotion = LivingMotions.AIM;
 			else
 				currentCompositeMotion = this.currentLivingMotion;

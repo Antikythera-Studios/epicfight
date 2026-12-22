@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import yesman.epicfight.data.conditions.Condition.EntityPatchCondition;
@@ -22,7 +23,9 @@ public class TargetInEyeHeight extends EntityPatchCondition {
 	
 	@Override
 	public boolean predicate(LivingEntityPatch<?> target) {
-		double veticalDistance = Math.abs(target.getOriginal().getY() - target.getTarget().getY());
+		Entity vehicle = target.getOriginal().getVehicle();
+		double y = vehicle == null ? target.getOriginal().getY() : vehicle.getY();
+		double veticalDistance = Math.abs(y - target.getTarget().getY());
 		return veticalDistance < target.getOriginal().getEyeHeight();
 	}
 	

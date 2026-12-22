@@ -92,6 +92,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	protected float modelYRot;
 	protected boolean useModelYRot;
 	protected int tickSinceLastAction;
+	protected int sprintTickCount;
 	protected int staminaRegenAwaitTicks;
 	protected int lastChargingTick;
 	protected int chargingAmount;
@@ -336,6 +337,8 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		if (this.state.canBasicAttack()) {
 			this.tickSinceLastAction++;
 		}
+		
+		this.sprintTickCount = this.original.isSprinting() ? this.sprintTickCount + 1 : 0;
 		
 		if (!this.state.inaction()) {
 			if (this.staminaRegenAwaitTicks > 0) this.staminaRegenAwaitTicks--;
@@ -687,6 +690,15 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	
 	public int getTickSinceLastAction() {
 		return this.tickSinceLastAction;
+	}
+	
+	/// Ticks since the player started sprinting, only counted on the server
+	public int getSprintTickCount() {
+		return this.sprintTickCount;
+	}
+	
+	public void resetSprintTickCount() {
+		this.sprintTickCount = 0;
 	}
 	
 	public void setStaminaRegenAwaitTicks(int tick) {

@@ -563,9 +563,6 @@ public class Animations {
 		BIPED_MOUNT = builder.nextAccessor("biped/living/mount", (accessor) ->
 			new StaticAnimation(true, accessor, Armatures.BIPED)
 				.addProperty(StaticAnimationProperty.FIXED_HEAD_ROTATION, true)
-				.addProperty(StaticAnimationProperty.ON_ITEM_CHANGE_EVENT, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK_WHEN_MOUNT_AND_ITEM_CHANGED, Side.CLIENT))
-				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK_WHEN_MOUNT, Side.CLIENT))
-				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT))
 		);
 		
 		BIPED_SIT = builder.nextAccessor("biped/living/sit", (accessor) ->
@@ -1287,10 +1284,7 @@ public class Animations {
 		
 		BIPED_HIT_SHORT = builder.nextAccessor("biped/combat/hit_short", (accessor) -> new HitAnimation(0.05F, accessor, Armatures.BIPED));
 		BIPED_HIT_LONG = builder.nextAccessor("biped/combat/hit_long", (accessor) -> new LongHitAnimation(0.08F, accessor, Armatures.BIPED));
-		BIPED_HIT_ON_MOUNT = builder.nextAccessor("biped/combat/hit_on_mount", (accessor) -> new LongHitAnimation(0.08F, accessor, Armatures.BIPED)
-				.addProperty(StaticAnimationProperty.ON_ITEM_CHANGE_EVENT, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK_WHEN_MOUNT_AND_ITEM_CHANGED, Side.CLIENT))
-				.addEvents(StaticAnimationProperty.ON_BEGIN_EVENTS, SimpleEvent.create(Animations.ReusableSources.SET_TOOLS_BACK_WHEN_MOUNT, Side.CLIENT))
-				.addEvents(StaticAnimationProperty.ON_END_EVENTS, SimpleEvent.create(Animations.ReusableSources.REVERT_TO_HANDS, Side.CLIENT)));
+		BIPED_HIT_ON_MOUNT = builder.nextAccessor("biped/combat/hit_on_mount", (accessor) -> new LongHitAnimation(0.08F, accessor, Armatures.BIPED));
 		
 		BIPED_LANDING = builder.nextAccessor("biped/living/landing", (accessor) -> new LongHitAnimation(0.03F, accessor, Armatures.BIPED));
 		

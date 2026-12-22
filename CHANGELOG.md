@@ -8,13 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Datapack item files can now set `swing_sound`, `hit_sound` and `hit_particle` for weapons, like on 1.21.1.
+- New `maxPassiveSkills` game rule for how many passive skills a player can equip, up to 16.
+- Skills can now be unequipped in the skill window, which also stays open after you pick one.
 
 ### Changed
 - The red outline on the targeted entity is now off by default. It can be turned on in the graphics settings.
+- All passive skills now share one slot button in the skill window.
+- Dodging and getting up from a knockdown now need you to stand on the ground.
+- Dash attacks now need a short sprint first, and end the sprint.
+- Weapons now stay in the hands while riding.
 
 ### Fixed
 - Weapons that keep their target at a distance with `reach` now have colliders long enough to hit it (#2186).
 - GeckoLib and AzureLib armor that leaves out some faces now shows its own model in battle mode (#2626).
+- Mobs riding a chicken, spider or other mob now chase and attack.
+- Clicking on a text box again now lets you type in it.
 
 ## [20.15.5] - 2026-12-21
 ### Added
