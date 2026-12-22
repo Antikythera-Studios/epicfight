@@ -20,9 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weapons now reach further with more entity reach, like from other mods. Datapack weapons can set `reach` (#2186).
 - KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
 ### Changes
+- The red outline on the targeted entity is now off by default. It can be turned on in the settings.
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed the wooden sword losing its Epic Fight moveset because of a wrong hit sound and particle.
+- Fixed jump attacks costing no stamina, and removed the leftover Air Slash skill settings.
 - Fixed dedicated servers not starting.
 - Fixed guards showing on the wrong player, or not at all on other players, in multiplayer (#2572).
 - Fixed GeckoLib and AzureLib armor that leaves out some faces not showing its own model in battle mode (#2626).

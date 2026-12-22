@@ -128,8 +128,13 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 
     private static void setSound(String location, Function<Holder<SoundEvent>, WeaponCapability.Builder> setter) {
         ResourceLocation soundLocation = ResourceLocation.parse(location);
-        Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(soundLocation).get();
-        setter.apply(sound);
+        Optional<Holder.Reference<SoundEvent>> sound = BuiltInRegistries.SOUND_EVENT.getHolder(soundLocation);
+        
+        if (sound.isPresent()) {
+            setter.apply(sound.get());
+        } else {
+            EpicFight.LOGGER.warn("Sound not found: {}", soundLocation);
+        }
     }
 
     public static CapabilityItem deserializeWeapon(Item item, CompoundTag tag) {
@@ -220,10 +225,10 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
                 if (tag.contains("hit_particle"))
                 {
                     ResourceLocation hitParticleLocation = ResourceLocation.parse(tag.getString("hit_particle"));
-                    Holder<ParticleType<?>> hitParticle = BuiltInRegistries.PARTICLE_TYPE.getHolder(hitParticleLocation).get();
-                    if (hitParticle.value() instanceof HitParticleType trueParticle)
+                    Optional<Holder.Reference<ParticleType<?>>> hitParticle = BuiltInRegistries.PARTICLE_TYPE.getHolder(hitParticleLocation);
+                    if (hitParticle.isPresent() && hitParticle.get().value() instanceof HitParticleType)
                     {
-                        weaponBuilder.hitParticle(hitParticle);
+                        weaponBuilder.hitParticle(hitParticle.get());
                     }
                     else
                     {

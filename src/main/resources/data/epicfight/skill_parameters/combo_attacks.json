@@ -1,1 +1,5 @@
-{}
+{
+	"consumption": 0.0,
+	"dash_attack_consumption": 0.0,
+	"air_attack_consumption": 2.0
+}
