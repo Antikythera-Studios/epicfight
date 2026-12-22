@@ -37,7 +37,7 @@ public final class CommonItemCapabilityProvider implements ICapabilityProvider<I
 	public void registerWeaponTypesByClass() {
 		this.typedCapabilities.put(ArmorItem.class, EpicFightItemCapabilityPresets.ARMOR);
 		this.typedCapabilities.put(ShieldItem.class, EpicFightItemCapabilityPresets.SHIELD);
-        this.typedCapabilities.put(SwordItem.class, EpicFightItemCapabilityPresets.BOKKEN);
+        this.typedCapabilities.put(SwordItem.class, EpicFightItemCapabilityPresets.SWORD);
         this.typedCapabilities.put(PickaxeItem.class, EpicFightItemCapabilityPresets.PICKAXE);
         this.typedCapabilities.put(AxeItem.class, EpicFightItemCapabilityPresets.AXE);
         this.typedCapabilities.put(ShovelItem.class, EpicFightItemCapabilityPresets.SHOVEL);
@@ -52,12 +52,13 @@ public final class CommonItemCapabilityProvider implements ICapabilityProvider<I
 	}
 	
 	public CapabilityItem get(Item item) {
-		return capabilities.getOrDefault(item, getDefault(item));
+		CapabilityItem capability = this.capabilities.get(item);
+		return capability != null ? capability : getDefault(item, item.getClass());
 	}
 
-	private CapabilityItem getDefault(Item item)
+	private CapabilityItem getDefault(Item item, Class<?> typeClass)
 	{
-		DeferredPreset<? extends CapabilityItem.Builder<?>> builderEntry = this.typedCapabilities.getOrDefault(item.getClass(), null);
+		DeferredPreset<? extends CapabilityItem.Builder<?>> builderEntry = this.typedCapabilities.getOrDefault(typeClass, null);
 		CapabilityItem.Builder<?> result = null;
 		if (builderEntry != null)
 		{
@@ -108,7 +109,7 @@ public final class CommonItemCapabilityProvider implements ICapabilityProvider<I
 				
 				for (; clazz != null && capability == null; clazz = clazz.getSuperclass()) {
 					if (this.typedCapabilities.containsKey(clazz)) {
-						capability = getDefault(item);
+						capability = getDefault(item, clazz);
 					}
 				}
 				
