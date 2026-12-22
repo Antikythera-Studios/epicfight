@@ -106,6 +106,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -279,7 +280,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		try {
 			pack$resourcessupplier = packDetector.detectPackResources(path, new ArrayList<> ());
 		} catch (IOException e) {
-			EpicFightMod.LOGGER.warn("Failed to read datapack {}: {}", path, e.getMessage());
+			EpicFight.LOGGER.warn("Failed to read datapack {}: {}", path, e.getMessage());
 		}
 		
 		String s = path.getFileName().toString();
@@ -828,6 +829,25 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	public Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> getUserAniamtions() {
 		return this.userAnimations;
+	}
+	
+	/// Lists the weapon types, items and mobs of the pack that use the animation.
+	public List<String> findAnimationUsers(ResourceLocation animation) {
+		return Stream.of(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab)
+				.flatMap(tab -> tab.packList.stream())
+				.filter(entry -> containsString(entry.getValue(), animation.toString()))
+				.map(entry -> entry.getKey().toString())
+				.toList();
+	}
+	
+	private static boolean containsString(Tag tag, String value) {
+		if (tag instanceof CompoundTag compound) {
+			return compound.getAllKeys().stream().anyMatch(key -> containsString(compound.get(key), value));
+		} else if (tag instanceof ListTag list) {
+			return list.stream().anyMatch(element -> containsString(element, value));
+		}
+		
+		return tag.getAsString().equals(value);
 	}
 	
 	abstract class DatapackTab<T> extends GridLayoutTab implements TickableComponent {

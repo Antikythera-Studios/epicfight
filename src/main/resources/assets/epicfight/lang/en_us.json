@@ -548,6 +548,9 @@
   "datapack_edit.model_player.trail.tooltip": "Defines a trail effect information of an animation.",
 
   "datapack_edit.import_animation": "Import Animation",
+  "datapack_edit.import_animation.still_used": "Still used in this pack",
+  "datapack_edit.import_animation.still_used.message": "You removed animations that this pack still uses:\n\n%s\n\nIf you remove them anyway, choose other animations there.",
+  "datapack_edit.import_animation.remove_anyway": "Remove anyway",
   "datapack_edit.import_animation.place_tooltip": "Drag & drop the animation files you want to import here.",
   "datapack_edit.import_animation.type": "Type",
   "datapack_edit.import_animation.type.tooltip": "Defines a type of an animation",

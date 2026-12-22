@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Additions
+- The datapack editor can now remove imported animations, and warns when the pack still uses them.
 - The datapack editor can now change how fast attack animations play (#1787).
 - Added an option to dodge backward when no direction is held (#2582).
 - Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).

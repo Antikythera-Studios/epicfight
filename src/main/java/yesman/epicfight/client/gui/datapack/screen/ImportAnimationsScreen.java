@@ -36,6 +36,7 @@ import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.Horizonta
 import yesman.epicfight.gameasset.ColliderPreset;
 
 import com.google.common.collect.Maps;
+import com.mojang.datafixers.util.Pair;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -44,8 +45,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public class ImportAnimationsScreen extends Screen {
 	private final SelectAnimationScreen parentScreen;
@@ -76,7 +79,7 @@ public class ImportAnimationsScreen extends Screen {
 									.xy1(8, screenRect.top() + 14)
 									.xy2(split - 10, screenRect.height() - 21)
 									.rowHeight(26)
-									.rowEditable(RowEditButton.NONE)
+									.rowEditable(RowEditButton.REMOVE)
 									.rowpositionChanged((rowposition, values) -> {
 										this.inputComponentsList.importTag(this.fakeAnimations.get(rowposition));
 										this.modelPreviewer.setTrailInfo();
@@ -133,6 +136,17 @@ public class ImportAnimationsScreen extends Screen {
 													.editable(true)
 													.valueChanged((event) -> this.fakeAnimations.get(event.rowposition).setParameter("path", event.postValue))
 													.width(180))
+									.pressRemove((grid, button) -> {
+										grid.removeRow(removedRow -> this.fakeAnimations.remove(removedRow));
+										
+										if (this.fakeAnimations.isEmpty()) {
+											this.modelPreviewer.clearAnimations();
+											this.modelPreviewer.setTrailInfo();
+											this.inputComponentsList.clearComponents();
+											this.showDropGuide();
+											this.layoutInputComponents();
+										}
+									})
 									.build();
 		
 		this.inputComponentsList = new InputComponentList<>(this, 0, 0, 0, 30) {
@@ -248,8 +262,7 @@ public class ImportAnimationsScreen extends Screen {
 		};
 		
 		if (this.fakeAnimations.isEmpty()) {
-			this.inputComponentsList.newRow();
-			this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 5, 60, 15, HorizontalSizing.LEFT_RIGHT, null, "datapack_edit.import_animation.place_tooltip"));
+			this.showDropGuide();
 		}
 		
 		this.responder = (clz) -> {
@@ -266,6 +279,19 @@ public class ImportAnimationsScreen extends Screen {
 		for (PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>> entry : this.userAnimations.values()) {
 			this.animationGrid.addRowWithDefaultValues("animation_name", entry.getKey().getParameter("path"));
 		}
+	}
+	
+	private void showDropGuide() {
+		this.inputComponentsList.newRow();
+		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 5, 60, 15, HorizontalSizing.LEFT_RIGHT, null, "datapack_edit.import_animation.place_tooltip"));
+	}
+	
+	private void layoutInputComponents() {
+		ScreenRectangle screenRect = this.getRectangle();
+		int split = screenRect.width() / 2 - 60;
+		
+		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
+		this.inputComponentsList.setX(split + 2);
 	}
 	
 	private static String serializedNumber(EditorAnimation animation, String property) {
@@ -797,14 +823,11 @@ public class ImportAnimationsScreen extends Screen {
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.newRow();
 		
-		int split = screenRect.width() / 2 - 60;
-		
 		this.inputComponentsList.addComponentCurrentRow(this.modelPreviewer);
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.newRow();
 		
-		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
-		this.inputComponentsList.setX(split + 2);
+		this.layoutInputComponents();
 	}
 	
 	@Override
@@ -815,20 +838,21 @@ public class ImportAnimationsScreen extends Screen {
 		this.animationGrid.updateSizeAndPosition(split - 10, screenRect.bottom() - screenRect.top() - 53 - FileDropZone.HEIGHT, screenRect.top() + 14);
 		this.animationGrid.setX(8);
 		this.animationGrid.resize(screenRect);
-		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
-		this.inputComponentsList.setX(split + 2);
+		this.layoutInputComponents();
 		
 		this.addRenderableWidget(this.animationGrid);
 		this.addRenderableWidget(this.inputComponentsList);
 		this.addRenderableWidget(new FileDropZone(8, screenRect.bottom() - 35 - FileDropZone.HEIGHT, split - 10, "datapack_edit.import_animation.drop_files"));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button) -> {
-			EditorException problem = this.createRealAnimations(this.fakeAnimations);
+			String usedAnimations = this.listRemovedButUsed();
 			
-			if (problem != null) {
-				this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", problem, this, (button2) -> this.minecraft.setScreen(this)));
+			if (usedAnimations.isEmpty()) {
+				this.apply();
 			} else {
-				this.onClose();
+				this.minecraft.setScreen(new MessageScreen<>(Component.translatable("datapack_edit.import_animation.still_used").getString(), Component.translatable("datapack_edit.import_animation.still_used.message", usedAnimations), this,
+					(button2) -> this.apply(), (button2) -> this.minecraft.setScreen(this), 290, 70)
+						.withOkTitle(Component.translatable("datapack_edit.import_animation.remove_anyway")).autoCalculateHeight());
 			}
 		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build(EditorButton::new));
 		
@@ -916,6 +940,28 @@ public class ImportAnimationsScreen extends Screen {
 	/// Left empty because [#render] draws the editor background
 	@Override
 	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+	}
+	
+	/// Describes the animations that are gone from the list while entries of the pack still use them.
+	private String listRemovedButUsed() {
+		Set<ResourceLocation> remaining = this.fakeAnimations.stream().map(EditorAnimation::getRegistryName).collect(Collectors.toSet());
+		
+		return this.userAnimations.keySet().stream()
+				.filter(animation -> !remaining.contains(animation))
+				.map(animation -> Pair.of(animation, DatapackEditScreen.getCurrentScreen().findAnimationUsers(animation)))
+				.filter(pair -> !pair.getSecond().isEmpty())
+				.map(pair -> pair.getFirst() + " (" + String.join(", ", pair.getSecond()) + ")")
+				.collect(Collectors.joining("\n"));
+	}
+	
+	private void apply() {
+		EditorException problem = this.createRealAnimations(this.fakeAnimations);
+		
+		if (problem != null) {
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", problem, this, (button) -> this.minecraft.setScreen(this)));
+		} else {
+			this.onClose();
+		}
 	}
 	
 	private EditorException createRealAnimations(List<EditorAnimation> fakeAnimations) {
