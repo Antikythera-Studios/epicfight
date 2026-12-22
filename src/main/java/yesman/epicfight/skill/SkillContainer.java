@@ -122,6 +122,12 @@ public class SkillContainer {
 		
 		return true;
 	}
+
+	/// True for the passive slots of Epic Fight, false for the ones addons add
+	public boolean isCorePassive() {
+		return this.slot instanceof SkillSlots && this.slot.category() == SkillCategories.PASSIVE;
+	}
+
 	
 	/// Checks [Skill#canEquip] for this slot, as if the skill it holds was already taken out.
 	public boolean canEquip(Skill skill) {
@@ -130,8 +136,13 @@ public class SkillContainer {
 		if (skill == current) {
 			return skill.canEquip(this.executor);
 		}
-		
+
 		CapabilitySkill skillCapability = this.executor.getSkillCapability();
+
+		if (current == null && this.isCorePassive() && !skillCapability.hasRoomForPassive()) {
+			return false;
+		}
+
 		this.containingSkill = null;
 		
 		if (current != null) {

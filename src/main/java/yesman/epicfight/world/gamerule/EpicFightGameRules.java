@@ -15,6 +15,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import yesman.epicfight.api.utils.PacketBufferCodec;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.server.SPChangeGamerule;
+import yesman.epicfight.skill.SkillSlots;
 
 public class EpicFightGameRules {
 	public static final ConfigurableGameRule<Boolean, ForgeConfigSpec.BooleanValue, GameRules.BooleanValue> GLOBAL_STUN = create(
@@ -113,6 +114,15 @@ public class EpicFightGameRules {
 			, true
 	);
 	
+	/// How many of Epic Fight's passive slots a player can use at once
+	public static final ConfigurableGameRule<Integer, ForgeConfigSpec.IntValue, GameRules.IntegerValue> MAX_PASSIVE_SKILLS = EpicFightGameRules.create(
+			  "maxPassiveSkills"
+			, GameRules.Category.PLAYER
+			, configBuilder -> configBuilder.defineInRange("default_gamerule.maxPassiveSkills", 3, 0, SkillSlots.CORE_PASSIVE_SLOT_COUNT)
+			, RuleType.INTEGER
+			, true
+	);
+	
 	public static final Map<String, ConfigurableGameRule<?, ?, ?>> GAME_RULES = ImmutableMap.<String, ConfigurableGameRule<?, ?, ?>>builder()
 			.put("globalStun", GLOBAL_STUN)
 			.put("keepSkills", KEEP_SKILLS)
@@ -126,6 +136,7 @@ public class EpicFightGameRules {
 			.put("epicDrop", EPIC_DROP)
 			.put("skillReplaceCooldown", SKILL_REPLACE_COOLDOWN)
 			.put("allowVanillaMelee", ALLOW_VANILLA_MELEE)
+			.put("maxPassiveSkills", MAX_PASSIVE_SKILLS)
 			.build();
 	
 	public static void registerGameRules() {

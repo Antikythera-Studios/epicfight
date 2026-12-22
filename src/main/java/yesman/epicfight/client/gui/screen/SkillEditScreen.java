@@ -3,11 +3,8 @@ package yesman.epicfight.client.gui.screen;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
-
-import org.apache.commons.lang3.mutable.MutableInt;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
@@ -24,12 +21,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import yesman.epicfight.api.data.reloader.SkillManager;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.client.CPChangeSkill;
 import yesman.epicfight.skill.Skill;
+import yesman.epicfight.skill.SkillCategories;
+import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlot;
+import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.skill.CapabilitySkill;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
@@ -88,68 +89,21 @@ public class SkillEditScreen extends Screen {
 			if ((this.player.isCreative() || !this.skills.getSkillContainersFor(skillSlot.category()).isEmpty()) && skillSlot.category().learnable()) {
 				SkillContainer skillContainer = this.skills.getSkillContainerFor(skillSlot);
 				
-				SlotButton slotButton =
-					new SlotButton(
-						left,
-						top,
-						skillContainer,
-						button -> {
-							this.start = 0;
-							
-							for (Button shownButton : this.equipSkillButtons) {
-								this.children().remove(shownButton);
-							}
-							
-							this.equipSkillButtons.clear();
-							int k = this.width / 2 - 69;
-							
-							MutableInt widgetHeight = new MutableInt(this.height / 2 - 78);
-							Stream<Skill> learnedSkill =
-								this.player.isCreative() ?
-									SkillManager.getSkills(skill -> skill.getCategory() == skillSlot.category()).stream() :
-									this.skills.listAcquiredSkills().filter(skill -> skill.getCategory() == skillSlot.category());
-							
-							learnedSkill.forEach(skill -> {
-								// Add skills that are included in this category
-								this.equipSkillButtons.add(
-									new EquipSkillButton(
-										k,
-										widgetHeight.intValue(),
-										147,
-										24,
-										skill,
-										Component.translatable(skill.getTranslationKey()),
-										replaceSkillButton -> {
-											if (!this.isButtonVisible(replaceSkillButton)) {
-												return;
-											}
-											
-											skillContainer.setSkill(skill);
-											EpicFightNetworkManager.sendToServer(new CPChangeSkill(skillSlot, -1, skill));
-											this.skills.addLearnedSkill(skill);
-											
-											this.onClose();
-										}
-									)
-									.setActive(this.skills.getSkillContainer(skill) == null && skillContainer.canEquip(skill))
-								);
-								
-								widgetHeight.add(EquipSkillButton.SPACING);
-							});
-							
-							for (Button shownButton : this.equipSkillButtons) {
-								this.addRenderableWidget(shownButton);
-							}
-							
-							this.selectedSlotButton = (SlotButton)button;
-						},
-						Component.translatable(SkillSlot.ENUM_MANAGER.toTranslated(skillSlot))
-					);
+				// All passive slots of Epic Fight share one button, the ones of addons keep their own
+				if (skillContainer.isCorePassive() && skillSlot != SkillSlots.PASSIVE1) {
+					continue;
+				}
+				
+				Button.OnPress pressedAction = button -> this.showEquipSkillButtons((SlotButton)button);
+				SlotButton slotButton = skillContainer.isCorePassive() ?
+					new PassiveSlotButton(left, top, skillContainer, pressedAction) :
+					new SlotButton(left, top, skillContainer, pressedAction, Component.translatable(SkillSlot.ENUM_MANAGER.toTranslated(skillSlot)));
 				
 				this.slotButtons.put(skillSlot, slotButton);
 				this.addRenderableWidget(slotButton);
-				top+=STRIDE;
+				top += STRIDE;
 			}
+			
 			
 			this.scroll = 0;
 			this.setScrollVisibilities();
@@ -204,9 +158,65 @@ public class SkillEditScreen extends Screen {
 		return this.equipSkillButtons.size() > MAX_SKILL_OPTIONS_ROWS;
 	}
 	
+	@Override
+	public void tick() {
+		this.refreshEquipSkillButtons();
+	}
+	
+	/// Lists the skills that fit the slot
+	private void showEquipSkillButtons(SlotButton slotButton) {
+		this.equipSkillButtons.forEach(this::removeWidget);
+		this.equipSkillButtons.clear();
+		this.selectedSlotButton = slotButton;
+		this.start = 0;
+		
+		SkillCategory category = slotButton.skillContainer.getSlot().category();
+		Stream<Skill> learnedSkill =
+			this.player.isCreative() ?
+				SkillManager.getSkills(skill -> skill.getCategory() == category).stream() :
+				this.skills.listAcquiredSkills().filter(skill -> skill.getCategory() == category);
+		
+		learnedSkill.forEach(skill -> {
+			int y = this.height / 2 - 78 + this.equipSkillButtons.size() * EquipSkillButton.SPACING;
+			this.equipSkillButtons.add(new EquipSkillButton(this.width / 2 - 69, y, 147, 24, skill, Component.translatable(skill.getTranslationKey()), button -> this.equipSkill((EquipSkillButton)button)));
+		});
+		
+		this.equipSkillButtons.forEach(this::addRenderableWidget);
+		this.refreshEquipSkillButtons();
+	}
+	
+	private void refreshEquipSkillButtons() {
+		this.equipSkillButtons.forEach(button -> button.setActive(this.canEquip(button.skill)));
+	}
+	
+	private boolean canEquip(Skill skill) {
+		SkillContainer container = this.selectedSlotButton.getContainerToEquip();
+		return this.skills.getSkillContainer(skill) == null && container != null && !container.onReplaceCooldown() && container.canEquip(skill);
+	}
+	
+	private void equipSkill(EquipSkillButton button) {
+		Skill skill = button.skill;
+		
+		if (!this.isButtonVisible(button) || !this.canEquip(skill)) {
+			return;
+		}
+		
+		SkillContainer container = this.selectedSlotButton.getContainerToEquip();
+		this.changeSkill(container, skill);
+		this.skills.addLearnedSkill(skill);
+		this.refreshEquipSkillButtons();
+	}
+	
+	/// Starts the cooldown right away, so another click can't get ahead of the server
+	private void changeSkill(SkillContainer container, @Nullable Skill skill) {
+		container.setSkill(skill);
+		container.setReplaceCooldown(EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.player.level()));
+		EpicFightNetworkManager.sendToServer(new CPChangeSkill(container.getSlot(), -1, skill));
+	}
+	
 	private boolean isButtonVisible(Button button) {
 		int buttonOrder = this.equipSkillButtons.indexOf(button);
-		return buttonOrder >= this.start && buttonOrder <= this.start + MAX_SKILL_OPTIONS_ROWS;
+		return buttonOrder >= this.start && buttonOrder < this.start + MAX_SKILL_OPTIONS_ROWS;
 	}
 	
 	@Override
@@ -295,7 +305,7 @@ public class SkillEditScreen extends Screen {
 	class SlotButton extends Button {
         private static final int SIZE = 18;
 		private final SkillContainer skillContainer;
-		private final Component slotExplanation;
+		protected final Component slotExplanation;
 		
 		public SlotButton(int x, int y, SkillContainer skillContainer, OnPress pressedAction, Component tooltipMessage) {
 			super(x, y, SIZE, SIZE, Component.empty(), pressedAction, Button.DEFAULT_NARRATION);
@@ -303,6 +313,12 @@ public class SkillEditScreen extends Screen {
 			this.skillContainer = skillContainer;
 			this.slotExplanation = tooltipMessage;
 			this.setTooltip(Tooltip.create(this.slotExplanation));
+		}
+		
+		/// The slot that takes the next skill, null when all of them are taken
+		@Nullable
+		protected SkillContainer getContainerToEquip() {
+			return this.skillContainer;
 		}
 		
 		@Override
@@ -337,7 +353,9 @@ public class SkillEditScreen extends Screen {
             super.setFocused(focused);
 
             // Supports key arrow navigation
-            maybeScroll();
+            if (focused) {
+                maybeScroll();
+            }
         }
 
         private void maybeScroll() {
@@ -347,6 +365,11 @@ public class SkillEditScreen extends Screen {
             final int scroll = SkillEditScreen.this.scroll;
 
             final int index = slotButtons.values().stream().toList().indexOf(this);
+
+            if (index < 0) {
+                return;
+            }
+
             final int relativeIndex = index - scroll;
 
             final boolean needsScrollDown = relativeIndex >= (MAX_SLOT_ROWS - 1);
@@ -360,6 +383,32 @@ public class SkillEditScreen extends Screen {
                 }
             }
         }
+	}
+	
+	/// The single button of all passive slots Epic Fight has
+	class PassiveSlotButton extends SlotButton {
+		public PassiveSlotButton(int x, int y, SkillContainer firstPassive, OnPress pressedAction) {
+			super(x, y, firstPassive, pressedAction, Component.translatable(SkillCategory.ENUM_MANAGER.toTranslated(SkillCategories.PASSIVE)));
+		}
+		
+		@Override @Nullable
+		protected SkillContainer getContainerToEquip() {
+			return skills.listCorePassives().filter(container -> container.isEmpty() && !container.onReplaceCooldown()).findFirst().orElse(null);
+		}
+		
+		@Override
+		protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			List<Skill> equipped = skills.listCorePassives().filter(container -> !container.isEmpty()).map(SkillContainer::getSkill).toList();
+			ResourceLocation icon = equipped.isEmpty() ? EMPTY_SKILL_SLOT_ICON : equipped.get(0).getSkillTexture();
+			
+			guiGraphics.blit(SKILL_EDIT_UI, this.getX(), this.getY(), 237, this.isHoveredOrFocused() || selectedSlotButton == this ? 35 : 17, this.width, this.height);
+			RenderSystem.enableBlend();
+			guiGraphics.blit(icon, this.getX() + 1, this.getY() + 1, this.getWidth() - 2, this.getHeight() - 2, 0, 0, 128, 128, 128, 128);
+			RenderSystem.disableBlend();
+			
+			String count = " (" + equipped.size() + "/" + EpicFightGameRules.MAX_PASSIVE_SKILLS.getRuleValue(player.level()) + ")";
+			this.setTooltip(Tooltip.create(this.slotExplanation.copy().append(count)));
+		}
 	}
 	
 	class ScrollArrow extends Button {
@@ -384,6 +433,8 @@ public class SkillEditScreen extends Screen {
 	
 	public class EquipSkillButton extends Button {
         private static final int SPACING = 26;
+		private static final int UNEQUIP_BUTTON_SIZE = 9;
+		private static final int UNEQUIP_BUTTON_MARGIN = 3;
 
 		private final Skill skill;
 
@@ -401,16 +452,43 @@ public class SkillEditScreen extends Screen {
 			RenderSystem.enableBlend();
 			guiGraphics.blit(this.skill.getSkillTexture(), this.getX() + 5, this.getY() + 4, 16, 16, 0, 0, 128, 128, 128, 128);
 			guiGraphics.drawString(font, this.getMessage(), this.getX() + SPACING, this.getY() + 2, -1, false);
-			
 			if (!this.active) {
 				SkillContainer equippedSlot = skills.getSkillContainer(this.skill);
-				Component reason = equippedSlot == null ? Component.translatable(EpicFightMod.format("gui.%s.cannot_equip")) : Component.literal(equippedSlot.getSlot().toString().toLowerCase(Locale.ROOT));
+				SkillContainer slotToEquip = selectedSlotButton.getContainerToEquip();
+				Component reason;
+				
+				if (equippedSlot != null) {
+					reason = Component.literal(SkillSlot.ENUM_MANAGER.toTranslated(equippedSlot.getSlot()));
+				} else if (slotToEquip != null && slotToEquip.onReplaceCooldown()) {
+					reason = Component.translatable("gui.epicfight.on_cooldown", slotToEquip.getReplaceCooldown() / 20);
+				} else if (slotToEquip == null || slotToEquip.isCorePassive() && !skills.hasRoomForPassive()) {
+					reason = Component.translatable("gui.epicfight.no_free_slot");
+				} else {
+					reason = Component.translatable(EpicFightMod.format("gui.%s.cannot_equip"));
+				}
+				
 				guiGraphics.drawString(font, reason, this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
+				
+				if (this.isHovered && this.canUnequip()) {
+					int left = this.getUnequipButtonX();
+					int top = this.getUnequipButtonY();
+					int center = UNEQUIP_BUTTON_SIZE / 2;
+					guiGraphics.fill(left, top, left + UNEQUIP_BUTTON_SIZE, top + UNEQUIP_BUTTON_SIZE, this.isMouseOverUnequip(mouseX, mouseY) ? 0xFFAA0000 : 0x88000000);
+					
+					for (int i = -2; i <= 2; i++) {
+						guiGraphics.fill(left + center + i, top + center + i, left + center + i + 1, top + center + i + 1, 0xFFFFFFFF);
+						guiGraphics.fill(left + center + i, top + center - i, left + center + i + 1, top + center - i + 1, 0xFFFFFFFF);
+					}
+				}
 			}
 		}
-		
 		@Override
 		public boolean mouseClicked(double x, double y, int pressType) {
+			if (this.visible && pressType == 0 && isButtonVisible(this) && this.canUnequip() && this.isMouseOverUnequip(x, y)) {
+				this.unequipSkill();
+				return true;
+			}
+			
 			if (this.visible && pressType == 1) {
 				boolean flag = this.clickedNoCountActive(x, y);
 				
@@ -422,7 +500,32 @@ public class SkillEditScreen extends Screen {
 			
 			return super.mouseClicked(x, y, pressType);
 		}
-
+		private int getUnequipButtonX() {
+			return this.getX() + this.width - UNEQUIP_BUTTON_SIZE - UNEQUIP_BUTTON_MARGIN;
+		}
+		
+		private int getUnequipButtonY() {
+			return this.getY() + UNEQUIP_BUTTON_MARGIN;
+		}
+		
+		private boolean isMouseOverUnequip(double mouseX, double mouseY) {
+			int left = this.getUnequipButtonX();
+			int top = this.getUnequipButtonY();
+			return mouseX >= left && mouseX < left + UNEQUIP_BUTTON_SIZE && mouseY >= top && mouseY < top + UNEQUIP_BUTTON_SIZE;
+		}
+		
+		private boolean canUnequip() {
+			SkillContainer container = skills.getSkillContainer(this.skill);
+			return container != null && !container.onReplaceCooldown();
+		}
+		
+		private void unequipSkill() {
+			SkillContainer container = skills.getSkillContainer(this.skill);
+			this.playDownSound(Minecraft.getInstance().getSoundManager());
+			changeSkill(container, null);
+			refreshEquipSkillButtons();
+		}
+		
         public void openSkillInfoScreen() {
             this.playDownSound(Minecraft.getInstance().getSoundManager());
             minecraft.setScreen(new SkillBookScreen(player, this.skill, null, SkillEditScreen.this));
@@ -433,7 +536,9 @@ public class SkillEditScreen extends Screen {
             super.setFocused(focused);
 
             // Supports key arrow navigation
-            maybeScroll();
+            if (focused) {
+                maybeScroll();
+            }
         }
 
         private void maybeScroll() {
@@ -442,6 +547,11 @@ public class SkillEditScreen extends Screen {
             final int maxRows = MAX_SKILL_OPTIONS_ROWS;
 
             final int i = buttons.indexOf(this);
+
+            if (i < 0) {
+                return;
+            }
+
             final boolean isOutsideVisibleRowsAtBottom = i >= start + maxRows;
             final boolean isOutsideVisibleRowsAtTop = i < start;
 

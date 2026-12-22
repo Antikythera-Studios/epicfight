@@ -15,10 +15,11 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 public abstract class MixinAbstractContainerEventHandler {
 	@Shadow
 	private GuiEventListener focused;
-	
+
+	/// Skips setting the same focus again, unless the widget lost it by itself like text boxes do
 	@Inject(at = @At(value = "HEAD"), method = "setFocused(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V", cancellable = true)
 	private void epicfight_setFocused(@Nullable GuiEventListener widget, CallbackInfo info) {
-		if (this.focused == widget) {
+		if (this.focused == widget && (widget == null || widget.isFocused())) {
 			info.cancel();
 		}
 	}

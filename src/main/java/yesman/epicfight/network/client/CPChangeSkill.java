@@ -74,6 +74,8 @@ public class CPChangeSkill {
 					EpicFightNetworkManager.sendToPlayer(SPSetSkillContainerValue.replaceCooldown(skillContainer.getSlot(), skillContainer.getReplaceCooldown(), playerpatch.getOriginal().getId()), playerpatch.getOriginal());
 					EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPSetRemotePlayerSkill(playerpatch.getOriginal().getId(), msg.skillSlot, msg.skill), playerpatch.getOriginal());
 					playerpatch.removeUnequippableSkills();
+				} else {
+					EpicFightNetworkManager.sendToPlayer(skillContainer.createSyncPacketToLocalPlayer(), playerpatch.getOriginal());
 				}
 			});
 		});
