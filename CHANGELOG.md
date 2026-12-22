@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed datapack weapons with capital letters or broken weapon types stopping the server.
 - Fixed a missing sound in a datapack weapon type turning the weapon into fists.
 - Fixed tachis and spears in the offhand being held differently than in the main hand.
+- Fixed bows and crossbows drawn from the offhand being invisible in first person.
 - Fixed weapon stats not updating when a shield is put in the offhand.
 - Fixed attacks losing the height they gain while blending in (#2322).
 - Fixed the player turning when right clicking while looking down in the TPS camera (#2325).

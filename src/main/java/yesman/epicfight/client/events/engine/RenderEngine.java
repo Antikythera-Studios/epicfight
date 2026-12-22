@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -640,7 +641,7 @@ public class RenderEngine implements IEventBasedEngine {
                 boolean useEpicFightModel = (mainhandItemSkin == null || !mainhandItemSkin.forceVanillaFirstPerson()) && (offhandItemSkin == null || !offhandItemSkin.forceVanillaFirstPerson());
 
                 if (useEpicFightModel) {
-                    if (event.getHand() == InteractionHand.MAIN_HAND) {
+                    if (event.getHand() == getFirstRenderedHand(playerpatch.getOriginal())) {
                         this.firstPersonRenderer.render(
                               playerpatch.getOriginal()
                             , playerpatch
@@ -656,6 +657,12 @@ public class RenderEngine implements IEventBasedEngine {
                 }
             }
         }
+    }
+
+    /// Vanilla draws nothing but the offhand while a bow or a crossbow is used with it
+    private static InteractionHand getFirstRenderedHand(LocalPlayer player) {
+        boolean onlyUsedHand = player.isUsingItem() && (player.getUseItem().is(Items.BOW) || player.getUseItem().is(Items.CROSSBOW));
+        return onlyUsedHand ? player.getUsedItemHand() : InteractionHand.MAIN_HAND;
     }
 
     private void epicfight$renderAfterLevel(RenderLevelStageEvent event) {

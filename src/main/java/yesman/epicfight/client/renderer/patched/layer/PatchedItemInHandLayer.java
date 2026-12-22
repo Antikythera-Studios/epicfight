@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
@@ -24,8 +25,13 @@ public class PatchedItemInHandLayer<E extends LivingEntity, T extends LivingEnti
 		
 		ItemStack offHandStack = entitypatch.getOriginal().getOffhandItem();
 		
-		if (entitypatch.isOffhandItemValid()) {
+		if (entitypatch.isOffhandItemValid() || isAimingWithOffhand(entityliving)) {
 			RenderEngine.getInstance().getItemRenderer(offHandStack).renderItemInHand(offHandStack, entitypatch, InteractionHand.OFF_HAND, poses, buffer, postStack, packedLight, partialTicks);
 		}
+	}
+	
+	/// Bows and crossbows drawn from the offhand are shown even when the offhand doesn't count as a weapon
+	private static boolean isAimingWithOffhand(LivingEntity entity) {
+		return entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.OFF_HAND && entity.getUseItem().getItem() instanceof ProjectileWeaponItem;
 	}
 }
