@@ -12,6 +12,7 @@ import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlot;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -117,6 +118,17 @@ public class PlayerSkills {
 	
 	public SkillContainer getSkillContainer(Skill skill) {
 		return this.containersBySkill.get(skill);
+	}
+	
+	/// Lists the passive slots of Epic Fight, without the ones of addons
+	public Stream<SkillContainer> listCorePassives() {
+		return this.listSkillContainers().filter(SkillContainer::isCorePassive);
+	}
+	
+	/// Checks if the `maxPassiveSkills` game rule allows one more passive skill
+	public boolean hasRoomForPassive() {
+		int max = EpicFightGameRules.MAX_PASSIVE_SKILLS.getRuleValue(this.skillContainers[0].getExecutor().getOriginal().level());
+		return this.listCorePassives().filter(container -> !container.isEmpty()).count() < max;
 	}
 	
 	public Stream<SkillContainer> listSkillContainers() {

@@ -1,6 +1,7 @@
 package yesman.epicfight.client.gui.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import org.apache.commons.lang3.mutable.MutableInt;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Renderable;
@@ -13,10 +14,11 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.generated.LangKeys;
 import yesman.epicfight.skill.SkillContainer;
+import yesman.epicfight.skill.SkillSlot;
+import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 public class SlotSelectScreen extends Screen {
@@ -34,6 +36,8 @@ public class SlotSelectScreen extends Screen {
     public SlotSelectScreen(Set<SkillContainer> containers, SkillBookScreen parent) {
         super(Component.empty());
         this.parent = parent;
+        long equippedPassives = containers.stream().filter(container -> container.isCorePassive() && !container.isEmpty()).count();
+        MutableInt freePassives = new MutableInt(EpicFightGameRules.MAX_PASSIVE_SKILLS.getRuleValue(parent.opener.level()) - equippedPassives);
         this.containers = containers.stream().sorted((c1, c2) -> {
             if (c1.getSlotId() > c2.getSlotId()) {
                 return 1;
@@ -42,7 +46,7 @@ public class SlotSelectScreen extends Screen {
             }
 
             return 0;
-        }).toList();
+        }).filter(container -> !container.isCorePassive() || !container.isEmpty() || freePassives.getAndDecrement() > 0).toList();
     }
 
     @Override
@@ -62,7 +66,7 @@ public class SlotSelectScreen extends Screen {
         this.slotButtons.clear();
 
         for (SkillContainer container : this.containers) {
-            String slotName = container.getSlot().toString().toLowerCase(Locale.ROOT);
+            String slotName = SkillSlot.ENUM_MANAGER.toTranslated(container.getSlot());
             String skillName = container.getSkill() == null ? "Empty" : Component.translatable(container.getSkill().getTranslationKey()).getString();
 
             SlotButton slotbutton =

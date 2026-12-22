@@ -89,6 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed weapon stats not updating when a shield is put in the offhand.
 - Fixed attacks losing the height they gain while blending in (#2322).
 - Fixed the player turning when right clicking while looking down in the TPS camera (#2325).
+- Fixed commands and skill books ignoring the `maxPassiveSkills` game rule.
+- Fixed skills looking unequipped while they were still on cooldown.
+- Fixed the names of the new passive slots and the game rule showing as raw text.
 
 ## [21.17.3] - 2026-5-14
 ### Additions

@@ -93,6 +93,8 @@ public interface EpicFightServerBoundPayloadHandler {
 				EpicFightNetworkManager.sendToPlayer(SPSetSkillContainerValue.replaceCooldown(skillContainer.getSlot(), skillContainer.getReplaceCooldown(), playerpatch.getOriginal().getId()), playerpatch.getOriginal());
 				EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPSetRemotePlayerSkill(data.skillSlot(), playerpatch.getOriginal().getId(), data.skill()), playerpatch.getOriginal());
 				playerpatch.removeUnequippableSkills();
+			} else {
+				EpicFightNetworkManager.sendToPlayer(skillContainer.createSyncPacketToLocalPlayer(), playerpatch.getOriginal());
 			}
 		});
 	}
