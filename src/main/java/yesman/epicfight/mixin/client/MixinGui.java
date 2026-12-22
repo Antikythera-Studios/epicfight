@@ -65,6 +65,11 @@ public abstract class MixinGui {
 
 	@Unique
 	private void epicfight$renderCrosshair(GuiGraphics guiGraphics, boolean setupBlend, Runnable vanillaCrosshairRenderer) {
+		if (this.minecraft.player != null && this.minecraft.player.isSpectator()) {
+			if (!setupBlend) vanillaCrosshairRenderer.run();
+			return;
+		}
+		
 		if (setupBlend) {
 			RenderSystem.enableBlend();
 			RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);

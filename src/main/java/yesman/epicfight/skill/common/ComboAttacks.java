@@ -210,6 +210,10 @@ public class ComboAttacks extends Skill {
     protected boolean checkConsumption(SkillContainer container, boolean dash, boolean air) {
         float finalConsumption = air ? this.airAttackConsumption : this.dashAttackConsumption;
 
+        if (container.getExecutor().getOriginal().isCreative()) {
+            return true;
+        }
+
         if (this.resource == Resource.STAMINA) {
             finalConsumption = container.getExecutor().getModifiedStaminaConsume(finalConsumption);
         }

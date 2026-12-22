@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed modded swords, axes and other tools getting no Epic Fight moveset.
+- Fixed weapons that share a preset changing each other's impact and armor negation.
+- Fixed jump attacks costing stamina in creative mode, a raw text in the datapack editor, and the battle crosshair showing for spectators.
 - Fixed the wooden sword losing its Epic Fight moveset because of a wrong hit sound and particle.
 - Fixed jump attacks costing no stamina, and removed the leftover Air Slash skill settings.
 - Fixed dedicated servers not starting.
