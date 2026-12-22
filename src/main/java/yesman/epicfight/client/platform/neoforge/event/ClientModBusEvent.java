@@ -12,6 +12,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers;
+import yesman.epicfight.api.client.model.rebake.BodyDeformation;
+import yesman.epicfight.api.client.model.rebake.LayerAttachment;
+import yesman.epicfight.api.client.model.rebake.ModelRebaker;
+import yesman.epicfight.api.client.model.rebake.WornRebaker;
 import yesman.epicfight.api.client.model.SoftBodyTranslatable;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulatable;
 import yesman.epicfight.client.ClientEngine;
@@ -91,6 +95,10 @@ public final class ClientModBusEvent {
 	@SubscribeEvent
 	public static void epicfight$addLayers(EntityRenderersEvent.AddLayers event) {
 		WearableItemLayer.clearModels();
+		ModelRebaker.clear();
+		LayerAttachment.clear();
+		WornRebaker.clear();
+		BodyDeformation.invalidateRest();
 		SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(ClothSimulatable::invalid);
 		
 		for (ClothSimulatable simOwner : SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS) {

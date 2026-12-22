@@ -1,5 +1,8 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
+import java.util.List;
+import java.util.Map;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.model.EntityModel;
@@ -25,6 +28,8 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			E entity = entitypatch.getOriginal();
 			OpenMatrix4f modelMatrix = new OpenMatrix4f();
 			modelMatrix.scale(new Vec3f(-1.0F, -1.0F, 1.0F)).mulFront(poses[9]).translate(0, 0.02F, 0);
+			ModelPart before = new ModelPart(List.of(), Map.of());
+			before.copyFrom(model);
 			model.x = 0;
 			model.y = 0;
 			model.z = 0;
@@ -42,6 +47,7 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			
 			vanillaLayer.render(postStack, buffer, packedLightIn, entity, entity.walkAnimation.position(), entity.walkAnimation.speed(), packedLightIn, entity.tickCount, yRot, xRot);
 			postStack.popPose();
+			model.copyFrom(before);
 		}
 	}
 }

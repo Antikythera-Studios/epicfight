@@ -35,6 +35,9 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import yesman.epicfight.main.EpicFightMod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
@@ -426,7 +429,7 @@ public class RenderEngine implements IEventBasedEngine {
                 boolean isDrawnInGui = RenderSystem.getProjectionMatrix().m33() == 1.0F;
 
                 if (!isDrawnInGui) {
-                    event.getPoseStack().last().pose().getScale(entitypatch.getDrawnScale());
+                    event.getPoseStack().last().pose().getScale(entitypatch.getDrawnScale()).mul(livingentity.getScale());
                 }
 
                 this.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getMultiBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
@@ -436,6 +439,7 @@ public class RenderEngine implements IEventBasedEngine {
                     --this.modelInitTimer;
                 } else {
                     event.setCanceled(true);
+                    epicfight$postRenderLiving(event);
                 }
             }
         }
@@ -449,6 +453,16 @@ public class RenderEngine implements IEventBasedEngine {
                     }
                 }
             });
+        }
+    }
+
+    /// Lets mods undo what they changed on the model before it was drawn, as a canceled event skips this.
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void epicfight$postRenderLiving(RenderLivingEvent.Pre<? extends LivingEntity, ? extends EntityModel<? extends LivingEntity>> event) {
+        try {
+            NeoForge.EVENT_BUS.post(new RenderLivingEvent.Post(event.getEntity(), event.getRenderer(), event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight()));
+        } catch (Exception e) {
+            EpicFightMod.LOGGER.debug("A RenderLivingEvent.Post listener failed: {}", e.toString());
         }
     }
 
@@ -779,7 +793,7 @@ public class RenderEngine implements IEventBasedEngine {
     @Override
     public void gameEventBus(IEventBus gameEventBus) {
         gameEventBus.addListener(this::epicfight$bossEventProgress);
-        gameEventBus.addListener(this::epicfight$renderLivingPre);
+        gameEventBus.addListener(EventPriority.LOWEST, this::epicfight$renderLivingPre);
         gameEventBus.addListener(this::epicfight$itemTooltip);
         gameEventBus.addListener(this::epicfight$computeCameraAngles);
         gameEventBus.addListener(this::epicfight$renderGuiPre);

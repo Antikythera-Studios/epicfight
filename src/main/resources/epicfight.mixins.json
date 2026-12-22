@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "package": "yesman.epicfight.mixin",
   "client": [
+    "client.AccessorRenderBuffersHolder$OfLevelRenderer",
+    "client.AccessorRenderBuffersHolder$OfMinecraft",
     "client.MixinAbstractContainerEventHandler",
     "client.MixinAgeableListModel",
     "client.MixinBufferBuilderIris",
@@ -15,7 +17,9 @@
     "client.MixinEntityRenderer",
     "client.MixinGameRenderer",
     "client.MixinGui",
+    "client.MixinHumanoidArmorLayer",
     "client.MixinInventory",
+    "client.MixinItemStack",
     "client.MixinKeyboardHandler",
     "client.MixinLevelRenderer",
     "client.MixinLightTexture",
@@ -26,6 +30,8 @@
     "client.MixinMouseHandler",
     "client.MixinOptions",
     "client.MixinParticleEngine",
+    "client.MixinRenderBuffers",
+    "client.MixinRenderLayer",
     "client.MixinThrownTridentRenderer"
   ],
   "mixins": [

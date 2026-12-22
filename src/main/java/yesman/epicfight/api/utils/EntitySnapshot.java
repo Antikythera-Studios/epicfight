@@ -109,11 +109,11 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 		ImmutableList.Builder<RenderableFigure> builder = ImmutableList.builder();
 		
 		entitypatch.getOriginal().getArmorSlots().forEach(itemstack -> {
-			if (!(itemstack.getItem() instanceof ArmorItem)) {
+			if (!(itemstack.getItem() instanceof ArmorItem armorItem)) {
 				return;
 			}
 			
-			EquipmentSlot armorSlot = itemstack.getEquipmentSlot();
+			EquipmentSlot armorSlot = armorItem.getEquipmentSlot();
 			SkinnedMesh armor = WearableItemLayer.getCachedModel(itemstack.getItem());
 			ResourceLocation texture = WearableItemLayer.getArmorResource(entitypatch.getOriginal(), itemstack, armorSlot, null);
 			

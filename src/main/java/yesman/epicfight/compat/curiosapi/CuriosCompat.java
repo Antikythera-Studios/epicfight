@@ -1,32 +1,43 @@
 package yesman.epicfight.compat.curiosapi;
 
-import com.google.common.collect.Maps;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import org.apache.commons.lang3.mutable.MutableBoolean;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
+import top.theillusivec4.curios.api.client.ICurioRenderer;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 import top.theillusivec4.curios.client.render.CuriosLayer;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.model.SkinnedMesh;
-import yesman.epicfight.api.utils.math.MathUtils;
+import yesman.epicfight.api.client.model.rebake.ArmorRebaker;
+import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
+import yesman.epicfight.api.client.model.rebake.VanillaPoseSync;
+import yesman.epicfight.api.client.model.rebake.WornRebaker;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.renderer.patched.entity.PatchedLivingEntityRenderer;
 import yesman.epicfight.client.renderer.patched.layer.ModelRenderLayer;
 import yesman.epicfight.compat.ICompatModule;
+import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
-import java.util.Map;
+import javax.annotation.Nullable;
+import java.util.List;
 
 public class CuriosCompat implements ICompatModule {
 	@SuppressWarnings("unchecked")
@@ -38,10 +49,7 @@ public class CuriosCompat implements ICompatModule {
             }
         });
 
-		eventBus.<EntityRenderersEvent.AddLayers>addListener((event) -> {
-			PatchedCuriosLayerRenderer.CURIO_MESHES.values().forEach(SkinnedMesh::destroy);
-			PatchedCuriosLayerRenderer.CURIO_MESHES.clear();
-		});
+		PatchedLivingEntityRenderer.claimLayer(CuriosLayer.class, PatchedCuriosLayerRenderer::new);
 	}
 	
 	@Override
@@ -57,8 +65,6 @@ public class CuriosCompat implements ICompatModule {
 	}
 	
 	public static class PatchedCuriosLayerRenderer extends ModelRenderLayer<LivingEntity, LivingEntityPatch<LivingEntity>, EntityModel<LivingEntity>, CuriosLayer<LivingEntity, EntityModel<LivingEntity>>, SkinnedMesh> {
-		private static final Map<HumanoidModel<LivingEntity>, SkinnedMesh> CURIO_MESHES = Maps.newHashMap();
-		
 		public PatchedCuriosLayerRenderer() {
 			super(null);
 		}
@@ -77,8 +83,7 @@ public class CuriosCompat implements ICompatModule {
 			, float xRot
 			, float partialTicks
 		) {
-			MutableBoolean renderedEpicFightModel = new MutableBoolean(false);
-			
+
 			CuriosApi.getCuriosInventory(livingEntity).ifPresent((handler) -> {
 				handler.getCurios().forEach((id, stacksHandler) -> {
 					IDynamicStackHandler stackHandler = stacksHandler.getStacks();
@@ -89,77 +94,118 @@ public class CuriosCompat implements ICompatModule {
 						boolean cosmetic = true;
 						NonNullList<Boolean> renderStates = stacksHandler.getRenders();
 						boolean renderable = renderStates.size() > i && renderStates.get(i);
+
 						
 						if (stack.isEmpty() && renderable) {
 							stack = stackHandler.getStackInSlot(i);
 							cosmetic = false;
 						}
 						
-						if (!stack.isEmpty()) {
-							final ItemStack finalStack = stack;
-							SlotContext slotContext = new SlotContext(id, livingEntity, i, cosmetic, renderable);
-							
-							CuriosRendererRegistry.getRenderer(stack.getItem()).ifPresent(curioRenderer -> {
-								/**
-								if (curioRenderer instanceof HumanoidRender humanoidRenderer) {
-									HumanoidModel<LivingEntity> curioModel = humanoidRenderer.getModel(finalStack, slotContext);
-									SkinnedMesh skinnedMesh;
-									
-									if (ClientEngine.getInstance().isVanillaModelDebuggingMode() || !CURIO_MESHES.containsKey(curioModel)) {
-										poseStack.pushPose();
-										poseStack.translate(10000.0D, 0.0D, 0.0D);
-										LivingEntityRenderer<?, ?> parentRenderer;
-										
-										if (livingEntity instanceof AbstractClientPlayer abstractClientPlayer) {
-											parentRenderer = (LivingEntityRenderer<?, ?>)Minecraft.getInstance().getEntityRenderDispatcher().getSkinMap().get(abstractClientPlayer.getSkin().model().id());
-										} else {
-											parentRenderer = (LivingEntityRenderer<?, ?>)Minecraft.getInstance().getEntityRenderDispatcher().getSkinMap().get("default");
-										}
-										
-										curioRenderer.render(finalStack, slotContext, poseStack, parentRenderer, buffers, 0, 0, 0, 0, 0, 0, 0);
-										poseStack.popPose();
-										
-										skinnedMesh = HumanoidModelBaker.VANILLA_TRANSFORMER.transformArmorModel(curioModel);
-										CURIO_MESHES.put(curioModel, skinnedMesh);
-									} else {
-										skinnedMesh = CURIO_MESHES.get(curioModel);
-									}
-									
-									skinnedMesh.drawPosed(
-										  poseStack
-										, buffers.getBuffer(EpicFightRenderTypes.getTriangulated(RenderType.entityCutoutNoCull(humanoidRenderer.getModelTexture(finalStack, slotContext))))
-										, DrawingFunction.NEW_ENTITY
-										, packedLight
-										, 1.0F
-										, 1.0F
-										, 1.0F
-										, 1.0F
-										, OverlayTexture.NO_OVERLAY
-										, entitypatch.getArmature()
-										, poses
-									);
-									
-									renderedEpicFightModel.setTrue();
-								} else if (curioRenderer instanceof EpicFightCurioRenderer epicfightRenderer) {
-									epicfightRenderer.draw(finalStack, slotContext, entitypatch, livingEntity, vanillaLayer, poseStack, buffers, packedLight, poses, bob, yRot, xRot, partialTicks);
-									renderedEpicFightModel.setTrue();
-								}**/
-							});
+						if (stack.isEmpty()) {
+							continue;
 						}
+						
+						final ItemStack finalStack = stack;
+						SlotContext slotContext = new SlotContext(id, livingEntity, i, cosmetic, renderable);
+						
+						CuriosRendererRegistry.getRenderer(stack.getItem()).ifPresent(curioRenderer -> {
+							try {
+								this.renderOne(curioRenderer, finalStack, slotContext, entitypatch, livingEntity, vanillaLayer, poseStack, buffers, packedLight, poses, bob, yRot, xRot, partialTicks);
+							} catch (Exception e) {
+								EpicFightMod.LOGGER.debug("{} failed to render: {}", finalStack.getItem(), e.toString());
+							}
+						});
 					}
 				});
 			});
-			
-			// Render vanilla model when no epic fight model is found
-			if (!renderedEpicFightModel.booleanValue()) {
-				poseStack.pushPose();
-				OpenMatrix4f modelMatrix = poses[entitypatch.getArmature().searchJointByName("Root").getId()];
-				MathUtils.mulStack(poseStack, modelMatrix);
-				poseStack.translate(0.0F, 0.75F, 0.0F);
-				poseStack.scale(-1.0F, -1.0F, 1.0F);
-				vanillaLayer.render(poseStack, buffers, packedLight, livingEntity, livingEntity.walkAnimation.position(partialTicks), livingEntity.walkAnimation.speed(partialTicks), partialTicks, bob, yRot, xRot);
-				poseStack.popPose();
+		}
+		
+		private void renderOne(ICurioRenderer curioRenderer, ItemStack stack, SlotContext slotContext,
+				LivingEntityPatch<LivingEntity> entitypatch, LivingEntity livingEntity,
+				CuriosLayer<LivingEntity, EntityModel<LivingEntity>> vanillaLayer, PoseStack poseStack,
+				MultiBufferSource buffers, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks) {
+			if (curioRenderer instanceof EpicFightCurioRenderer epicfightRenderer) {
+				epicfightRenderer.draw(stack, slotContext, entitypatch, livingEntity, vanillaLayer, poseStack, buffers, packedLight, poses, bob, yRot, xRot, partialTicks);
+				
+				return;
 			}
+			
+			LivingEntityRenderer<?, ?> parentRenderer = parentRendererFor(livingEntity);
+			
+			if (parentRenderer == null) {
+				return;
+			}
+			
+			ResourceLocation curioId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+
+			if (curioId != null) {
+				String key = WornRebaker.keyed("curio/" + curioId + "#" + slotContext.identifier() + "/" + slotContext.index()
+					+ (slotContext.cosmetic() ? "/cosmetic" : ""),
+					ArmorRebaker.tintOf(stack));
+				List<WornRebaker.Baked> baked = WornRebaker.bake(key, livingEntity, entitypatch.getArmature(),
+					(atRest, captureBuffers) -> curioRenderer.render(stack, slotContext, atRest, parentRenderer,
+						captureBuffers, 0, 0.0F, 0.0F, partialTicks, bob, yRot, xRot));
+
+				if (baked != null) {
+					List<RenderType> now = WornRebaker.typesNow(WornRebaker.wornBy(livingEntity, key), baked,
+						(atRest, probeBuffers) -> curioRenderer.render(stack, slotContext, atRest, parentRenderer,
+							probeBuffers, packedLight, 0.0F, 0.0F, partialTicks, bob, yRot, xRot));
+
+					if (now == null) {
+						return;
+					}
+
+					for (int i = 0; i < baked.size(); i++) {
+						WornRebaker.Baked pass = baked.get(i);
+						pass.mesh().initialize();
+						pass.mesh().draw(
+							  poseStack
+							, buffers
+							, now.get(i)
+							, packedLight
+							, 1.0F, 1.0F, 1.0F, 1.0F
+							, OverlayTexture.NO_OVERLAY
+							, entitypatch.getArmature()
+							, poses
+						);
+					}
+
+					return;
+				}
+			}
+
+			HumanoidModel<?> body = parentRenderer.getModel() instanceof HumanoidModel<?> humanoid ? humanoid : null;
+			ModelSnapshot borrowed = ModelSnapshot.of(body);
+
+			if (body != null) {
+				VanillaPoseSync.apply(body, entitypatch.getArmature(), poses);
+			}
+
+			poseStack.pushPose();
+			VanillaPoseSync.pushPartSpace(poseStack);
+
+			try {
+				curioRenderer.render(stack, slotContext, poseStack, parentRenderer, buffers, packedLight, 0.0F, 0.0F, partialTicks, bob, yRot, xRot);
+			} finally {
+				poseStack.popPose();
+
+				if (borrowed != null) {
+					borrowed.restore();
+				}
+			}
+		}
+		
+		@Nullable
+		private static LivingEntityRenderer<?, ?> parentRendererFor(LivingEntity livingEntity) {
+			if (livingEntity instanceof AbstractClientPlayer abstractClientPlayer) {
+				return (LivingEntityRenderer<?, ?>) Minecraft.getInstance().getEntityRenderDispatcher().getSkinMap().get(abstractClientPlayer.getSkin().model());
+			}
+			
+			if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(livingEntity) instanceof LivingEntityRenderer<?, ?> renderer) {
+				return renderer;
+			}
+			
+			return (LivingEntityRenderer<?, ?>) Minecraft.getInstance().getEntityRenderDispatcher().getSkinMap().get(PlayerSkin.Model.WIDE);
 		}
 	}
 	

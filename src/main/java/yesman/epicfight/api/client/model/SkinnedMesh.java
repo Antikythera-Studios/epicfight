@@ -328,7 +328,7 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 		IntList affectingJointAndWeightIndices = new IntArrayList();
 		
 		for (int i = 0; i < this.affectingJointCounts.length; i++) {
-			for (int j = 0; j < this.affectingJointCounts[j]; j++) {
+			for (int j = 0; j < this.affectingJointCounts[i]; j++) {
 				affectingJointAndWeightIndices.add(this.affectingJointIndices[i][j]);
 				affectingJointAndWeightIndices.add(this.affectingWeightIndices[i][j]);
 			}

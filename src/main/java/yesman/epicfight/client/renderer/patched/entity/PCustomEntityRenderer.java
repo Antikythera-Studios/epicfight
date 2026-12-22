@@ -35,6 +35,7 @@ public class PCustomEntityRenderer extends PatchedEntityRenderer<LivingEntity, L
 		RenderType renderType = this.getRenderType(textureLocation, isVisible, isVisibleToPlayer, isGlowing);
 		Armature armature = entitypatch.getArmature();
 		poseStack.pushPose();
+		poseStack.scale(entity.getScale(), entity.getScale(), entity.getScale());
 		this.mulPoseStack(poseStack, armature, entity, entitypatch, partialTicks);
 		this.setArmaturePose(entitypatch, armature, partialTicks);
 		

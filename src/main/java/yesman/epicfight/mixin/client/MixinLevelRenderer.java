@@ -20,7 +20,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+import yesman.epicfight.api.client.model.rebake.OffscreenCapture;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.config.ClientConfig;
 
@@ -73,5 +75,12 @@ public class MixinLevelRenderer {
         int g = color >> 8 & 255;
         int b = color & 255;
         if (EpicFightCameraAPI.getInstance().shouldHighlightTarget(local17)) this.renderBuffers.outlineBufferSource().setColor(r, g, b, 255);
+	}
+	
+	@Inject(method = "shouldShowEntityOutlines()Z", at = @At("HEAD"), cancellable = true)
+	private void epicfight$shouldShowEntityOutlines(CallbackInfoReturnable<Boolean> callbackInfo) {
+		if (OffscreenCapture.isActive()) {
+			callbackInfo.setReturnValue(false);
+		}
 	}
 }

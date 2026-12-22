@@ -16,7 +16,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import yesman.epicfight.api.client.model.transformer.HumanoidModelBaker;
+import yesman.epicfight.api.client.model.rebake.ArmorRebaker;
 import yesman.epicfight.client.gui.datapack.screen.MessageScreen;
 import yesman.epicfight.client.gui.screen.SideBarScreen;
 import yesman.epicfight.client.gui.widgets.*;
@@ -845,7 +845,7 @@ public class EpicFightSettingScreen extends Screen {
                             button -> {
                                 File resourcePackDirectory = Minecraft.getInstance().getResourcePackDirectory().toFile();
                                 try {
-                                    HumanoidModelBaker.exportModels(resourcePackDirectory);
+                                    ArmorRebaker.exportModels(resourcePackDirectory);
                                     Util.getPlatform().openFile(resourcePackDirectory);
                                 } catch (IOException e) {
                                     EpicFightMod.LOGGER.info("Failed to export custom armor models.", e);

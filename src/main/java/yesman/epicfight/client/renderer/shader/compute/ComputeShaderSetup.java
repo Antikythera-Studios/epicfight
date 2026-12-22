@@ -199,7 +199,14 @@ public abstract class ComputeShaderSetup {
 
     public abstract int vertexCount();
 
+    private boolean destroyed;
+
     public void destroyBuffers() {
+        if (this.destroyed) {
+            return;
+        }
+
+        this.destroyed = true;
         this.vObjBO.close();
         this.jointBO.close();
         this.elementsBO.close();

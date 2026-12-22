@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Additions
+- Armor rebaker: armor, trinkets and other worn layers from any mod now bend and move with your body in battle mode.
+- Capes, scarves and other loose pieces of modded armor now keep moving in battle mode.
 - Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
 - The datapack editor can now remove imported animations, and warns when the pack still uses them (#2324).
 - The datapack editor can now change how fast attack animations play (#1787).
@@ -32,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixes
 - Fixed a crash with newer versions of 3D Skin Layers.
 - Fixed list titles in the datapack editor showing a raw text.
+- Fixed armor that changes its look, like new modules, dyes or decorations, needing a restart or F3+T to show it.
+- Fixed armor trims and enchantment glint missing or showing on the wrong parts of modded armor.
+- Fixed armor in after-images using the wrong texture for leggings.
+- Fixed armor decorations, like in Epic Knights, turning into boxes when first worn on GeckoLib or AzureLib armor.
 - Fixed armor materials and detailed (PBR) textures with shader packs (#2617, #2581).
 - Fixed glowing and enchanted skin pixels from Entity Texture Features being invisible on animated bodies (#1940).
 - Fixed modded swords, axes and other tools getting no Epic Fight moveset.
