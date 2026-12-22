@@ -24,6 +24,8 @@ import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.CheckBox;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
 import yesman.epicfight.client.gui.datapack.widgets.Grid;
 import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButton;
 import yesman.epicfight.client.gui.datapack.widgets.InputComponentList;
@@ -433,9 +435,9 @@ public class CombatBehaviorScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save " + this.movesetGrid.getValue(idx, "movement_set") + ": " + e.getMessage(), this, (button2) -> {
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.from(e).at(this.movesetGrid.getValue(idx, "movement_set")), this, (button2) -> {
 						this.minecraft.setScreen(this);
-					}, 180, 90).autoCalculateHeight());
+					}));
 					return;
 				}
 			}
@@ -449,7 +451,7 @@ public class CombatBehaviorScreen extends Screen {
 			}
 			
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -458,7 +460,7 @@ public class CombatBehaviorScreen extends Screen {
 														}, (button2) -> {
 															this.minecraft.setScreen(this);
 														}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		int splitPos = (int)(this.width * 0.6F);
 		
@@ -494,9 +496,10 @@ public class CombatBehaviorScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+		int yBegin = 32;
+		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		for (Renderable renderable : this.renderables) {
             renderable.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -524,23 +527,23 @@ public class CombatBehaviorScreen extends Screen {
 	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
 		if (!tag.contains("weight")) {
-			throw new IllegalStateException("Define a weight value");
+			throw EditorException.of("weight_undefined");
 		}
 		
 		if (tag.getInt("cooldown") < 0) {
-			throw new IllegalStateException("Cooldown can't be a negative value");
+			throw EditorException.of("cooldown_negative");
 		}
 		
 		if (!tag.contains("canBeInterrupted")) {
-			throw new IllegalStateException("Define interceptability");
+			throw EditorException.of("interruptible_undefined");
 		}
 		
 		if (!tag.contains("looping")) {
-			throw new IllegalStateException("Define looping");
+			throw EditorException.of("looping_undefined");
 		}
 		
 		if (!tag.contains("behaviors") || tag.getList("behaviors", Tag.TAG_COMPOUND).size() == 0) {
-			throw new IllegalStateException("Define at least one behavior");
+			throw EditorException.of("behavior_undefined");
 		}
 		
 		int idx = 1;
@@ -549,25 +552,25 @@ public class CombatBehaviorScreen extends Screen {
 			CompoundTag behaviorCompound = (CompoundTag)behaviorTag;
 			
 			if (!behaviorCompound.contains("animation") || StringUtil.isNullOrEmpty(behaviorCompound.getString("animation"))) {
-				throw new IllegalStateException("Behavior" + idx + ": No animation defined.");
+				throw EditorException.of("animation_undefined").at("Behavior" + idx);
 			}
 			
 			if (!behaviorCompound.contains("conditions") || behaviorCompound.getList("conditions", Tag.TAG_COMPOUND).size() == 0) {
-				throw new IllegalStateException("Behavior" + idx + ": Define at least one condition");
+				throw EditorException.of("condition_undefined").at("Behavior" + idx);
 			}
 			
 			for (Tag conditionTag : behaviorCompound.getList("conditions", Tag.TAG_COMPOUND)) {
 				CompoundTag conditionCompound = (CompoundTag)conditionTag;
 				
 				if (!conditionCompound.contains("predicate") || StringUtil.isNullOrEmpty(conditionCompound.getString("predicate"))) {
-					throw new IllegalStateException("Behavior" + idx + ": Condition not specified");
+					throw EditorException.of("condition_undefined").at("Behavior" + idx);
 				}
 				
 				try {
 					Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(conditionCompound.getString("predicate")));
 					condition.get().read(conditionCompound);
 				} catch (Exception e) {
-					throw new IllegalStateException("Behavior" + idx + ": " + e.getMessage());
+					throw EditorException.from(e).at("Behavior" + idx);
 				}
 			}
 			

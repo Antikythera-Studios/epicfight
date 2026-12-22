@@ -8,6 +8,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import yesman.epicfight.api.animation.AnimationClip;
+import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.AnimationPlayer;
 import yesman.epicfight.api.animation.Joint;
@@ -28,12 +29,16 @@ import java.util.Iterator;
 import java.util.Map;
 
 public class EditorAnimation extends StaticAnimation implements AnimationAccessor<EditorAnimation> {
+	public static final String BASIS_ATTACK_SPEED = "basis_attack_speed";
+	public static final String ATTACK_SPEED_FACTOR = "attack_speed_factor";
+	
 	private AnimationType animationType;
 	private AnimationClip animationClip;
 	private Map<String, Object> constructorParams = Maps.newLinkedHashMap();
     private JsonAssetLoader.TransformFormat transformFormat;
 	private JsonArray rawAnimation;
 	private JsonObject properties = new JsonObject();
+	private JsonObject serializedProperties = new JsonObject();
 	
 	public EditorAnimation(String path, AssetAccessor<? extends Armature> armature, AnimationClip clip, JsonAssetLoader.TransformFormat transformFormat, JsonArray rawAnimation) {
 		super(ResourceLocation.withDefaultNamespace(""), 0.0F, false, "", armature);
@@ -66,10 +71,15 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		return this.properties;
 	}
 
-    public JsonAssetLoader.TransformFormat getTransformFormat() {
-        return this.transformFormat;
-    }
-
+	public JsonAssetLoader.TransformFormat getTransformFormat() {
+		return this.transformFormat;
+	}
+	
+	/// The "properties" object of the animation file, read by [AnimationManager].
+	public JsonObject getSerializedProperties() {
+		return this.serializedProperties;
+	}
+	
 	public void setAnimationClass(AnimationType animationClass) {
 		String prevPath = this.getParameter("path");
 		
@@ -81,6 +91,9 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		
 		if (AttackAnimation.class.isAssignableFrom(animationClass.getAnimationClass())) {
 			this.setParameter("phases", new ListTag());
+		} else {
+			this.serializedProperties.remove(BASIS_ATTACK_SPEED);
+			this.serializedProperties.remove(ATTACK_SPEED_FACTOR);
 		}
 		
 		this.animationType = animationClass;
@@ -190,6 +203,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 		fakeAnimation.constructorParams.putAll(this.constructorParams);
 		fakeAnimation.rawAnimation = this.rawAnimation;
 		fakeAnimation.properties = this.properties;
+		fakeAnimation.serializedProperties = this.serializedProperties.deepCopy();
 		
 		return fakeAnimation;
 	}

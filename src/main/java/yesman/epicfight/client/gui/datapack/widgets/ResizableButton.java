@@ -23,8 +23,13 @@ public class ResizableButton extends Button implements ResizableComponent {
 	}
 	
 	@Override
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		EditorTextures.button(guiGraphics, this);
+	}
+	
+	@Override
 	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
+		this.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
 	}
 	
 	/*******************************************************************

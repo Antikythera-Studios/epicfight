@@ -15,8 +15,12 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import yesman.epicfight.client.gui.datapack.widgets.DataBindingComponent;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class MessageScreen<T> extends Screen {
+	private static final int LINE_HEIGHT = 12;
+	
 	protected final Button.OnPress onOkPress;
 	protected final Button.OnPress onCancelPress;
 	protected final Screen parentScreen;
@@ -70,10 +74,18 @@ public class MessageScreen<T> extends Screen {
 		this.minecraft = parentScreen.getMinecraft();
 	}
 	
+	/// Shows what went wrong and how to fix it.
+	public static MessageScreen<Object> error(String titleKey, EditorException exception, Screen parentScreen, Button.OnPress onOkPress) {
+		return error(titleKey, exception.toComponent(), parentScreen, onOkPress);
+	}
+	
+	public static MessageScreen<Object> error(String titleKey, Component message, Screen parentScreen, Button.OnPress onOkPress) {
+		return new MessageScreen<> (Component.translatable(titleKey).getString(), message, parentScreen, onOkPress, 290, 70).autoCalculateHeight();
+	}
+	
 	public MessageScreen<T> autoCalculateHeight() {
-		int titleLength = this.minecraft.font.split(this.title, this.messageBoxWidth - 16).size();
 		int messageLength = this.minecraft.font.split(this.message, this.messageBoxWidth - 16).size();
-		this.messageBoxHeight = 40 + messageLength * 15 + titleLength * 15;
+		this.messageBoxHeight = 38 + messageLength * LINE_HEIGHT + (StringUtil.isNullOrEmpty(this.title.getString()) ? 0 : 18) + (this.inputWidget == null ? 0 : 24);
 		
 		return this;
 	}
@@ -104,11 +116,11 @@ public class MessageScreen<T> extends Screen {
 				} else {
 					this.onOkPressWithInput.accept(this.inputWidget._getValue());
 				}
-			}).bounds(this.width / 2 - (buttonWidht + 1), this.height / 2 + height - 20, buttonWidht + (this.onCancelPress == null ? (buttonWidht + 2) : 0), 16).build());
+			}).bounds(this.width / 2 - (buttonWidht + 1), this.height / 2 + height - 20, buttonWidht + (this.onCancelPress == null ? (buttonWidht + 2) : 0), 16).build(EditorButton::new));
 		}
 		
 		if (this.onCancelPress != null) {
-			this.addRenderableWidget(Button.builder(this.cancelButtomTitle != null ? this.cancelButtomTitle : CommonComponents.GUI_CANCEL, this.onCancelPress).bounds(this.width / 2 + 1, this.height / 2 + height - 20, buttonWidht, 16).build());
+			this.addRenderableWidget(Button.builder(this.cancelButtomTitle != null ? this.cancelButtomTitle : CommonComponents.GUI_CANCEL, this.onCancelPress).bounds(this.width / 2 + 1, this.height / 2 + height - 20, buttonWidht, 16).build(EditorButton::new));
 		}
 		
 		if (this.inputWidget != null) {
@@ -123,7 +135,7 @@ public class MessageScreen<T> extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.parentScreen.render(guiGraphics, mouseX, mouseY, partialTick);
+		this.parentScreen.render(guiGraphics, -1, -1, partialTick);
 		
 		guiGraphics.pose().pushPose();
 		guiGraphics.pose().translate(0, 0, this.layerFarPlane);
@@ -135,25 +147,24 @@ public class MessageScreen<T> extends Screen {
 		List<FormattedCharSequence> messageLines = this.minecraft.font.split(this.message, width * 2 - 16);
 		int messageWidth = this.minecraft.font.width(this.title);
 		
-		guiGraphics.fill(this.width / 2 - width, this.height / 2 - height, this.width / 2 + width, this.height / 2 + height, -6250336);
-		guiGraphics.fill(this.width / 2 - width + 1, this.height / 2 - height + 1, this.width / 2 + width - 1, this.height / 2 + height - 1, -16777215);
+		EditorTextures.panel(guiGraphics, this.width / 2 - width, this.height / 2 - height, width * 2, height * 2);
 		
 		int y = this.height / 2 - height + 10;
 		
 		if (!StringUtil.isNullOrEmpty(this.title.getString())) {
-			guiGraphics.drawString(this.font, this.title, this.width / 2 - messageWidth / 2, y, 16777215);
-			y += 20;
+			guiGraphics.drawString(this.font, this.title, this.width / 2 - messageWidth / 2, y, 0xF0C24B);
+			y += 18;
 		}
 		
 		for (FormattedCharSequence charSequence : messageLines) {
 			guiGraphics.drawString(this.font, charSequence, this.width / 2 - width + 8, y, 16777215);
-			y += 15;
+			y += LINE_HEIGHT;
 		}
 		
 		if (this.inputWidget != null) {
 			this.inputWidget._setWidth((width - 20) * 2);
 			this.inputWidget._setX(this.width / 2 - width + 20);
-			this.inputWidget._setY(y + 8);
+			this.inputWidget._setY(y + 4);
 		}
 		
 		for (Renderable renderable : this.renderables) {

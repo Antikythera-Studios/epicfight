@@ -1,5 +1,6 @@
 package yesman.epicfight.client.gui.datapack.screen;
 
+import java.util.NoSuchElementException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -11,7 +12,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -33,6 +33,8 @@ import yesman.epicfight.client.gui.datapack.widgets.SubScreenOpenButton;
 import yesman.epicfight.world.capabilities.item.CapabilityItem.WeaponCategories;
 import yesman.epicfight.world.capabilities.item.Style;
 import yesman.epicfight.world.capabilities.item.WeaponCategory;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class HumanoidCombatBehaviorScreen extends Screen {
 	private final Screen parentScreen;
@@ -200,9 +202,9 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save " + this.weaponGrid.getValue(idx, "weapon") + ": " + e.getMessage(), this, (button2) -> {
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.from(e).at(this.weaponGrid.getValue(idx, "weapon")), this, (button2) -> {
 						this.minecraft.setScreen(this);
-					}, 180, 90).autoCalculateHeight());
+					}));
 					return;
 				}
 			}
@@ -210,7 +212,7 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 			this.rootTag.remove("combat_behavior_humanoid");
 			this.rootTag.put("combat_behavior_humanoid", newListTag);
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -219,7 +221,7 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 														}, (button2) -> {
 															this.minecraft.setScreen(this);
 														}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(this.weaponGrid);
 		this.addRenderableWidget(this.inputComponentsList);
@@ -244,46 +246,39 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 	}
 	
+	/// Left empty because [#render] draws the editor background
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	}
+	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
 		if (!tag.contains("weapon_categories") || tag.getList("weapon_categories", Tag.TAG_STRING).size() == 0) {
-			throw new IllegalStateException("Define at least one weapon category");
+			throw EditorException.of("category_undefined");
 		}
 		
 		for (Tag weaponCategoryTag : tag.getList("weapon_categories", Tag.TAG_STRING)) {
 			if (StringUtil.isNullOrEmpty(weaponCategoryTag.getAsString())) {
-				throw new IllegalStateException("Invalid weapon category");
+				throw EditorException.of("category_undefined");
 			}
 			
 			try {
 				WeaponCategory.ENUM_MANAGER.getOrThrow(weaponCategoryTag.getAsString());
-			} catch (IllegalArgumentException e) {
-				throw new IllegalStateException("Invalid weapon category " + weaponCategoryTag.getAsString());
+			} catch (NoSuchElementException e) {
+				throw EditorException.of("category_unknown", weaponCategoryTag.getAsString());
 			}
 		}
 		
 		if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getString("style"))) {
-			throw new IllegalStateException("Define a style");
+			throw EditorException.of("style_undefined");
 		}
 		
 		if (!tag.contains("behavior_series")) {
-			throw new IllegalStateException("Define combat behavior");
+			throw EditorException.of("behavior_undefined");
 		}
 	}
 }

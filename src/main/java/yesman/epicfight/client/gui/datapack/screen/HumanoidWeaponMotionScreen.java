@@ -12,7 +12,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -37,6 +36,8 @@ import yesman.epicfight.client.gui.datapack.widgets.Static;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 import yesman.epicfight.world.capabilities.item.Style;
 import yesman.epicfight.world.capabilities.item.WeaponCategory;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class HumanoidWeaponMotionScreen extends Screen {
 	private Grid motionSetGrid;
@@ -235,9 +236,9 @@ public class HumanoidWeaponMotionScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save " + this.motionSetGrid.getValue(idx, "motion_set") + ": " + e.getMessage(), this, (button2) -> {
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.from(e).at(this.motionSetGrid.getValue(idx, "motion_set")), this, (button2) -> {
 						this.minecraft.setScreen(this);
-					}, 180, 90));
+					}));
 					return;
 				}
 			}
@@ -246,7 +247,7 @@ public class HumanoidWeaponMotionScreen extends Screen {
 			this.rootTag.put("humanoid_weapon_motions", newListTag);
 			
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -255,7 +256,7 @@ public class HumanoidWeaponMotionScreen extends Screen {
 														}, (button2) -> {
 															this.minecraft.setScreen(this);
 														}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build(EditorButton::new));
 		
 		this.inputComponentsList.updateSizeAndPosition(screenRectangle.width() - 172, screenRectangle.bottom() - screenRectangle.top() - 85, screenRectangle.top() + 35);
 		this.inputComponentsList.setX(164);
@@ -283,45 +284,38 @@ public class HumanoidWeaponMotionScreen extends Screen {
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
 		super.render(guiGraphics, mouseX, mouseY, partialTick);
 	}
 	
+	/// Left empty because [#render] draws the editor background
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+	}
+	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
 		if (!tag.contains("weapon_categories") || tag.getList("weapon_categories", Tag.TAG_STRING).size() == 0) {
-			throw new IllegalStateException("Define at least one weapon category");
+			throw EditorException.of("category_undefined");
 		}
 		
 		if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getString("style"))) {
-			throw new IllegalStateException("Define a style");
+			throw EditorException.of("style_undefined");
 		}
 		
 		if (!tag.contains("livingmotions") || tag.getCompound("livingmotions").tags.size() == 0) {
-			throw new IllegalStateException("Define at least one living motion");
+			throw EditorException.of("living_motion_undefined");
 		}
 		
 		int idx = 1;
 		
 		for (Map.Entry<String, Tag> entry : tag.getCompound("livingmotions").tags.entrySet()) {
 			if (StringUtil.isNullOrEmpty(entry.getKey())) {
-				throw new IllegalStateException("Row " + idx + ": No living motion defined.");
+				throw EditorException.of("living_motion_undefined").at(Component.translatable("datapack_edit.error.row", idx).getString());
 			}
 			
 			if (StringUtil.isNullOrEmpty(entry.getValue().getAsString())) {
-				throw new IllegalStateException("Row " + idx + ": No animation defined.");
+				throw EditorException.of("animation_undefined").at(entry.getKey());
 			}
 			
 			idx++;

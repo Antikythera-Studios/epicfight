@@ -32,6 +32,13 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
     }
 	
 	@Override
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		EditorTextures.field(guiGraphics, this.getX(), this.getY(), this.width, this.height, false, false);
+		super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
+		EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.getY(), this.getBottom(), this.getScrollAmount(), this.getMaxScroll());
+	}
+	
+	@Override
 	public int getRowWidth() {
 		return this.width;
 	}

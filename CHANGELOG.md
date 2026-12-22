@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Additions
+- The datapack editor can now change how fast attack animations play (#1787).
 - Added an option to dodge backward when no direction is held (#2582).
 - Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).
 - Parrying now interrupts melee attackers and pushes them away (#2043).
@@ -20,10 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Weapons now reach further with more entity reach, like from other mods. Datapack weapons can set `reach` (#2186).
 - KubeJS skills can now set their cost, cooldown and description with `consumption` and `description`.
 ### Changes
+- The datapack editor has a new look and shows where you can drop files.
+- Error messages in the datapack editor now say what is wrong, where it is and how to fix it.
 - The red outline on the targeted entity is now off by default. It can be turned on in the settings.
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed list titles in the datapack editor showing a raw text.
 - Fixed armor materials and detailed (PBR) textures with shader packs (#2617, #2581).
 - Fixed glowing and enchanted skin pixels from Entity Texture Features being invisible on animated bodies (#1940).
 - Fixed modded swords, axes and other tools getting no Epic Fight moveset.

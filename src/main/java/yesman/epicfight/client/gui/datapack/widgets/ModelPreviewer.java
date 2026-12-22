@@ -639,7 +639,11 @@ public class ModelPreviewer extends AbstractWidget implements ResizableComponent
 		if (scissorApplied) {
 			guiGraphics.enableScissor(screenrectangle.left(), screenrectangle.top(), screenrectangle.right(), screenrectangle.bottom());
 		}
-
+		
+		if (this.backgroundClearColor == null) {
+			EditorTextures.field(guiGraphics, this._getX(), this._getY(), this._getWidth(), this._getHeight(), true, false);
+		}
+		
 		this.modelRenderTarget.blitToScreen(guiGraphics);
 
 		if (this.animator != null) {

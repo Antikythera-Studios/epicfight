@@ -1,8 +1,8 @@
 package yesman.epicfight.client.gui.datapack.screen;
 
+import com.google.common.collect.Lists;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -22,6 +22,7 @@ import yesman.epicfight.api.asset.JsonAssetLoader;
 import yesman.epicfight.api.asset.SelfAccessor;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.model.Armature;
+import yesman.epicfight.client.gui.datapack.widgets.FileDropZone;
 import yesman.epicfight.client.gui.datapack.widgets.Grid;
 import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButton;
 import yesman.epicfight.client.gui.datapack.widgets.ModelPreviewer;
@@ -29,6 +30,8 @@ import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.Horizonta
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.VerticalSizing;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableEditBox;
 import yesman.epicfight.client.gui.datapack.widgets.Static;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class ImportModelScreen extends Screen {
 	private final SelectModelScreen parentScreen;
@@ -101,13 +104,13 @@ public class ImportModelScreen extends Screen {
 	protected void init() {
 		ScreenRectangle screenRect = this.getRectangle();
 		int widthSplit = screenRect.width() / 2 - 20;
-		int heightSplit = screenRect.height() / 2;
+		int heightSplit = (screenRect.height() - FileDropZone.HEIGHT - 4) / 2;
 		
 		this.meshGrid.updateSizeAndPosition(widthSplit - 10, heightSplit - screenRect.top() - 40, screenRect.top() + 30);
 		this.meshGrid.setX(10);
 		this.meshGrid.resize(screenRect);
 		
-		this.armatureGrid.updateSizeAndPosition(widthSplit - 10, screenRect.bottom() - 38 - heightSplit, heightSplit + 8);
+		this.armatureGrid.updateSizeAndPosition(widthSplit - 10, screenRect.bottom() - 42 - FileDropZone.HEIGHT - heightSplit, heightSplit + 8);
 		this.armatureGrid.setX(10);
 		this.armatureGrid.resize(screenRect);
 		
@@ -115,6 +118,7 @@ public class ImportModelScreen extends Screen {
 		this.addRenderableWidget(this.meshGrid);
 		this.addRenderableWidget(new Static(this, 10, 100, heightSplit - 8, 15, null, null, Component.translatable("datapack_edit.import_model.armatures"), Component.literal("")));
 		this.addRenderableWidget(this.armatureGrid);
+		this.addRenderableWidget(new FileDropZone(10, screenRect.bottom() - 30 - FileDropZone.HEIGHT, widthSplit - 10, "datapack_edit.import_model.drop_files"));
 		
 		this.modelPreviewer.setX1(widthSplit + 10);
 		this.modelPreviewer.resize(screenRect);
@@ -132,7 +136,7 @@ public class ImportModelScreen extends Screen {
 			this.userArmatures.forEach((packEntry) -> userArmatures.put(ResourceLocation.parse(packEntry.getKey()), packEntry.getValue()));
 			
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 26).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 26).size(160, 21).build(EditorButton::new));
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
@@ -141,7 +145,7 @@ public class ImportModelScreen extends Screen {
 				}, (button2) -> {
 					this.minecraft.setScreen(this);
 				}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 26).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 26).size(160, 21).build(EditorButton::new));
 	}
 	
 	@Override
@@ -153,18 +157,16 @@ public class ImportModelScreen extends Screen {
 	
 	@Override
 	public void onFilesDrop(List<Path> paths) {
-		this.minecraft.setScreen(new MessageScreen<>("", "Enter the mod id", this,
+		this.minecraft.setScreen(new MessageScreen<>("", Component.translatable("datapack_edit.enter_mod_id").getString(), this,
 			(modid) -> {
+				List<EditorException> problems = Lists.newArrayList();
 				this.meshGrid.setValueChangeEnabled(false);
 				this.armatureGrid.setValueChangeEnabled(false);
 				
 				for (Path path : paths) {
-					InputStream stream = null;
+					File file = path.toFile();
 					
-					try {
-						File file = path.toFile();
-						stream = new FileInputStream(file);
-						
+					try (InputStream stream = new FileInputStream(file)) {
 						String modelPath = modid + ":" + file.getName().replace(".json", "");
 						ResourceLocation modelId = ResourceLocation.parse(modelPath);
 						JsonAssetLoader jsonLoader = new JsonAssetLoader(stream, modelId);
@@ -176,19 +178,15 @@ public class ImportModelScreen extends Screen {
 						this.meshGrid.addRowWithDefaultValues("mesh_name", modelPath);
 						this.armatureGrid.addRowWithDefaultValues("armature_name", modelPath);
 					} catch (Exception e) {
+						problems.add(EditorException.from(e).at(file.getName()));
 						e.printStackTrace();
-					} finally {
-						try {
-							stream.close();
-						} catch (IOException e) {
-						}
 					}
 				}
 				
 				this.meshGrid.setValueChangeEnabled(true);
 				this.armatureGrid.setValueChangeEnabled(true);
-				this.minecraft.setScreen(this);
-			}, (button) -> this.minecraft.setScreen(this), new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.import_animation.input"), null, null), 120, 80)
+				this.minecraft.setScreen(problems.isEmpty() ? this : MessageScreen.error("datapack_edit.error.import_failed", EditorException.toComponent(problems, problems.size() < paths.size() ? "datapack_edit.error.drop_note" : null), this, (button) -> this.minecraft.setScreen(this)));
+			}, (button) -> this.minecraft.setScreen(this), new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.import_animation.input"), null, null), 220, 80).autoCalculateHeight()
 		);
 	}
 	
@@ -203,8 +201,12 @@ public class ImportModelScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTicks);
-		
+		EditorTextures.background(guiGraphics, 0, 0, this.width, this.height);
 		super.render(guiGraphics, mouseX, mouseY, partialTicks);
+	}
+	
+	/// Left empty because [#render] draws the editor background
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
 	}
 }
