@@ -29,6 +29,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.ClientHooks;
 import yesman.epicfight.api.client.model.SkinnedMesh;
+import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.main.EpicFightMod;
 
@@ -119,12 +120,20 @@ public class HumanoidModelBaker {
 	
 	/// Whether an armor item draws itself with this kind of model.
 	private static boolean isModelOf(HumanoidModel<?> model, LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> entityModel) {
+		ModelSnapshot untouched = null;
+		
 		try {
+			untouched = ModelSnapshot.ofArmor(entity, stack, slot, entityModel);
+			
 			return ClientHooks.getArmorModel(entity, stack, slot, entityModel).getClass() == model.getClass();
 		} catch (Exception e) {
 			EpicFightMod.LOGGER.debug("Could not read the armor model of {}: {}", stack.getItem(), e.toString());
 			
 			return true;
+		} finally {
+			if (untouched != null) {
+				untouched.restore();
+			}
 		}
 	}
 }

@@ -230,13 +230,21 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			try {
 				RenderedItemContext.set(BuiltInRegistries.ITEM.getKey(armorItem));
 				M vanillaModel = vanillaLayer.getArmorModel(slot);
+				MixinHumanoidArmorLayer armorLayer = (MixinHumanoidArmorLayer)vanillaLayer;
+				armorLayer.epicfight$setPartVisibility(vanillaModel, slot);
+				ModelSnapshot untouched = ModelSnapshot.ofArmor(livingentity, itemstack, slot, vanillaModel);
 				
 				if (itemstack.hasFoil()) {
 					// Mods pick the glint color from the stack passed here
-					((MixinHumanoidArmorLayer)vanillaLayer).epicfight$getArmorModelHook(livingentity, itemstack, slot, vanillaModel);
+					armorLayer.epicfight$getArmorModelHook(livingentity, itemstack, slot, vanillaModel);
 				}
 				
 				Model armorModel = ClientHooks.getArmorModel(livingentity, itemstack, slot, vanillaModel);
+				
+				if (untouched != null) {
+					untouched.restore();
+				}
+				
 				SkinnedMesh armorMesh = this.getArmorModel(vanillaLayer, vanillaModel, armorModel, livingentity, armorItem, itemstack, slot);
 				
 				if (armorMesh == null) {

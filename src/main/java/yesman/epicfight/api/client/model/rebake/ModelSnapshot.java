@@ -11,6 +11,10 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 public final class ModelSnapshot {
 	private final List<ModelPart> parts = Lists.newArrayList();
@@ -50,6 +54,12 @@ public final class ModelSnapshot {
 		}
 
 		return snapshot.parts.isEmpty() ? null : snapshot;
+	}
+
+	/// Remembers the armor model of an item, because asking for it through NeoForge changes its pose and visible parts.
+	@Nullable
+	public static ModelSnapshot ofArmor(LivingEntity entity, ItemStack stack, EquipmentSlot slot, net.minecraft.client.model.HumanoidModel<?> defaultModel) {
+		return of(IClientItemExtensions.of(stack).getHumanoidArmorModel(entity, stack, slot, defaultModel));
 	}
 
 	private void record(@Nullable ModelPart part) {

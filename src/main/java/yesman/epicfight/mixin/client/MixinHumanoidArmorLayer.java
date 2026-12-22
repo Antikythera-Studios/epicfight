@@ -14,4 +14,7 @@ import net.minecraft.world.item.ItemStack;
 public interface MixinHumanoidArmorLayer {
 	@Invoker("getArmorModelHook")
 	Model epicfight$getArmorModelHook(LivingEntity entity, ItemStack itemStack, EquipmentSlot slot, HumanoidModel<?> model);
+	
+	@Invoker("setPartVisibility")
+	void epicfight$setPartVisibility(HumanoidModel<?> model, EquipmentSlot slot);
 }
