@@ -1,6 +1,8 @@
 package yesman.epicfight.api.data.reloader;
 
 import com.google.common.collect.Lists;
+import com.google.common.collect.Maps;
+import com.google.common.collect.Sets;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -9,6 +11,9 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -22,6 +27,7 @@ import yesman.epicfight.registry.entries.EpicFightSkills;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.SkillContainer;
+import yesman.epicfight.skill.weaponinnate.DatapackInnateSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 
@@ -29,12 +35,21 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 	private static final List<CompoundTag> SKILL_PARAMS = Lists.newArrayList();
+	private static final Map<ResourceLocation, DatapackInnateSkill> DATAPACK_SKILLS = Maps.newConcurrentMap();
+	private static final String DATAPACK_SKILL_TAG = "datapack_skill";
 	private static final Gson GSON = (new GsonBuilder()).create();
+	
+	/// Like [Skill#STREAM_CODEC], but also sends datapack skills. They can arrive before their parameters do, so only packets for the client use it.
+	public static final StreamCodec<RegistryFriendlyByteBuf, Holder<Skill>> STREAM_CODEC = ByteBufCodecs.holder(
+		EpicFightRegistries.Keys.SKILL,
+		ResourceLocation.STREAM_CODEC.<Skill>map(id -> DATAPACK_SKILLS.computeIfAbsent(id, DatapackInnateSkill::new), Skill::getRegistryName).cast()
+	);
 	
 	public static List<CompoundTag> getSkillParams() {
 		return Collections.unmodifiableList(SKILL_PARAMS);
@@ -52,8 +67,13 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 		if (EpicFightRegistries.SKILL.containsKey(rl)) {
 			return EpicFightRegistries.SKILL.get(rl);
 		} else {
-			return null;
+			return DATAPACK_SKILLS.get(rl);
 		}
+	}
+	
+	/// Lists the innate skills that are defined by datapacks. They are not in the skill registry.
+	public static Collection<DatapackInnateSkill> getDatapackSkills() {
+		return Collections.unmodifiableCollection(DATAPACK_SKILLS.values());
 	}
 	
 	public static Collection<Skill> getSkills(Predicate<Skill> predicate) {
@@ -70,14 +90,26 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 	
     @ClientOnly
 	public static void processServerPacket(SPDatapackSync packet) {
+		Set<ResourceLocation> datapackSkills = Sets.newHashSet();
+		
 		for (CompoundTag tag : packet.tags()) {
-			if (!EpicFightRegistries.SKILL.containsKey(ResourceLocation.parse(tag.getString("id")))) {
+			ResourceLocation id = ResourceLocation.parse(tag.getString("id"));
+			
+			if (tag.getBoolean(DATAPACK_SKILL_TAG)) {
+				DATAPACK_SKILLS.computeIfAbsent(id, DatapackInnateSkill::new).loadDatapackParameters(tag);
+				datapackSkills.add(id);
+				continue;
+			}
+			
+			if (!EpicFightRegistries.SKILL.containsKey(id)) {
 				EpicFightMod.LOGGER.warn("Failed to syncronize Datapack for skill: " + tag.getString("id"));
 				continue;
 			}
 			
-			EpicFightRegistries.SKILL.get(ResourceLocation.parse(tag.getString("id"))).loadDatapackParameters(tag);
+			EpicFightRegistries.SKILL.get(id).loadDatapackParameters(tag);
 		}
+		
+		DATAPACK_SKILLS.keySet().retainAll(datapackSkills);
 		
 		LocalPlayerPatch localplayerpatch = EpicFightCapabilities.getCachedLocalPlayerPatch();
 		
@@ -133,5 +165,28 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 			
 			return true;
 		}).map(SkillReloadListener::parseParameters).forEach((pair) -> EpicFightRegistries.SKILL.get(pair.getFirst()).loadDatapackParameters(pair.getSecond()));
+		
+		this.loadDatapackSkills(resourceManager);
+	}
+	
+	private void loadDatapackSkills(ResourceManager resourceManager) {
+		Map<ResourceLocation, JsonElement> files = Maps.newHashMap();
+		scanDirectory(resourceManager, DatapackInnateSkill.DIRECTORY, GSON, files);
+		
+		files.keySet().removeIf(id -> {
+			if (EpicFightRegistries.SKILL.containsKey(id)) {
+				EpicFightMod.LOGGER.warn("Innate skill " + id + " can't be added by a datapack because a skill with that name already exists.");
+				return true;
+			}
+			
+			return false;
+		});
+		
+		files.entrySet().stream().map(SkillReloadListener::parseParameters).forEach(pair -> {
+			pair.getSecond().putBoolean(DATAPACK_SKILL_TAG, true);
+			DATAPACK_SKILLS.computeIfAbsent(pair.getFirst(), DatapackInnateSkill::new).loadDatapackParameters(pair.getSecond());
+		});
+		
+		DATAPACK_SKILLS.keySet().retainAll(files.keySet());
 	}
 }

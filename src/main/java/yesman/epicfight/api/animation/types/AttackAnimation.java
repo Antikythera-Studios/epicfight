@@ -20,6 +20,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.AnimationPlayer;
 import yesman.epicfight.api.animation.AnimationVariables;
+import yesman.epicfight.api.animation.AnimationVariables.IndependentVariableKey;
 import yesman.epicfight.api.animation.AnimationVariables.SharedVariableKey;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.property.AnimationProperty.ActionAnimationProperty;
@@ -54,6 +55,9 @@ public class AttackAnimation extends ActionAnimation {
 	
 	/** Entities that actually hurt **/
 	public static final SharedVariableKey<List<LivingEntity>> ACTUALLY_HIT_ENTITIES = AnimationVariables.unsynchShared(animator -> new ArrayList<> (), false);
+
+	/// Properties that replace the ones of every phase until the animation ends
+	public static final IndependentVariableKey<Map<AttackPhaseProperty<?>, Object>> PHASE_PROPERTIES = AnimationVariables.unsyncIndependent(animator -> Map.of(), true);
 	
 	public final Phase[] phases;
 	
@@ -280,9 +284,15 @@ public class AttackAnimation extends ActionAnimation {
 		return null;
 	}
 	
+	/// Finds the value set for the running animation, or the one of the phase.
+	@SuppressWarnings("unchecked")
+	protected <V> Optional<V> getPhaseProperty(LivingEntityPatch<?> entitypatch, Phase phase, AttackPhaseProperty<V> property) {
+		return entitypatch.getAnimator().getVariables().get(PHASE_PROPERTIES, this.getAccessor()).map(properties -> (V)properties.get(property)).or(() -> phase.getProperty(property));
+	}
+
 	protected int getMaxStrikes(LivingEntityPatch<?> entitypatch, Phase phase) {
 		InteractionHand hand = phase.effectiveHand(entitypatch);
-		return phase.getProperty(AttackPhaseProperty.MAX_STRIKES_MODIFIER)
+		return this.getPhaseProperty(entitypatch, phase, AttackPhaseProperty.MAX_STRIKES_MODIFIER)
 					.map(valueModifier -> (int)ValueModifier.calculator().attach(valueModifier).getResult(entitypatch.getMaxStrikes(hand)))
 					.orElse(entitypatch.getMaxStrikes(hand));
 	}
@@ -312,13 +322,13 @@ public class AttackAnimation extends ActionAnimation {
 			epicfightSource = EpicFightDamageSources.fromVanillaDamageSource(originalSource).setAnimation(this.getAccessor());
 		}
 		
-		phase.getProperty(AttackPhaseProperty.DAMAGE_MODIFIER).ifPresent(epicfightSource::attachDamageModifier);
+		this.getPhaseProperty(entitypatch, phase, AttackPhaseProperty.DAMAGE_MODIFIER).ifPresent(epicfightSource::attachDamageModifier);
 		
-		phase.getProperty(AttackPhaseProperty.ARMOR_NEGATION_MODIFIER).ifPresent(epicfightSource::attachArmorNegationModifier);
+		this.getPhaseProperty(entitypatch, phase, AttackPhaseProperty.ARMOR_NEGATION_MODIFIER).ifPresent(epicfightSource::attachArmorNegationModifier);
 		
-		phase.getProperty(AttackPhaseProperty.IMPACT_MODIFIER).ifPresent(epicfightSource::attachImpactModifier);
+		this.getPhaseProperty(entitypatch, phase, AttackPhaseProperty.IMPACT_MODIFIER).ifPresent(epicfightSource::attachImpactModifier);
 		
-		phase.getProperty(AttackPhaseProperty.STUN_TYPE).ifPresent(epicfightSource::setStunType);
+		this.getPhaseProperty(entitypatch, phase, AttackPhaseProperty.STUN_TYPE).ifPresent(epicfightSource::setStunType);
 		
 		phase.getProperty(AttackPhaseProperty.SOURCE_TAG).ifPresent(opt -> opt.forEach(epicfightSource::addRuntimeTag));
 		

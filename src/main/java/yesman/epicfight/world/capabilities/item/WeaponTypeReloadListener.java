@@ -29,6 +29,7 @@ import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
+import yesman.epicfight.api.data.reloader.SkillReloadListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.registry.WeaponCapabilityPresetRegistryEvent;
 import yesman.epicfight.api.ex_cap.managers.ItemPresetManager;
@@ -180,9 +181,9 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
         for (String key : innateSkillsTag.getAllKeys()) {
             Style style = Style.ENUM_MANAGER.getOrThrow(key);
-            Skill skill = EpicFightRegistries.SKILL.get(ResourceLocation.parse(innateSkillsTag.getString(key)));
+            String skillName = innateSkillsTag.getString(key);
 
-            builder.innateSkill(style, itemstack -> skill);
+            builder.innateSkill(style, itemstack -> SkillReloadListener.getSkill(skillName));
         }
 
         CompoundTag livingmotionModifierTag = tag.getCompound("livingmotion_modifier");

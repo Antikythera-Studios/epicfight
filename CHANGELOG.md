@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
 - The datapack editor can now remove imported animations, and warns when the pack still uses them (#2324).
 - The datapack editor can now change how fast attack animations play (#1787).
+- Weapon innate skills can now be made in the datapack editor, with your own icon (#2243).
 - Added an option to dodge backward when no direction is held (#2582).
 - Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).
 - Parrying now interrupts melee attackers and pushes them away (#2043).

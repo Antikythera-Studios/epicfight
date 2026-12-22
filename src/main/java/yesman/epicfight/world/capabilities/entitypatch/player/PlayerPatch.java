@@ -22,6 +22,7 @@ import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
 import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.types.ActionAnimation;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.IdentifierProvider;
@@ -414,7 +415,8 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 				.setUsedItem(this.getOriginal().getItemInHand(hand));
 		
 		boolean chargeWeapon = animation.get().isComboAttackAnimation() || this.getAnimator().getVariables().get(ComboAttacks.COMBO, animation).orElse(false);
-		damagesource.setChargeWeapon(chargeWeapon);
+		boolean isSkill = this.getAnimator().getVariables().get(AttackAnimation.PHASE_PROPERTIES, animation).isPresent();
+		damagesource.setChargeWeapon(chargeWeapon && !isSkill);
 		
 		return damagesource;
 	}

@@ -12,6 +12,7 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonArray;
 import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.util.internal.StringUtil;
 import net.minecraft.SharedConstants;
@@ -30,6 +31,7 @@ import net.minecraft.client.gui.layouts.FrameLayout;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -59,6 +61,7 @@ import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.types.HitAnimation;
 import yesman.epicfight.api.animation.types.LongHitAnimation;
 import yesman.epicfight.api.animation.types.MainFrameAnimation;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.animation.types.datapack.DatapackAnimation;
 import yesman.epicfight.api.animation.types.datapack.EditorAnimation;
@@ -92,6 +95,7 @@ import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.entries.EpicFightEntityTypes;
 import yesman.epicfight.registry.entries.EpicFightParticles;
 import yesman.epicfight.skill.SkillCategories;
+import yesman.epicfight.skill.weaponinnate.DatapackInnateSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.Faction;
 import yesman.epicfight.world.capabilities.item.*;
@@ -113,6 +117,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
+	private static final String SKILL_ICON_DIRECTORY = "textures/gui/skills";
 	private static final Pattern NUMBER_ARRAY = Pattern.compile("\\[\\s+(-?\\d[^\\[\\]{}\"]*?)\\s+\\]");
 	private static DatapackEditScreen workingPackScreen;
 	
@@ -229,12 +234,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	private final DatapackEditScreen.WeaponTypeTab weaponTypeTab;
 	private final DatapackEditScreen.ItemCapabilityTab itemCapabilityTab;
 	private final DatapackEditScreen.MobCapabilityTab mobCapabilityTab;
+	private final DatapackEditScreen.InnateSkillTab innateSkillTab;
     private final SideNavigationBarOpener sideNavigationBarOpener;
 	
 	private final List<EditorException> importProblems = Lists.newArrayList();
 	private final List<EditorException> exportProblems = Lists.newArrayList();
 	private final Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> userAnimations = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, JsonObject> animationProperties = Maps.newLinkedHashMap();
+	private final Map<ResourceLocation, byte[]> userSkillIcons = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> userMeshes = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, AssetAccessor<? extends Armature>> userArmatures = Maps.newLinkedHashMap();
 	private final Map<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>> userWeaponTypes = Maps.newLinkedHashMap();
@@ -268,6 +275,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		this.weaponTypeTab = new DatapackEditScreen.WeaponTypeTab();
 		this.itemCapabilityTab = new DatapackEditScreen.ItemCapabilityTab();
 		this.mobCapabilityTab = new DatapackEditScreen.MobCapabilityTab();
+		this.innateSkillTab = new DatapackEditScreen.InnateSkillTab();
 		
 		if (workingPackScreen == null) {
 			workingPackScreen = this;
@@ -297,6 +305,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.weaponTypeTab.importEntries(packResources);
 			this.itemCapabilityTab.importEntries(packResources);
 			this.mobCapabilityTab.importEntries(packResources);
+			this.innateSkillTab.importEntries(packResources);
 			
 			packResources.close();
 			
@@ -362,6 +371,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.weaponTypeTab.exportEntries(out);
 			this.itemCapabilityTab.exportEntries(out);
 			this.mobCapabilityTab.exportEntries(out);
+			this.innateSkillTab.exportEntries(out);
 			this.exportUserData(out);
 			
 			ZipEntry zipEntry = new ZipEntry("pack.mcmeta");
@@ -406,6 +416,11 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	@Override
 	public void onFilesDrop(List<Path> filePath) {
+		if (this.tabManager.getCurrentTab() == this.innateSkillTab && filePath.stream().allMatch((path) -> path.getFileName().toString().endsWith(".png"))) {
+			this.dropSkillIcons(filePath);
+			return;
+		}
+		
 		boolean isJsonFiles = true;
 		
 		for (Path path : filePath) {
@@ -422,13 +437,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 								InputStream stream = Files.newInputStream(path);
 								ResourceLocation registryName = ResourceLocation.fromNamespaceAndPath(modid, path.getFileName().toString().replaceAll(".json", ""));
 								
-								if (this.tabManager.getCurrentTab() == this.weaponTypeTab) {
-									this.weaponTypeTab.importJson(registryName, stream);
-								} else if (this.tabManager.getCurrentTab() == this.itemCapabilityTab) {
-									this.itemCapabilityTab.importJson(registryName, null, stream);
-								} else if (this.tabManager.getCurrentTab() == this.mobCapabilityTab) {
-									this.mobCapabilityTab.importJson(registryName, stream);
-								}
+								((DatapackTab<?>)this.tabManager.getCurrentTab()).importJson(registryName, stream);
 							} catch (Exception e) {
 								problems.add(EditorException.from(e).at(path.getFileName()));
 								e.printStackTrace();
@@ -451,7 +460,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			Path path = filePath.get(0);
 			
-			if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0) {
+			if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0 || this.innateSkillTab.packList.size() > 0) {
 				this.minecraft.setScreen(new MessageScreen<>("", "The current entries will be removed if you import the new data pack. Do you want to proceed?", this,
 															(button) -> {
 																DatapackEditScreen newScreen = new DatapackEditScreen(this.parentScreen);
@@ -482,7 +491,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
         if (this.bottomButtons != null) this.bottomButtons.visitWidgets(this::removeWidget);
         if (this.sideNavigationBarOpener != null) this.removeWidget(this.sideNavigationBarOpener);
 
-		this.tabNavigationBar = TabNavigationBar.builder(this.tabManager, this.width).addTabs(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab).build();
+		this.tabNavigationBar = TabNavigationBar.builder(this.tabManager, this.width).addTabs(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab, this.innateSkillTab).build();
 		this.tabNavigationBar.selectTab(0, false);
 		
 	    this.addRenderableWidget(this.tabNavigationBar);
@@ -495,6 +504,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.weaponTypeTab.validateBeforeExport();
 			this.itemCapabilityTab.validateBeforeExport();
 			this.mobCapabilityTab.validateBeforeExport();
+			this.innateSkillTab.validateBeforeExport();
 			
 			if (!this.exportProblems.isEmpty()) {
 				this.minecraft.setScreen(new MessageScreen<>(Component.translatable("datapack_edit.error.export_problems").getString(), EditorException.toComponent(this.exportProblems, "datapack_edit.error.export_note"), this, (button2) -> this.minecraft.setScreen(this.createExportScreen()),
@@ -559,7 +569,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	@Override
 	public void onClose() {
-		if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0 || !this.userMeshes.isEmpty() || !this.userArmatures.isEmpty() || !this.userAnimations.isEmpty() || !this.animationProperties.isEmpty()) {
+		if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0 || this.innateSkillTab.packList.size() > 0 || !this.userMeshes.isEmpty() || !this.userArmatures.isEmpty() || !this.userAnimations.isEmpty() || !this.animationProperties.isEmpty() || !this.userSkillIcons.isEmpty()) {
 			workingPackScreen = this;
 		} else {
 			workingPackScreen = null;
@@ -567,6 +577,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		this.weaponTypeTab.modelPreviewer.onDestroy();
 		this.itemCapabilityTab.modelPreviewer.onDestroy();
+		this.innateSkillTab.modelPreviewer.onDestroy();
 		this.minecraft.setScreen(this.parentScreen);
 	}
 	
@@ -674,6 +685,16 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				}
 			});
 			
+			packResources.listResources(PackType.CLIENT_RESOURCES, namespace, SKILL_ICON_DIRECTORY, (resourceLocation, stream) -> {
+				try (InputStream inputStream = stream.get()) {
+					this.addSkillIcon(resourceLocation, inputStream.readAllBytes());
+				} catch (Exception e) {
+					EpicFightMod.LOGGER.error("Failed to read skill icon " + resourceLocation);
+					this.importProblems.add(EditorException.from(e).at(resourceLocation));
+					e.printStackTrace();
+				}
+			});
+			
 			packResources.listResources(PackType.CLIENT_RESOURCES, namespace, "animmodels/animations", (resourceLocation, stream) -> {
 				if (resourceLocation.getPath().contains("/data/")) {
 					ResourceLocation animationPath = resourceLocation.withPath(resourceLocation.getPath().replaceFirst("/data/([^/]+)$", "/$1"));
@@ -752,6 +773,12 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	}
 	
 	private void exportUserData(ZipOutputStream out) throws Exception {
+		for (Map.Entry<ResourceLocation, byte[]> entry : this.userSkillIcons.entrySet()) {
+			out.putNextEntry(new ZipEntry(String.format("assets/%s/%s", entry.getKey().getNamespace(), entry.getKey().getPath())));
+			out.write(entry.getValue());
+			out.closeEntry();
+		}
+		
 		Map<ResourceLocation, JsonObject> models = Maps.newHashMap();
 		
 		for (Map.Entry<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> entry : this.userMeshes.entrySet()) {
@@ -873,7 +900,63 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		}
 	}
 	
+	private void addSkillIcon(ResourceLocation icon, byte[] bytes) throws IOException {
+		this.minecraft.getTextureManager().register(getPreviewLocation(icon), new DynamicTexture(NativeImage.read(new ByteArrayInputStream(bytes))));
+		this.userSkillIcons.put(icon, bytes);
+	}
+	
+	private static ResourceLocation getPreviewLocation(ResourceLocation icon) {
+		return EpicFightMod.identifier("datapack_editor/" + icon.getNamespace() + "/" + icon.getPath());
+	}
+	
+	/// Finds the texture to draw for an icon, which can be in the pack only.
+	public ResourceLocation getSkillIconTexture(ResourceLocation icon) {
+		return this.userSkillIcons.containsKey(icon) ? getPreviewLocation(icon) : icon;
+	}
+	
+	/// Lists the skill icons of the game and of the pack.
+	public Set<ResourceLocation> getSkillIcons() {
+		Set<ResourceLocation> icons = Sets.newHashSet(this.userSkillIcons.keySet());
+		icons.addAll(this.minecraft.getResourceManager().listResources(SKILL_ICON_DIRECTORY, (path) -> path.getPath().endsWith(".png")).keySet());
+		
+		return icons;
+	}
+	
+	/// Lists the weapon innate skills of the game and of the pack.
+	public Set<ResourceLocation> getInnateSkills() {
+		Set<ResourceLocation> innateSkills = Sets.newHashSet();
+		SkillReloadListener.getSkills((skill) -> skill.getCategory() == SkillCategories.WEAPON_INNATE).forEach((skill) -> innateSkills.add(skill.getRegistryName()));
+		SkillReloadListener.getDatapackSkills().forEach((skill) -> innateSkills.add(skill.getRegistryName()));
+		this.innateSkillTab.packList.forEach((entry) -> innateSkills.add(entry.getKey()));
+		
+		return innateSkills;
+	}
+	
+	private void dropSkillIcons(List<Path> files) {
+		try {
+			if (this.innateSkillTab.packList.isEmpty() || this.innateSkillTab.packListGrid.getRowposition() < 0) {
+				throw EditorException.of("icon_no_skill");
+			}
+			
+			String namespace = this.innateSkillTab.packList.get(this.innateSkillTab.packListGrid.getRowposition()).getKey().getNamespace();
+			
+			for (Path file : files) {
+				ResourceLocation icon = ResourceLocation.tryBuild(namespace, SKILL_ICON_DIRECTORY + "/weapon_innate/" + file.getFileName());
+				
+				if (icon == null) {
+					throw EditorException.of("name_invalid", file.getFileName());
+				}
+				
+				this.addSkillIcon(icon, Files.readAllBytes(file));
+				this.innateSkillTab.iconPopup._setValue(icon);
+			}
+		} catch (Exception e) {
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", EditorException.from(e), this, (button) -> this.minecraft.setScreen(this)));
+		}
+	}
+	
 	public void destroyUserData() {
+		this.userSkillIcons.keySet().forEach((icon) -> this.minecraft.getTextureManager().release(getPreviewLocation(icon)));
 		this.userMeshes.values().forEach((accessor) -> {
 			accessor.get().destroy();
 		});
@@ -895,13 +978,22 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		return this.userAnimations;
 	}
 	
-	/// Lists the weapon types, items and mobs of the pack that use the animation.
+	/// Lists the weapon types, items, mobs and innate skills of the pack that use the animation.
 	public List<String> findAnimationUsers(ResourceLocation animation) {
-		return Stream.of(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab)
+		return Stream.of(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab, this.innateSkillTab)
 				.flatMap(tab -> tab.packList.stream())
 				.filter(entry -> containsString(entry.getValue(), animation.toString()))
 				.map(entry -> entry.getKey().toString())
 				.toList();
+	}
+	
+	@Nullable
+	private static ResourceLocation readSkillName(String name) {
+		if (StringUtil.isNullOrEmpty(name)) {
+			return null;
+		}
+		
+		return name.indexOf(':') >= 0 ? ResourceLocation.tryParse(name) : ResourceLocation.tryBuild(EpicFightMod.MODID, name);
 	}
 	
 	private static boolean containsString(Tag tag, String value) {
@@ -1002,9 +1094,38 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			this.inputComponentsList.importTag(this.packList.get(rowposition).getValue());
 		}
 		
+		public void importEntries(PackResources packResources) {
+			packResources.getNamespaces(PackType.SERVER_DATA).stream().distinct().forEach((namespace) -> {
+				packResources.listResources(PackType.SERVER_DATA, namespace, this.directory, (resourceLocation, streamSupplier) -> {
+					try {
+						ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(this.directory + "/", "").replaceAll(".json", ""));
+						this.importJson(rl, streamSupplier.get());
+					} catch (Exception e) {
+						EpicFightMod.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
+						DatapackEditScreen.this.importProblems.add(EditorException.from(e).at(resourceLocation));
+						e.printStackTrace();
+					}
+				});
+			});
+		}
+		
+		public void exportEntries(ZipOutputStream out) throws Exception {
+			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+				try {
+					ZipEntry zipEntry = new ZipEntry(String.format("data/%s/" + this.directory + "/%s.json", packEntry.getKey().getNamespace(), packEntry.getKey().getPath()));
+					Gson gson = new GsonBuilder().setPrettyPrinting().create();
+					out.putNextEntry(zipEntry);
+					out.write(gson.toJson(ParseUtil.convertToJsonObject(packEntry.getValue())).getBytes(StandardCharsets.UTF_8));
+					out.closeEntry();
+				} catch (Exception e) {
+					e.printStackTrace();
+					throw EditorException.from(e).at(packEntry.getKey());
+				}
+			}
+		}
+		
 		public abstract void validateBeforeExport();
-		public abstract void importEntries(PackResources packResources) throws Exception;
-		public abstract void exportEntries(ZipOutputStream out) throws Exception;
+		public abstract void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception;
 	}
 	
 	class WeaponTypeTab extends DatapackTab<ResourceLocation> {
@@ -1050,7 +1171,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					for (String key : tag.getCompound("innate_skills").getAllKeys()) {
 						packImporter.newRow();
 						packImporter.newValue("style", Style.ENUM_MANAGER.get(key));
-						packImporter.newValue("skill", SkillReloadListener.getSkill(tag.getCompound("innate_skills").getString(key)));
+						packImporter.newValue("skill", readSkillName(tag.getCompound("innate_skills").getString(key)));
 					}
 					
 					this.setDataBindingComponenets(new Object[] {
@@ -1310,10 +1431,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																				innateSkillsTag.remove(ParseUtil.nullParam(event.prevValue).toLowerCase(Locale.ROOT));
 																				innateSkillsTag.putString(ParseUtil.nullParam(event.postValue).toLowerCase(Locale.ROOT), ParseUtil.nullParam(event.grid.getValue(event.rowposition, "skill")));
 																			}).editable(true).width(100))
-																.addColumn(Grid.registryPopup("skill", EpicFightRegistries.SKILL).filter((skill) -> skill.getCategory() == SkillCategories.WEAPON_INNATE).valueChanged((event) -> {
+																.addColumn(Grid.popup("skill", PopupBox.InnateSkillPopupBox::new).valueChanged((event) -> {
 																				CompoundTag innateSkillsTag = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "innate_skills", new CompoundTag());
 																				innateSkillsTag.putString(ParseUtil.nullParam(event.grid.getValue(event.rowposition, "style")).toLowerCase(Locale.ROOT), ParseUtil.nullParam(event.postValue));
-																			}).toDisplayText((item) -> item == null ? "" : item.getRegistryName().toString()).width(150))
+																			}).width(150))
 																.pressAdd((grid, button) -> {
 																	grid.setValueChangeEnabled(false);
 																	int rowposition = grid.addRow();
@@ -1368,21 +1489,6 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		}
 		
 		@Override
-		public void importEntries(PackResources packResources) {
-			packResources.getNamespaces(PackType.SERVER_DATA).stream().distinct().forEach((namespace) -> {
-				packResources.listResources(PackType.SERVER_DATA, namespace, this.directory, (resourceLocation, streamSupplier) -> {
-					try {
-						ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(this.directory + "/", "").replaceAll(".json", ""));
-						this.importJson(rl, streamSupplier.get());
-					} catch (Exception e) {
-						EpicFightMod.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
-						DatapackEditScreen.this.importProblems.add(EditorException.from(e).at(resourceLocation));
-						e.printStackTrace();
-					}
-				});
-			});
-		}
-		
 		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
 			JsonReader jsonReader = new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
 			
@@ -1411,22 +1517,6 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					jsonReader.close();
 				} catch (IOException e) {
 					e.printStackTrace();
-				}
-			}
-		}
-		
-		@Override
-		public void exportEntries(ZipOutputStream out) throws Exception {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
-				try {
-					ZipEntry zipEntry = new ZipEntry(String.format("data/%s/" + this.directory + "/%s.json", packEntry.getKey().getNamespace(), packEntry.getKey().getPath()));
-					Gson gson = new GsonBuilder().setPrettyPrinting().create();
-					out.putNextEntry(zipEntry);
-					out.write(gson.toJson(ParseUtil.convertToJsonObject(packEntry.getValue())).getBytes());
-					out.closeEntry();
-				} catch (Exception e) {
-					e.printStackTrace();
-					throw EditorException.from(e).at(packEntry.getKey());
 				}
 			}
 		}
@@ -2244,6 +2334,11 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
+		@Override
+		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
+			this.importJson(registryName, null, inputStream);
+		}
+		
 		public void importJson(ResourceLocation registryName, ItemType itemType, InputStream inputStream) throws Exception {
 			JsonReader jsonReader = new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
 			
@@ -2910,6 +3005,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
+		@Override
 		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
 			InputStreamReader reader = new InputStreamReader(inputStream);
 		    StringBuilder sb = new StringBuilder();
@@ -2983,6 +3079,172 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					e.printStackTrace();
 					throw EditorException.from(e).at(packEntry.getKey());
 				}
+			}
+		}
+	}
+	
+	class InnateSkillTab extends DatapackTab<ResourceLocation> {
+		private final ModelPreviewer modelPreviewer;
+		private final PopupBox.SkillIconPopupBox iconPopup;
+		private final List<Function<CompoundTag, Object>> valueReaders = Lists.newArrayList();
+		
+		public InnateSkillTab() {
+			super(Component.translatable(EpicFightMod.format("gui.%s.tab.datapack.innate_skill")), DatapackInnateSkill.DIRECTORY, null);
+			
+			Screen parentScreen = DatapackEditScreen.this;
+			Font font = DatapackEditScreen.this.font;
+			
+			this.modelPreviewer = new ModelPreviewer(9, 15, 0, 140, HorizontalSizing.LEFT_RIGHT, null, Armatures.BIPED, Meshes.BIPED);
+			this.modelPreviewer.setColliderJoint(Armatures.BIPED.get().searchJointByName("Tool_R"));
+			
+			this.inputComponentsList = new InputComponentList<>(parentScreen, 0, 0, 0, 30) {
+				@Override
+				public void importTag(CompoundTag tag) {
+					this.setComponentsActive(true);
+					this.setDataBindingComponenets(InnateSkillTab.this.valueReaders.stream().map((reader) -> reader.apply(tag)).toArray());
+				}
+			};
+			
+			this.inputComponentsList.setX(164);
+			
+			this.addTextBox("name", 100);
+			this.addTextBox("description", 500);
+			
+			this.iconPopup = new PopupBox.SkillIconPopupBox(parentScreen, font, 0, 15, 130, 15, HorizontalSizing.LEFT_RIGHT, null, Component.translatable("datapack_edit.innate_skill.icon"),
+																			(pair) -> this.setOrRemove("icon", pair.getSecond() == null ? null : StringTag.valueOf(pair.getSecond().toString())));
+			
+			this.addLabel("icon");
+			this.iconPopup.setX1(this.inputComponentsList.nextStart(5 + PopupBox.SkillIconPopupBox.PREVIEW_WIDTH));
+			this.addInput(this.iconPopup, (tag) -> StringUtil.isNullOrEmpty(tag.getString("icon")) ? null : ResourceLocation.tryParse(tag.getString("icon")));
+			
+			this.addLabel("animation");
+			PopupBox.AnimationPopupBox animationPopup = new PopupBox.AnimationPopupBox(parentScreen, font, this.inputComponentsList.nextStart(5), 15, 130, 15, HorizontalSizing.LEFT_RIGHT, null, Component.translatable("datapack_edit.innate_skill.animation"),
+																			(pair) -> {
+																				this.setOrRemove("animation", pair.getSecond() == null ? null : StringTag.valueOf(pair.getSecond().registryName().toString()));
+																				this.previewAnimation(pair.getSecond());
+																			});
+			
+			animationPopup.setModel(Armatures.BIPED, Meshes.BIPED);
+			animationPopup.applyFilter((animation) -> animation.get() instanceof AttackAnimation);
+			this.addInput(animationPopup, this::getAnimation);
+			
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.addComponentCurrentRow(this.modelPreviewer);
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.newRow();
+			
+			this.addNumberBox("consumption", false);
+			this.addNumberBox("max_stacks", true);
+			this.addNumberBox("damage_multiplier", false);
+			this.addNumberBox("impact_multiplier", false);
+			this.addNumberBox("armor_negation", false);
+			this.addNumberBox("max_strikes", true);
+			
+			List<StunType> stunTypes = Lists.newArrayList((StunType)null);
+			stunTypes.addAll(List.of(StunType.values()));
+			
+			this.addLabel("stun_type");
+			this.addInput(new ComboBox<>(parentScreen, font, this.inputComponentsList.nextStart(5), 124, 100, 15, HorizontalSizing.LEFT_WIDTH, null, 8, Component.translatable("datapack_edit.innate_skill.stun_type"), stunTypes,
+																			(stunType) -> stunType == null ? Component.translatable("datapack_edit.innate_skill.stun_type.default").getString() : ParseUtil.snakeToSpacedCamel(stunType.name()),
+																			(stunType) -> this.setOrRemove("stun_type", stunType == null ? null : StringTag.valueOf(ParseUtil.toLowerCase(stunType.name())))),
+							(tag) -> Stream.of(StunType.values()).filter((stunType) -> stunType.name().equalsIgnoreCase(tag.getString("stun_type"))).findFirst().orElse(null));
+			
+			this.inputComponentsList.setComponentsActive(false);
+		}
+		
+		private void addLabel(String key) {
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.addComponentCurrentRow(new Static(DatapackEditScreen.this, this.inputComponentsList.nextStart(4), 100, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.innate_skill." + key));
+		}
+		
+		private void addInput(ResizableComponent component, Function<CompoundTag, Object> valueReader) {
+			this.inputComponentsList.addComponentCurrentRow(component);
+			this.valueReaders.add(valueReader);
+		}
+		
+		private void addTextBox(String key, int maxLength) {
+			this.addLabel(key);
+			
+			ResizableEditBox editBox = new ResizableEditBox(DatapackEditScreen.this.font, this.inputComponentsList.nextStart(5), 15, 0, 15, Component.translatable("datapack_edit.innate_skill." + key), HorizontalSizing.LEFT_RIGHT, null) {
+				@Override
+				public void _setValue(String value) {
+					super._setValue(value);
+					this.moveCursorToStart(false);
+				}
+			};
+			
+			editBox.setMaxLength(maxLength);
+			editBox.setResponder((input) -> this.setOrRemove(key, StringUtil.isNullOrEmpty(input) ? null : StringTag.valueOf(input)));
+			this.addInput(editBox, (tag) -> tag.getString(key));
+		}
+		
+		private void addNumberBox(String key, boolean integer) {
+			this.addLabel(key);
+			
+			ResizableEditBox editBox = new ResizableEditBox(DatapackEditScreen.this.font, this.inputComponentsList.nextStart(5), 40, 0, 15, Component.translatable("datapack_edit.innate_skill." + key), HorizontalSizing.LEFT_WIDTH, null);
+			Function<String, Tag> parser = integer ? (input) -> IntTag.valueOf(Integer.parseInt(input)) : (input) -> DoubleTag.valueOf(Double.parseDouble(input));
+			editBox.setFilter((input) -> StringUtil.isNullOrEmpty(input) || ParseUtil.isParsable(input, parser));
+			editBox.setResponder((input) -> this.setOrRemove(key, StringUtil.isNullOrEmpty(input) ? null : parser.apply(input)));
+			this.addInput(editBox, (tag) -> tag.contains(key) ? ParseUtil.valueOfOmittingType(tag.get(key).getAsString()) : "");
+		}
+		
+		private void setOrRemove(String key, @Nullable Tag value) {
+			CompoundTag tag = this.packList.get(this.packListGrid.getRowposition()).getValue();
+			
+			if (value == null) {
+				tag.remove(key);
+			} else {
+				tag.put(key, value);
+			}
+		}
+		
+		@Nullable
+		private AssetAccessor<? extends StaticAnimation> getAnimation(CompoundTag tag) {
+			ResourceLocation animation = ResourceLocation.tryParse(tag.getString("animation"));
+			return animation == null ? null : DatapackEditScreen.this.getExtraOrBuiltInAnimation(animation.toString());
+		}
+		
+		private void previewAnimation(@Nullable AssetAccessor<? extends StaticAnimation> animation) {
+			this.modelPreviewer.clearAnimations();
+			this.modelPreviewer.addAnimationToPlay(animation);
+		}
+		
+		@Override
+		public void packGridRowpositionChanged(int rowposition, Map<String, Object> values) {
+			super.packGridRowpositionChanged(rowposition, values);
+			this.previewAnimation(this.getAnimation(this.packList.get(rowposition).getValue()));
+		}
+		
+		@Override
+		public void validateBeforeExport() {
+			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+				CompoundTag tag = packEntry.getValue();
+				String animation = tag.getString("animation");
+				
+				if (EpicFightRegistries.SKILL.containsKey(packEntry.getKey())) {
+					DatapackEditScreen.this.exportProblems.add(EditorException.of("skill_exists", packEntry.getKey()).at(packEntry.getKey()));
+				}
+				
+				if (StringUtil.isNullOrEmpty(animation)) {
+					DatapackEditScreen.this.exportProblems.add(EditorException.of("skill_animation_undefined").at(packEntry.getKey()));
+				} else if (this.getAnimation(tag) == null) {
+					DatapackEditScreen.this.exportProblems.add(EditorException.of("animation_unknown", animation).at(packEntry.getKey()));
+				}
+				
+				if (!tag.contains("icon")) {
+					DatapackEditScreen.this.exportProblems.add(EditorException.of("icon_undefined").at(packEntry.getKey()));
+				}
+			}
+		}
+		
+		@Override
+		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
+			try (Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
+				CompoundTag tag = TagParser.parseTag(JsonParser.parseReader(reader).getAsJsonObject().toString());
+				this.packList.add(PackEntry.ofValue(registryName, tag));
+				this.packListGrid.addRowWithDefaultValues("pack_item", registryName.toString());
 			}
 		}
 	}
