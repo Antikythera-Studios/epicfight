@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- The red outline on the targeted entity is now off by default. It can be turned on in the graphics settings.
+
 ### Fixed
 - Weapons that keep their target at a distance with `reach` now have colliders long enough to hit it (#2186).
 - GeckoLib and AzureLib armor that leaves out some faces now shows its own model in battle mode (#2626).

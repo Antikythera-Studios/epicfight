@@ -244,7 +244,7 @@
 	"gui.epicfight.mine_block_guide.highlight": "Mine Block Guide: Block Highlight",
 	"gui.epicfight.mine_block_guide.crosshair_and_highlight": "Mine Block Guide: Crosshair and Block Highlight",
 	"gui.epicfight.enable_target_entity_guide.on": "Target Entity Guide: ON",
-	"gui.epicfight.enable_target_entity_guide.off": "Enable Target Entity Guide: OFF",
+	"gui.epicfight.enable_target_entity_guide.off": "Target Entity Guide: OFF",
 	"gui.epicfight.use_compute_shader.on": "Compute Shader: ON",
 	"gui.epicfight.use_compute_shader.off": "Compute Shader: OFF",
 	"gui.epicfight.ground_slams.on": "Ground Slams: ON",
