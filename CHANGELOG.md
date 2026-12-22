@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dodging and getting up from a knockdown now need you to stand on the ground.
 - Dash attacks now need a short sprint first, and end the sprint.
 - Weapons now stay in the hands while riding.
+- Greatswords, longswords, tachis, spears, daggers and the uchigatana have new looks, with hitboxes and trails that match.
 
 ### Fixed
 - Weapons that keep their target at a distance with `reach` now have colliders long enough to hit it (#2186).
