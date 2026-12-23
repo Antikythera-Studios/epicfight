@@ -2,7 +2,6 @@ package yesman.epicfight.events;
 
 import java.util.List;
 
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -108,15 +107,8 @@ public class WorldEvents {
 	@Mod.EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 	public static class WorldEventsClient {
 		@SubscribeEvent
-		public static void loadLevel(LevelEvent.Load event) {
-			// Prevent infinite loop
-			if (event.getLevel() instanceof FakeLevel) return;
-			if (event.getLevel() instanceof ClientLevel clientLevel) FakeLevel.getFakeLevel(clientLevel);
-		}
-		
-		@SubscribeEvent
 		public static void unloadLevel(LevelEvent.Unload event) {
-			FakeLevel.unloadFakeLevel();
+			if (event.getLevel().isClientSide()) FakeLevel.unloadFakeLevel();
 		}
 	}
 }

@@ -202,6 +202,11 @@ public class SkillEditScreen extends Screen {
 		}
 		
 		SkillContainer container = this.selectedSlotButton.getContainerToEquip();
+		this.lambda$init$5(container, skill, container.getSlot(), button);
+	}
+	
+	/// Equips the clicked skill, under the name that addons already hook into.
+	private void lambda$init$5(SkillContainer container, Skill skill, SkillSlot slot, Button button) {
 		this.changeSkill(container, skill);
 		this.skills.addLearnedSkill(skill);
 		this.refreshEquipSkillButtons();

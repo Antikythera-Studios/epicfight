@@ -19,6 +19,7 @@ import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlot;
+import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
@@ -153,12 +154,17 @@ public class CapabilitySkill {
 	}
 	
 	public void copyFrom(CapabilitySkill capabilitySkill) {
+		this.copyFrom(capabilitySkill, false);
+	}
+	
+	/// Copies the skills of the other one, without the innate skill of the held weapon after a death.
+	public void copyFrom(CapabilitySkill capabilitySkill, boolean isDeath) {
 		int i = 0;
 		
 		for (SkillContainer container : this.skillContainers) {
 			Skill oldone = capabilitySkill.skillContainers[i].getSkill();
 			
-			if (oldone != null && oldone.getCategory().shouldSynchronize()) {
+			if (oldone != null && oldone.getCategory().shouldSynchronize() && !(isDeath && container.getSlot() == SkillSlots.WEAPON_INNATE)) {
 				container.setSkill(capabilitySkill.skillContainers[i].getSkill());
 				container.setReplaceCooldown(capabilitySkill.skillContainers[i].getReplaceCooldown());
 			}

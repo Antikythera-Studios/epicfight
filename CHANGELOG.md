@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Modded armor now fits both slim and wide players at the same time.
 - Mobs riding a chicken, spider or other mob now chase and attack.
 - Clicking on a text box again now lets you type in it.
+- Players now play the shot animation when they fire a crossbow (#2606).
+- The neck no longer bends too far when flying up or down with an elytra (#2633).
+- The skill of a held weapon no longer stays after dying with `keepSkills` on (#2608).
+- Fixed a log spam with enchanted items and mods that merge render layers (#2615).
 
 ## [20.15.5] - 2026-12-21
 ### Added

@@ -32,6 +32,7 @@ public enum SkillSlots implements SkillSlot {
 	
 	SkillCategory category;
 	int id;
+	private boolean nameTaken;
 	
 	SkillSlots(SkillCategory category) {
 		this.category = category;
@@ -46,5 +47,21 @@ public enum SkillSlots implements SkillSlot {
 	@Override
 	public int universalOrdinal() {
 		return this.id;
+	}
+
+	/// The slots from PASSIVE4 on give their name to addons that already had slots called like that
+	@Override
+	public boolean yieldName() {
+		if (this.category != SkillCategories.PASSIVE || this.ordinal() <= 4) {
+			return false;
+		}
+
+		this.nameTaken = true;
+		return true;
+	}
+
+	@Override
+	public String toString() {
+		return this.nameTaken ? "CORE_" + this.name() : this.name();
 	}
 }

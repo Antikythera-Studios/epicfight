@@ -33,6 +33,7 @@
 		"client.AccessorRenderBuffersHolder$OfMinecraft",
 		"client.MixinRenderLayer",
 		"client.MixinThrownTridentRenderer",
+		"client.MixinVertexMultiConsumer",
         "client.MixinInventory",
 		"skinlayers.MixinCustomModelPart",
 		"skinlayers.MixinCustomizableCubeWrapper$SkinLayer3DMixinCustomModelCube",
@@ -41,6 +42,7 @@
 	],
 	"mixins": [
 		"common.MixinCrossbowAttack",
+		"common.MixinCrossbowItem",
 		"common.MixinDamageSources",
 		"common.MixinEntity",
 		"common.MixinFilePackResources",

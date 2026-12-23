@@ -36,11 +36,16 @@ import yesman.epicfight.world.gamerule.EpicFightGameRules;
 public class PlayerEvents {
 	@SubscribeEvent
 	public static void arrowLoose(ArrowLooseEvent event) {
-		EpicFightCapabilities.getUnparameterizedEntityPatch(event.getEntity(), PlayerPatch.class).ifPresent(playerpatch -> {
+		onLooseArrow(event.getEntity());
+	}
+	
+	/// Plays the shot animation for the player and everyone who sees them.
+	public static void onLooseArrow(Player player) {
+		EpicFightCapabilities.getUnparameterizedEntityPatch(player, PlayerPatch.class).ifPresent(playerpatch -> {
 			if (playerpatch.isLogicalClient()) {
 				playerpatch.getAnimator().playShootingAnimation();
 			} else {
-				EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPAnimatorControl(AnimatorControlPacket.Action.SHOT, -1, event.getEntity().getId(), 0.0F, false), event.getEntity());
+				EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPAnimatorControl(AnimatorControlPacket.Action.SHOT, -1, player.getId(), 0.0F, false), player);
 			}
 		});
 	}
