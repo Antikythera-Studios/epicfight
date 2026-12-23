@@ -60,8 +60,16 @@ public class ExtensibleEnumManager<T extends ExtensibleEnum> {
         int lastOrdinal = this.lastOrdinal;
         String enumName = ParseUtil.toLowerCase(value.toString());
 
-        if (this.enumMapByName.containsKey(enumName)) {
-            throw new IllegalArgumentException("Enum identifier " + enumName + " already exists in " + this.enumName);
+        T sameName = this.enumMapByName.get(enumName);
+        
+        if (sameName != null) {
+            if (sameName.yieldName()) {
+                this.enumMapByName.put(ParseUtil.toLowerCase(sameName.toString()), sameName);
+            } else if (value.yieldName()) {
+                enumName = ParseUtil.toLowerCase(value.toString());
+            } else {
+                throw new IllegalArgumentException("Enum identifier " + enumName + " already exists in " + this.enumName);
+            }
         }
 
         this.enumMapByOrdinal.put(lastOrdinal, value);

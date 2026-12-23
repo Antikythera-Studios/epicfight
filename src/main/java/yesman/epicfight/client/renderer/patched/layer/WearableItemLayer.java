@@ -1,7 +1,9 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -58,6 +60,7 @@ import yesman.epicfight.api.client.model.rebake.JointNames;
 import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
 import yesman.epicfight.api.client.model.rebake.RebakedMesh;
 import yesman.epicfight.api.client.model.rebake.TemplateRig;
+import yesman.epicfight.api.client.model.transformer.HumanoidModelBaker;
 import yesman.epicfight.api.exception.AssetLoadingException;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.ColorUtil;
@@ -75,8 +78,8 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	private record ArmorKey(ResourceLocation item, EquipmentSlot slot, int tint, boolean slim, String layer, int shape, String sheet, int look) {
 	}
 	
-	/// A mesh for an armor piece, which is provisional while the rebaker can still replace it.
-	private record Resolved(SkinnedMesh mesh, boolean provisional) {
+	/// The model of an armor piece while it could not be rebaked, which is shared if it is one of the default armor meshes.
+	private record Fallback(SkinnedMesh mesh, boolean shared) {
 	}
 	
 	private static final EquipmentSlot[] ARMOR_DRAW_ORDER = {
@@ -85,7 +88,8 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 	
 	private static final Map<ArmorKey, SkinnedMesh> ARMOR_MODELS = new HashMap<> ();
 	private static final Map<ResourceLocation, SkinnedMesh> ASSIGNED_MODELS = new HashMap<> ();
-	private static final Map<ResourceLocation, Boolean> HAND_RIGGED = new HashMap<> ();
+	private static final Map<ArmorKey, Fallback> FALLBACK_MODELS = new HashMap<> ();
+	private static final Set<ResourceLocation> NOT_HAND_RIGGED = new HashSet<> ();
 	
 	private static final VertexConsumer UNUSED_ARMOR_BUFFER = new BufferBuilder(new ByteBufferBuilder(256), VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
 	private static final VertexConsumer UNUSED_GLINT_BUFFER = new BufferBuilder(new ByteBufferBuilder(256), VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
@@ -95,7 +99,9 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 		ARMOR_MODELS.clear();
 		ASSIGNED_MODELS.values().forEach(SkinnedMesh::destroy);
 		ASSIGNED_MODELS.clear();
-		HAND_RIGGED.clear();
+		FALLBACK_MODELS.values().stream().filter(fallback -> !fallback.shared()).map(Fallback::mesh).forEach(SkinnedMesh::destroy);
+		FALLBACK_MODELS.clear();
+		NOT_HAND_RIGGED.clear();
 		ArmorRebaker.clear();
 	}
 	
@@ -220,7 +226,9 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			
 			ItemStack itemstack = livingentity.getItemBySlot(slot);
 			
-			if (!(itemstack.getItem() instanceof ArmorItem armorItem) || slot != armorItem.getEquipmentSlot()) {
+			Item item = itemstack.getItem();
+			
+			if (!(item instanceof ArmorItem armorItem) || slot != armorItem.getEquipmentSlot()) {
 				continue;
 			}
 			
@@ -271,8 +279,7 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 				if (armorMesh instanceof RebakedMesh rebaked && rebaked.hasRecordedPasses()) {
 					renderRecordedPasses(poseStack, buffers, packedLight, rebaked, entitypatch.getArmature(), poses);
 				} else {
-					AnimatedArmorTextureEvent textureEvent = EpicFightClientEventHooks.Render.ANIMATED_ARMOR_TEXTURE.post(new AnimatedArmorTextureEvent(livingentity, itemstack, slot, vanillaModel));
-					ResourceLocation overriddenTexture = textureEvent.getResultLocation();
+					ResourceLocation overriddenTexture = EpicFightClientEventHooks.Render.ANIMATED_ARMOR_TEXTURE.post(new AnimatedArmorTextureEvent(livingentity, itemstack, slot, vanillaModel)).getResultLocation();
 					ArmorMaterial armormaterial = armorItem.getMaterial().value();
 					int[] tints = ArmorRebaker.armorTints(livingentity, itemstack, armorItem);
 					
@@ -419,51 +426,53 @@ public class WearableItemLayer<E extends LivingEntity, T extends LivingEntityPat
 			}
 		}
 		
-		Resolved resolved = this.resolveArmorModel(originalRenderer, originalModel, forgeHooksArmorModel, entityliving, itemstack, slot, registryName, look);
-		
-		if (resolved == null) {
-			return null;
-		}
-		
-		if (!resolved.provisional()) {
-			ArmorRebaker.forgetUnused(ARMOR_MODELS.values());
-			SkinnedMesh previous = ARMOR_MODELS.put(key, resolved.mesh());
-			
-			if (previous != null && previous != resolved.mesh()) {
-				previous.destroy();
-			}
-		}
-		
-		return resolved.mesh();
-	}
-	
-	@Nullable
-	private Resolved resolveArmorModel(HumanoidArmorLayer<E, M, M> vanillaLayer, M defaultModel, Model armorModel, E entityliving, ItemStack itemstack, EquipmentSlot slot, ResourceLocation registryName, int look) {
 		ResourceManager resourceManager = Minecraft.getInstance().getResourceManager();
 		ResourceLocation handRigged = registryName.withPath(path -> "animmodels/armor/" + path + ".json");
 		
-		if (HAND_RIGGED.computeIfAbsent(handRigged, at -> resourceManager.getResource(at).isPresent())) {
-			try {
-				return new Resolved(new JsonAssetLoader(resourceManager, handRigged).loadSkinnedMesh(SkinnedMesh::new), false);
-			} catch (AssetLoadingException e) {
-				EpicFightMod.LOGGER.warn("Could not load {}: {}", handRigged, e.toString());
-				HAND_RIGGED.put(handRigged, false);
+		if (!NOT_HAND_RIGGED.contains(handRigged)) {
+			if (resourceManager.getResource(handRigged).isPresent()) {
+				try {
+					return cacheModel(key, new JsonAssetLoader(resourceManager, handRigged).loadSkinnedMesh(SkinnedMesh::new));
+				} catch (AssetLoadingException e) {
+					EpicFightMod.LOGGER.warn("Could not load {}: {}", handRigged, e.toString());
+				}
 			}
+			
+			NOT_HAND_RIGGED.add(handRigged);
 		}
 		
-		RebakedMesh rebaked = ArmorRebaker.bake(entityliving, itemstack, slot, defaultModel, armorModel, vanillaLayer, look);
+		RebakedMesh rebaked = ArmorRebaker.bake(entityliving, itemstack, slot, originalModel, forgeHooksArmorModel, originalRenderer, look);
 		
 		if (rebaked != null) {
-			return new Resolved(rebaked, false);
+			ArmorRebaker.forgetUnused(ARMOR_MODELS.values());
+			
+			return cacheModel(key, rebaked);
 		}
 		
-		if (vanillaLayer.getClass() != HumanoidArmorLayer.class) {
+		if (originalRenderer.getClass() != HumanoidArmorLayer.class) {
 			return null;
 		}
 		
-		AssetAccessor<? extends SkinnedMesh> builtIn = this.mesh.get().getHumanoidArmorModel(slot);
+		Fallback fallback = FALLBACK_MODELS.get(key);
 		
-		return builtIn == null ? null : new Resolved(builtIn.get(), true);
+		if (fallback == null) {
+			SkinnedMesh defaultMesh = this.mesh.get().getHumanoidArmorModel(slot).get();
+			SkinnedMesh baked = HumanoidModelBaker.bakeArmor(entityliving, itemstack, armorItem, slot, originalModel, forgeHooksArmorModel, originalRenderer.getParentModel(), this.mesh.get());
+			fallback = new Fallback(baked == null ? defaultMesh : baked, baked == null || baked == defaultMesh);
+			FALLBACK_MODELS.put(key, fallback);
+		}
+		
+		return fallback.mesh();
+	}
+	
+	private static SkinnedMesh cacheModel(ArmorKey key, SkinnedMesh mesh) {
+		SkinnedMesh previous = ARMOR_MODELS.put(key, mesh);
+		
+		if (previous != null && previous != mesh) {
+			previous.destroy();
+		}
+		
+		return mesh;
 	}
 	
 	/**

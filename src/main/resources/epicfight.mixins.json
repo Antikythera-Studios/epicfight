@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "package": "yesman.epicfight.mixin",
   "client": [
+    "client.AccessorAbstractSliderButton",
     "client.AccessorRenderBuffersHolder$OfLevelRenderer",
     "client.AccessorRenderBuffersHolder$OfMinecraft",
     "client.MixinAbstractContainerEventHandler",
@@ -32,10 +33,12 @@
     "client.MixinParticleEngine",
     "client.MixinRenderBuffers",
     "client.MixinRenderLayer",
-    "client.MixinThrownTridentRenderer"
+    "client.MixinThrownTridentRenderer",
+    "client.MixinVertexMultiConsumer"
   ],
   "mixins": [
     "common.MixinCrossbowAttack",
+    "common.MixinCrossbowItem",
     "common.MixinDamageSources",
     "common.MixinEntity",
     "common.MixinFilePackResources",

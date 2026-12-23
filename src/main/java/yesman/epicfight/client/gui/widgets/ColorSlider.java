@@ -12,6 +12,7 @@ import org.joml.Matrix4f;
 import yesman.epicfight.api.utils.ColorUtil;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.mixin.client.AccessorAbstractSliderButton;
 
 import java.util.function.BiConsumer;
 
@@ -73,6 +74,10 @@ public class ColorSlider extends AbstractSliderButton implements ResizableCompon
 	@Override
 	protected void applyValue() {
 		this.valueChangeCallback.accept(this.value, this.getColor());
+	}
+	
+	public void setValue(double value) {
+		((AccessorAbstractSliderButton)this).invokeSetValue(value);
 	}
 	
 	@Override

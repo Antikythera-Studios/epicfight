@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
@@ -276,6 +277,25 @@ public class LevelUtil {
 	
 	public static boolean canTransferShockWave(Level level, BlockPos blockPos, BlockState blockState) {
 		return Block.isFaceFull(blockState.getCollisionShape(level, blockPos, CollisionContext.empty()), Direction.DOWN) || (blockState instanceof FractureBlockState);
+	}
+	
+	/// Returns where the player sees the hit of a view ray with the given range.
+	///
+	/// Mods with moving platforms keep the blocks at a distant place in the same level and can return that place as the
+	/// hit location, while [HitResult#distanceTo] still gives the visible distance. Any other location is returned as is.
+	public static Vec3 getVisibleHitLocation(Entity viewer, HitResult hitResult, double range) {
+		Vec3 eye = viewer.getEyePosition(1.0F);
+
+		if (hitResult.getLocation().closerThan(eye, range + 1.0D)) {
+			return hitResult.getLocation();
+		}
+
+		Vec3 view = viewer.getViewVector(1.0F);
+		Vec3 feetToEye = eye.subtract(viewer.position());
+		double projection = view.dot(feetToEye);
+		double distanceOnView = Math.sqrt(Math.max(0.0D, projection * projection - feetToEye.lengthSqr() + hitResult.distanceTo(viewer))) - projection;
+
+		return eye.add(view.scale(Mth.clamp(distanceOnView, 0.0D, range)));
 	}
 	
 	private static boolean isBlockOverlapLine(Vec2i vec2, Vec3 from, Vec3 to) {

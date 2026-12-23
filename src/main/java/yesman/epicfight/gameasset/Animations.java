@@ -1229,9 +1229,9 @@ public class Animations {
                     }
 
                     HitResult hitResult = entitypatch.getOriginal().pick(50.0D, 1.0F, false);
-                    Vec3 to = hitResult.getLocation();
+                    Vec3 to = LevelUtil.getVisibleHitLocation(entitypatch.getOriginal(), hitResult, 50.0D);
                     Vec3 from = entitypatch.getOriginal().position();
-                    Vec3 correction = to.subtract(from).normalize().scale(5.0D);
+                    Vec3 correction = to == hitResult.getLocation() ? to.subtract(from).normalize().scale(5.0D) : Vec3.ZERO;
 
                     TransformSheet correctedCoord = self.getCoord().getCorrectedModelCoord(entitypatch, from, to.add(correction), 0, 2);
                     transformSheet.readFrom(correctedCoord);

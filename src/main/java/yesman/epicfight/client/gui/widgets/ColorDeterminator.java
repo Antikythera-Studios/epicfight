@@ -11,6 +11,7 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
+import yesman.epicfight.mixin.client.AccessorAbstractSliderButton;
 import yesman.epicfight.client.gui.widgets.common.ThemeApplicableWidget;
 import yesman.epicfight.client.gui.widgets.common.WidgetTheme;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
@@ -355,6 +356,10 @@ public class ColorDeterminator extends AbstractSliderButton implements AnchoredW
     @Override
     public Consumer<Double> valueSetter() {
         return this::setValue;
+    }
+
+    public void setValue(double value) {
+        ((AccessorAbstractSliderButton)this).invokeSetValue(value);
     }
 
     @Override

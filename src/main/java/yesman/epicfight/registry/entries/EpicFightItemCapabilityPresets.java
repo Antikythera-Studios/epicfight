@@ -34,6 +34,7 @@ public final class EpicFightItemCapabilityPresets
 
     public static final DeferredWeapon AXE = REGISTRY.registerWeapon("axe",
             () -> WeaponCapability.builder()
+                    .category(CapabilityItem.WeaponCategories.AXE)
                     .hitSound(EpicFightSounds.BLADE_HIT)
                     .collider(ColliderPreset.TOOLS)
                     .setTierValues(0, 10d, 0.7, 0.3)
@@ -129,9 +130,9 @@ public final class EpicFightItemCapabilityPresets
     );
 
     public static final DeferredWeapon PICKAXE = REGISTRY.registerWeapon("pickaxe", () ->
-            WeaponCapability.builder().parent(AXE).addTag(EpicFight.identifier("pickaxe")));
+            WeaponCapability.builder().parent(AXE).category(CapabilityItem.WeaponCategories.PICKAXE).setTierValues(0, 6d, 0.4, 0.1).addTag(EpicFight.identifier("pickaxe")));
     public static final DeferredWeapon SHOVEL = REGISTRY.registerWeapon("shovel", () ->
-            WeaponCapability.builder().parent(AXE).addTag(EpicFight.identifier("shovel")));
+            WeaponCapability.builder().parent(AXE).category(CapabilityItem.WeaponCategories.SHOVEL).setTierValues(0, 0d, 0.8, 0.4).addTag(EpicFight.identifier("shovel")));
 
     public static final DeferredWeapon HOE = REGISTRY.registerWeapon("hoe",
             () -> WeaponCapability.builder()
@@ -194,6 +195,7 @@ public final class EpicFightItemCapabilityPresets
 
     public static final DeferredWeapon BOW = REGISTRY.registerWeapon("bow",
             () -> WeaponCapability.builder()
+                    .category(CapabilityItem.WeaponCategories.RANGED)
                     .zoomInType(CapabilityItem.ZoomInType.USE_TICK)
                     .addMoveset(CapabilityItem.Styles.RANGED, EpicFightMovesets.BOW)
                     .addConditionals(EpicFightProviderConditionals.DEFAULT_RANGED)
@@ -202,6 +204,7 @@ public final class EpicFightItemCapabilityPresets
 
     public static final DeferredWeapon CROSSBOW = REGISTRY.registerWeapon("crossbow",
             () -> WeaponCapability.builder()
+                    .category(CapabilityItem.WeaponCategories.RANGED)
                     .zoomInType(CapabilityItem.ZoomInType.AIMING)
                     .addMoveset(CapabilityItem.Styles.RANGED, EpicFightMovesets.CROSSBOW)
                     .addConditionals(EpicFightProviderConditionals.DEFAULT_RANGED)

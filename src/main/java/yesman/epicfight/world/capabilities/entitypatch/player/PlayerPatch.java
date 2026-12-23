@@ -152,7 +152,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public void copyOldData(PlayerPatch<?> old, boolean isDeath) {
-		this.getPlayerSkills().copyFrom(old.getPlayerSkills());
+		this.getPlayerSkills().copyFrom(old.getPlayerSkills(), isDeath);
         this.getEmoteSlots().copyFrom(old.getEmoteSlots());
 		
 		if (!isDeath) {

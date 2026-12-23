@@ -456,6 +456,10 @@ public class WeaponCapability extends CapabilityItem {
             copy.canBePlacedOffhand = this.canBePlacedOffhand;
             copy.zoomInType = this.zoomInType;
             copy.reach = this.reach;
+            copy.baseAP = this.baseAP;
+            copy.aPScaling = this.aPScaling;
+            copy.impactBase = this.impactBase;
+            copy.impactScaling = this.impactScaling;
 
             if (this.moveSets != null) {
                 copy.moveSets = Maps.newHashMap();

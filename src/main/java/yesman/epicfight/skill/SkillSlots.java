@@ -6,8 +6,6 @@ public enum SkillSlots implements SkillSlot {
 	PASSIVE1(SkillCategories.PASSIVE),
 	PASSIVE2(SkillCategories.PASSIVE),
 	PASSIVE3(SkillCategories.PASSIVE),
-	// Passive slots 4..16 added so admins can raise the maxPassiveSkills game rule above 3.
-	// PASSIVE1..PASSIVE3 are kept for backwards compatibility with existing addons.
 	PASSIVE4(SkillCategories.PASSIVE),
 	PASSIVE5(SkillCategories.PASSIVE),
 	PASSIVE6(SkillCategories.PASSIVE),
@@ -36,6 +34,7 @@ public enum SkillSlots implements SkillSlot {
 	
 	SkillCategory category;
 	int id;
+	private boolean nameTaken;
 	
 	SkillSlots(SkillCategory category) {
 		this.category = category;
@@ -50,5 +49,21 @@ public enum SkillSlots implements SkillSlot {
 	@Override
 	public int universalOrdinal() {
 		return this.id;
+	}
+
+	/// The slots from PASSIVE4 on give their name to addons that already had slots called like that
+	@Override
+	public boolean yieldName() {
+		if (this.category != SkillCategories.PASSIVE || this.ordinal() <= 4) {
+			return false;
+		}
+
+		this.nameTaken = true;
+		return true;
+	}
+
+	@Override
+	public String toString() {
+		return this.nameTaken ? "CORE_" + this.name() : this.name();
 	}
 }

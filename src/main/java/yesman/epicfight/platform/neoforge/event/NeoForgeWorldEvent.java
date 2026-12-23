@@ -1,6 +1,5 @@
 package yesman.epicfight.platform.neoforge.event;
 
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -110,15 +109,8 @@ public final class NeoForgeWorldEvent {
 	@EventBusSubscriber(modid = EpicFight.MODID, value = Dist.CLIENT)
 	public static class WorldEventsClient {
 		@SubscribeEvent
-		public static void loadLevel(LevelEvent.Load event) {
-			// Prevent infinite loop
-			if (event.getLevel() instanceof FakeLevel) return;
-			if (event.getLevel() instanceof ClientLevel clientLevel) FakeLevel.getFakeLevel(clientLevel);
-		}
-		
-		@SubscribeEvent
 		public static void unloadLevel(LevelEvent.Unload event) {
-			FakeLevel.unloadFakeLevel();
+			if (event.getLevel().isClientSide()) FakeLevel.unloadFakeLevel();
 		}
 	}
 }

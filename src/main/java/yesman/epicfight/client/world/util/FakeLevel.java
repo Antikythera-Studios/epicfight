@@ -33,8 +33,10 @@ public class FakeLevel extends ClientLevel {
 	private static FakeLevel instance;
 	private static final Map<GameProfile, FakeClientPlayer> FAKE_PLAYERS = new HashMap<> ();
 	
+	/// The simulated copy of a level, created on first use because other mods react to new client levels by creating their own.
 	public static FakeLevel getFakeLevel(ClientLevel refLevel) {
-		if (instance == null || instance.registryAccess() != refLevel) {
+		if (instance == null || instance.refLevel != refLevel) {
+			unloadFakeLevel();
 			instance = new FakeLevel(refLevel, Minecraft.getInstance());
 		}
 		
@@ -43,10 +45,11 @@ public class FakeLevel extends ClientLevel {
 	
 	public static void unloadFakeLevel() {
 		instance = null;
+		FAKE_PLAYERS.clear();
 	}
 	
 	public static FakeClientPlayer getFakePlayer(GameProfile playerprofile) {
-		return FAKE_PLAYERS.computeIfAbsent(playerprofile, key -> new FakeClientPlayer(instance, key));
+		return FAKE_PLAYERS.computeIfAbsent(playerprofile, key -> new FakeClientPlayer(getFakeLevel(Minecraft.getInstance().level), key));
 	}
 	
 	private final ClientLevel refLevel;

@@ -75,6 +75,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed weapon attribute modifiers staying or stacking on mobs and players (#2477).
 - Fixed the guard getting stuck after attacking while holding it (#2074).
 - Fixed interacting with the wrong block in the TPS camera with mods that hook block picking (#2362).
+- Fixed worlds not loading with mods like Tiny Multiblock Lib (#2613, #2614).
+- Fixed the game not starting with addons that add their own passive skill slots, like More Skill Slots.
+- Fixed Meteor Slam sending players far away on Create Aeronautics platforms (#2604).
+- Fixed vindicators and other mobs with axes using the wrong attack animations (#2621).
+- Fixed axes, pickaxes, shovels, bows and crossbows counting as fists.
+- Fixed tools and tiered modded weapons getting default impact and armor negation.
+- Fixed Cloth Config sliders going past their limit and not saving (#2598).
+- Fixed a log spam with enchanted items and mods that merge render layers (#2615).
+- Fixed log spam and lag after dying with some weapons and `keepSkills` on (#2608).
+- Fixed the crossbow shot animation not playing for players (#2606).
+- Fixed the neck bending too far when flying up or down with an elytra (#2633).
 - Fixed a crash when highlighting blocks whose model depends on their surroundings (#2090).
 - Fixed the ender dragon's eyes not glowing (#2545).
 - Fixed guards and shields failing against dash attacks (#2057).

@@ -102,9 +102,7 @@ public class MeteorSlamSkill extends Skill {
                     HitResult hitResult = skillContainer.getExecutor().getOriginal().level().clip(new ClipContext(vec3, vec32, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, skillContainer.getExecutor().getOriginal()));
 
                     if (hitResult.getType() != HitResult.Type.MISS) {
-                        Vec3 to = hitResult.getLocation();
-                        Vec3 from = skillContainer.getExecutor().getOriginal().position();
-                        double distance = to.distanceTo(from);
+                        double distance = Math.sqrt(hitResult.distanceTo(skillContainer.getExecutor().getOriginal()));
 
                         if (distance > this.minDistance) {
                             skillContainer.getExecutor().playAnimationSynchronized(slamAnimation, 0.0F);
