@@ -196,6 +196,8 @@ fun Project.configureModPublish(
             projectId.set("405076")
             minecraftVersions.add(mcVersion)
             projectSlug.set("epic-fight-mod")
+            clientRequired.set(true)
+            serverRequired.set(true)
 
             requiredDependencies.forEach { requires(it) }
             optionalDependencies.forEach { optional(it) }
