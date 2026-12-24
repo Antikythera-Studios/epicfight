@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Additions
+- The player in battle mode now fades when the camera is close with Shoulder Surfing, like the vanilla player (#2285).
 
 ## [21.18.0] - 2026-12-24
 ### Additions

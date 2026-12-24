@@ -48,6 +48,7 @@ import yesman.epicfight.api.physics.SimulationObject;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
+import yesman.epicfight.client.renderer.ModelTransparency;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.main.EpicFightSharedConstants;
 
@@ -452,6 +453,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 		}
 		
 		public void drawParts(PoseStack poseStack, VertexConsumer bufferBuilder, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay) {
+			a = ModelTransparency.limit(a);
 			SoftBodyTranslatable softBodyMesh = ClothObject.this.provider;
 			float[] uvs = softBodyMesh.getOriginalMesh().uvs();
 			

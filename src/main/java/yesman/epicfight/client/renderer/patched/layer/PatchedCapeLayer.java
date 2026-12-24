@@ -32,6 +32,7 @@ import yesman.epicfight.api.utils.math.QuaternionUtils;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.client.renderer.ModelTransparency;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
 import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.gameasset.Armatures;
@@ -72,11 +73,13 @@ public class PatchedCapeLayer extends PatchedLayer<AbstractClientPlayer, Abstrac
 
 					float bodyYRot = Mth.rotLerp(partialTick, entitypatch.getYRotO(), entitypatch.getYRot());
 					
+					RenderType capeRenderType = ModelTransparency.isFading() ? RenderType.entityTranslucent(capeTexture) : RenderType.entityCutoutNoCull(capeTexture);
+					
 					if (entitypatch.isEpicSkinsLoaded()) {
 						EpicSkins epicskinsInfo = entitypatch.getEpicSkinsInformation();
-						renderSimulatingCape(poseStack, buffer, RenderType.entityCutoutNoCull(capeTexture), Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, epicskinsInfo.r(), epicskinsInfo.g(), epicskinsInfo.b(), 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
+						renderSimulatingCape(poseStack, buffer, capeRenderType, Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, epicskinsInfo.r(), epicskinsInfo.g(), epicskinsInfo.b(), 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
 					} else {
-						renderSimulatingCape(poseStack, buffer, RenderType.entityCutoutNoCull(capeTexture), Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, 1.0F, 1.0F, 1.0F, 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
+						renderSimulatingCape(poseStack, buffer, capeRenderType, Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, 1.0F, 1.0F, 1.0F, 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
 					}
 					
 					return Boolean.TRUE;
