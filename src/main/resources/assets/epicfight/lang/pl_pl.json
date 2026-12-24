@@ -511,5 +511,16 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "Opcja pokazywania paska zdrowia",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Kiedy pasek zdrowia ma być widoczny?\n\nZraniony: moby mające mniej niż pełne zdrowie.\nCel: bieżący cel gracza.\nBrak: Wyłącz pasek zdrowia.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Pokaż wskaźnik celu",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Włącz/Wyłącz wskaźnik celu",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Eksportuj modele zbroi",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Eksportuj wszystkie niestandardowe modele zbroi jako pakiet zasobów",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Licznik długiego naciśnięcia",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Określa, ile ticków musi upłynąć, aby rozpoznać długie naciśnięcie. Wpływa na użycie broni i umiejętności uniku",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Automatyczne przełączanie kamery",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Automatycznie przełącz na widok pierwszej/trzeciej osoby podczas przełączania w tryb wydobywania/walki"
 }

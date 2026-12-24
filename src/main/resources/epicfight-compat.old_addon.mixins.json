@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
+  "package": "yesman.epicfight.compat.oldaddon.mixin",
+  "plugin": "yesman.epicfight.compat.oldaddon.OldAddonMixinPlugin",
+  "client": [
+    "MixinEpicFightControlifyEntrypoint"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

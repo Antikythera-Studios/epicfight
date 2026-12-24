@@ -11,6 +11,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent.LivingJumpEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import yesman.epicfight.api.event.impl.VanillaEntityEventHooks;
 import yesman.epicfight.api.event.impl.VanillaItemEventHooks;
+import yesman.epicfight.api.neoevent.LegacyEvents;
 import yesman.epicfight.main.EpicFightMod;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID)
@@ -56,19 +57,21 @@ public final class NeoForgeEntityEvent {
 
 	@SubscribeEvent
 	public static void epicfight$livingIncomingDamage(LivingIncomingDamageEvent event) {
-        if (VanillaEntityEventHooks.onDamageIncomes(event.getEntity(), event.getSource(), event.getAmount())) {
-            event.setCanceled(true);
-        }
+        LegacyEvents.during(event, () -> {
+            if (VanillaEntityEventHooks.onDamageIncomes(event.getEntity(), event.getSource(), event.getAmount())) {
+                event.setCanceled(true);
+            }
+        });
 	}
 
 	@SubscribeEvent
 	public static void epicfight$livingDamagePre(LivingDamageEvent.Pre event) {
-        VanillaEntityEventHooks.onCalculateDamagePre(event.getEntity(), event.getSource(), event.getNewDamage(), event::setNewDamage);
+        LegacyEvents.during(event, () -> VanillaEntityEventHooks.onCalculateDamagePre(event.getEntity(), event.getSource(), event.getNewDamage(), event::setNewDamage));
 	}
 
 	@SubscribeEvent
 	public static void epicfight$livingDamagePost(LivingDamageEvent.Post event) {
-        VanillaEntityEventHooks.onCalculateDamagePost(event.getEntity(), event.getSource(), event.getNewDamage());
+        LegacyEvents.during(event, () -> VanillaEntityEventHooks.onCalculateDamagePost(event.getEntity(), event.getSource(), event.getNewDamage()));
 	}
 
 	@SubscribeEvent
@@ -85,9 +88,11 @@ public final class NeoForgeEntityEvent {
 
 	@SubscribeEvent
 	public static void epicfight$projectileImpact(ProjectileImpactEvent event) {
-        if (VanillaEntityEventHooks.onProjectileImpacts(event.getRayTraceResult(), event.getProjectile())) {
-            event.setCanceled(true);
-        }
+        LegacyEvents.during(event, () -> {
+            if (VanillaEntityEventHooks.onProjectileImpacts(event.getRayTraceResult(), event.getProjectile())) {
+                event.setCanceled(true);
+            }
+        });
 	}
 
 	@SubscribeEvent

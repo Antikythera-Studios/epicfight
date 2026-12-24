@@ -50,7 +50,9 @@ import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.data.reloader.MobPatchReloadListener;
 import yesman.epicfight.api.data.reloader.SkillReloadListener;
+import yesman.epicfight.api.client.neoevent.LegacyClientEvents;
 import yesman.epicfight.api.event.EpicFightEventHooks;
+import yesman.epicfight.api.neoevent.LegacyEvents;
 import yesman.epicfight.api.ex_cap.listeners.ConditionalReloadListener;
 import yesman.epicfight.api.ex_cap.listeners.ItemPresetReloadListener;
 import yesman.epicfight.api.ex_cap.listeners.MovesetReloadListener;
@@ -58,7 +60,6 @@ import yesman.epicfight.api.ex_cap.listeners.WeaponModifierReloadListener;
 import yesman.epicfight.client.events.engine.IEventBasedEngine;
 import yesman.epicfight.client.gui.screen.SkillBookScreen;
 import yesman.epicfight.client.gui.screen.config.EpicFightSettingScreen;
-import yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen;
 import yesman.epicfight.client.gui.widgets.AnchoredButton;
 import yesman.epicfight.client.gui.widgets.ColorDeterminator;
 import yesman.epicfight.client.gui.widgets.common.WidgetTheme;
@@ -224,6 +225,10 @@ public class EpicFightMod {
         }
         loadModCompatibilityModules(modEventBus);
 
+		LegacyEvents.register();
+		if (EpicFightSharedConstants.isPhysicalClient()) {
+			LegacyClientEvents.register();
+		}
 	}
 
     private List<? extends Class<? extends ICompatModule>> getCompatibilityModules(final boolean isClientSide) {
@@ -357,11 +362,7 @@ public class EpicFightMod {
     		event.enqueueWork(CommonEntityPatchProvider.ClientModule::registerClientPlayerPatches);
     		event.enqueueWork(SkillBookScreen::registerIconItems);
     		event.enqueueWork(EpicFightItemProperties::registerItemProperties);
-    		event.enqueueWork(() -> {
-    			if (ClientConfig.combatCategorizedItems.isEmpty() && ClientConfig.miningCategorizedItems.isEmpty()) {
-    				ItemsPreferenceScreen.resetItems();
-    			}
-    		});
+    		event.enqueueWork(ClientConfig::initItemCategories);
         }
 
         @SubscribeEvent

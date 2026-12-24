@@ -193,8 +193,12 @@ public class CapabilityItem {
 	}
 
 	public void modifyItemTooltip(ItemStack itemstack, List<Component> itemTooltip, LivingEntityPatch<?> entitypatch) {
-
 		Style style = this instanceof RangedWeaponCapability ? Styles.RANGED : this.getStyle(entitypatch);
+		
+		if (style == null) {
+			style = this.canBePlacedOffhand() ? Styles.ONE_HAND : Styles.TWO_HAND;
+		}
+		
 		itemTooltip.add(1, Component.translatable(EpicFight.MODID + ".style." + style.toString().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.DARK_GRAY));
 		
 		int index = 0;

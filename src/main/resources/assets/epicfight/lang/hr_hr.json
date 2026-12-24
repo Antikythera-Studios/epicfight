@@ -511,5 +511,16 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "Opcija Prikaza Trake Zdravlja",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Kojem entitetu treba prikazati traku zdravlja?\n\nOzlijeđeni: entiteti koji nemaju potpuno zdravlje.\nIgrač: trenutna meta igrača.\nNitko: onemogući traku zdravlja.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Prikaži Indikator Za Metu",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Uključite/isključite \"target indicator\"",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Postavljanje korisničkog sučelja u igri",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Otvorite zaslon za postavljanje korisničkog sučelja",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Izvoz prilagođenog oklopa",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Izvezite sve prilagođene modele oklopa kao paket resursa",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Određuje koliko će \"Tick-ova\" biti potrebno da se prepozna kao dugi pritisak. Koristi se za urođene vještine oružja i izbjegavanja",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Automatsko prebacivanje u prvo/treće lice kada se mijenja način Kopanja/Bitke"
 }

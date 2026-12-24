@@ -415,6 +415,17 @@ public class SkillContainer {
         }
     }
 
+    /// Kept so addons made for older versions still work.
+    @Deprecated
+    public boolean canUse(PlayerPatch<?> executor, yesman.epicfight.api.neoevent.playerpatch.SkillCastEvent legacyEvent) {
+        SkillCastEvent event = new SkillCastEvent(executor, legacyEvent.getSkillContainer(), legacyEvent.getArguments());
+        boolean canUse = this.canUse(executor, event);
+        legacyEvent.setSkillExecutable(event.isSkillExecutable());
+        legacyEvent.setStateExecutable(event.isStateExecutable());
+        legacyEvent.setCanceled(event.isCanceled());
+        return canUse;
+    }
+
     public void update() {
         if (this.replaceCooldown > 0) this.replaceCooldown = Mth.clamp(this.replaceCooldown - 1, 0, EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.executor.getOriginal().level()));
         if (this.skill != null) this.skill.updateContainer(this);

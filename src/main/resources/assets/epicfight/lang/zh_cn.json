@@ -515,5 +515,19 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "哪些实体应该显示血条？\n\n受伤：生命值不满的实体。\n目标：玩家当前瞄准的目标。\n无：禁用生命条。",
+	"gui.epicfight.widget.settings.ui.target_indicator": "显示目标指示箭头",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "打开/关闭目标指示器",
+	"gui.epicfight.widget.settings.ui.hud_locations": "游戏内UI调整",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "打开UI设置画面",
+	"gui.epicfight.widget.settings.graphics.compute_shader": "计算着色器渲染优化",
+	"gui.epicfight.tooltip.settings.graphics.compute_shader": "使用计算着色器加速骨架模型渲染。\n\n强烈建议更新显卡驱动至支持OpenGL4.6的版本，并开启持久化映射缓冲以获得完整的优化体验。",
+	"gui.epicfight.widget.settings.model.export_armor_models": "导出盔甲模型",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "以资源包格式导出自定义盔甲模型",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "长按时间",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "判定长按所需的多少刻，用于武器的特殊攻击和闪避",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "自动切换视角",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "切换挖掘/战斗模式时自动切换到第一/第三人称"
 }

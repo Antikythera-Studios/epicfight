@@ -573,4 +573,10 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
     public void toggleLockOn() {
         this.setLockOn(!EpicFightCameraAPI.getInstance().isLockingOnTarget());
     }
+
+    /// Kept so addons made for older versions still work, new ones use [EpicFightCameraAPI#isLockingOnTarget].
+    @Deprecated
+    public boolean isTargetLockedOn() {
+        return EpicFightCameraAPI.getInstance().isLockingOnTarget();
+    }
 }

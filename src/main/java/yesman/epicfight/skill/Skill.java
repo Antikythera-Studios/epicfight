@@ -98,6 +98,7 @@ public abstract class Skill implements IdentifierProvider {
 	protected final CreativeModeTab creativeTab;
 	protected final ActivateType activateType;
 	protected final Resource resource;
+	final List<SkillEventListeners.Listener> eventListeners;
 	protected float consumption;
 	protected int maxDuration;
 	protected int maxStackSize;
@@ -114,6 +115,7 @@ public abstract class Skill implements IdentifierProvider {
 		this.creativeTab = builder.tab;
 		this.activateType = builder.activateType;
 		this.resource = builder.resource;
+		this.eventListeners = SkillEventListeners.of(this.getClass(), builder.eventListeners);
 	}
 
 	@ApiStatus.Internal
@@ -123,6 +125,7 @@ public abstract class Skill implements IdentifierProvider {
 		this.creativeTab = null;
 		this.activateType = ActivateType.ONE_SHOT;
 		this.resource = Resource.NONE;
+		this.eventListeners = List.of();
 	}
 
 	/// Load parameters from datapack consists as [CompoundTag]
@@ -253,6 +256,13 @@ public abstract class Skill implements IdentifierProvider {
 				attr.addTransientModifier(stat.getValue());
 			}
 		}
+
+		this.onInitiate(container);
+	}
+
+	/// Kept so addons made for older versions still work, new ones use [#onInitiate(SkillContainer, EntityEventListener)].
+	@Deprecated
+	public void onInitiate(SkillContainer container) {
 	}
 
     /// Called when the skill is unequipped from the player's skill slots

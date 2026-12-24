@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
+  "package": "yesman.epicfight.compat.battlearts.mixin",
+  "plugin": "yesman.epicfight.compat.battlearts.BattleArtsMixinPlugin",
+  "mixins": [
+    "MixinBattleArtsConfig",
+    "MixinMercenaryMoveset"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -135,6 +135,25 @@ private fun Project.buildReleaseChangelog(
     }
 }
 
+private const val DISCORD_MESSAGE_LIMIT = 2000
+
+/**
+ * Keeps the entries that fit in the limit and links to the full changelog if some were left out.
+ */
+private fun Project.shortenChangelog(changelog: String, limit: Int): String {
+    if (changelog.length <= limit) return changelog
+
+    val footer = "\n\n[See the full changelog](<https://github.com/Antikythera-Studios/epicfight/blob/$mcVersion/CHANGELOG.md>)"
+    val result = StringBuilder()
+
+    for (entry in changelog.split(Regex("\n(?! )"))) {
+        if (result.length + entry.length + 1 + footer.length > limit) break
+        result.append(entry).append("\n")
+    }
+
+    return result.toString().trim() + footer
+}
+
 /**
  * Configures the mod publishing to mod sites (e.g., Modrinth, CurseForge).
  */
@@ -154,7 +173,7 @@ fun Project.configureModPublish(
         // Assumes `java { withSourcesJar() }` is called.
         val sourcesJar = project.tasks.named("sourcesJar")
 
-        dryRun.set(false)
+        dryRun.set(providers.gradleProperty("publishDryRun").map { it.toBoolean() }.orElse(false))
 
         val latestChangelog = extractCurrentVersionChangelog() ?: run {
             logger.warn("Skipping the publishMods configuration: No changelog found for version $modVersion in CHANGELOG.md file")
@@ -196,15 +215,8 @@ fun Project.configureModPublish(
             dryRunWebhookUrl.set(providers.environmentVariable("DRY_RUN_DISCORD_WEBHOOK"))
             username.set("Update Notification")
             avatarUrl.set("https://i.imgur.com/FrxDviN.png")
-            content.set(
-                changelog.map {
-                    buildString {
-                        appendLine("<@&1074034800849059930>")
-                        appendLine("# Epic Fight $modVersion is out!")
-                        appendLine(releaseChangelog)
-                    }
-                }
-            )
+            val header = "<@&1074034800849059930>\n# Epic Fight $modVersion is out!\nMinecraft version: $mcVersion\n${modLoader.name} version: $neoForgeVersion\n"
+            content.set(header + shortenChangelog(latestChangelog.trim(), DISCORD_MESSAGE_LIMIT - header.length))
 
             style {
                 look.set("MODERN")

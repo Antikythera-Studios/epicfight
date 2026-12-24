@@ -6,7 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [21.18.0] - 2026-12-24
 ### Additions
+- Addons made for older 21.x versions now load and work again, like PowerEF, Epic Tweaks and Sword Soaring.
 - Armor rebaker: armor, trinkets and other worn layers from any mod now bend and move with your body in battle mode.
 - Capes, scarves and other loose pieces of modded armor now keep moving in battle mode.
 - Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
@@ -32,6 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Attacks aimed at a rider now hit the rider before the mount.
 - The Uchigatana sheath now follows the custom model data of the sword (#1601).
 ### Fixes
+- Fixed Battle Arts not loading without Epic ParCool, and its error when leaving a world.
+- Fixed the Controlify addon and older versions of Weaver's Paradise stopping the game from starting.
+- Fixed servers crashing with Epic Tweaks and Epic Fight Extra.
+- Fixed addons not being able to change the damage of an attack.
+- Fixed a crash in the tooltip of addon weapons that have no style.
+- Fixed discarding changes in the settings emptying the item categories, and unsaved changes being shown when there were none.
+- Fixed drop-downs in the settings not keeping a choice made with the keyboard or a controller.
+- Fixed number boxes in the settings not moving along when scrolling.
 - Fixed a crash with newer versions of 3D Skin Layers.
 - Fixed list titles in the datapack editor showing a raw text.
 - Fixed armor that changes its look, like new modules, dyes or decorations, needing a restart or F3+T to show it.

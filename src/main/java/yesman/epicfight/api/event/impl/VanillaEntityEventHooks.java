@@ -236,6 +236,7 @@ public final class VanillaEntityEventHooks {
                 if (epicfightDamageSource != null) {
                     DealDamageEvent.Pre dealDamagePre = new DealDamageEvent.Pre(causingEntityPatch, hitEntity, epicfightDamageSource, finalDamage);
                     EpicFightEventHooks.Entity.DELIVER_DAMAGE_PRE.postWithListener(dealDamagePre, causingEntityPatch.getEventListener());
+                    finalDamage = dealDamagePre.getModifiedDamage();
                 }
             }
         }

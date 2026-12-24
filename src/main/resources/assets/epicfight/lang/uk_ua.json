@@ -511,5 +511,21 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "Опція Індикатору Здоров'я",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Які сутності повинні показувати шкалу здоров'я?\n\nПоранені: сутності які мають менше повного здоров'я.\nЦіль: поточна ціль гравця.\nНіякі: вимкнути шкалу здоров'я.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Показати Індикатор Цілі",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Вмк/Вимк індикатор цілі",
+	"gui.epicfight.widget.settings.ui.show_epicfight_attributes": "Показати атрибути",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Налаштування Інтерфейсу у Грі",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Відкрити екран налаштування інтерфейсу",
+	"gui.epicfight.widget.settings.graphics.blood_particles": "Ефекти крові",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Експортувати Моделі Броні",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Експортувати усі користувацькі моделі броні як пакет ресурсів",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Довге Натискання",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Визначає скільки тіків потрібно аби розпізнати довгий натиск. Використовується для властивостей зброї та навичок ухиляння",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Автозміна Камери",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Автоматично переходить у вид від першого/третього лиця при перемиканні режиму Добування/Бою",
+	"gui.epicfight.title.settings": "Налаштування Epic Fight"
 }

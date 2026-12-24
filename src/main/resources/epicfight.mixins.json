@@ -34,7 +34,8 @@
     "client.MixinRenderBuffers",
     "client.MixinRenderLayer",
     "client.MixinThrownTridentRenderer",
-    "client.MixinVertexMultiConsumer"
+    "client.MixinVertexMultiConsumer",
+    "legacy.MixinSkillContainer"
   ],
   "mixins": [
     "common.MixinCrossbowAttack",
@@ -55,7 +56,9 @@
     "common.MixinThrownTrident",
     "common.MixinTridentAttack",
     "common.MixinWitherBoss",
-    "common.MixinWitherBossAccessor"
+    "common.MixinWitherBossAccessor",
+    "legacy.MixinCancelableEventHook",
+    "legacy.MixinEventHook"
   ],
   "injectors": {
     "defaultRequire": 1

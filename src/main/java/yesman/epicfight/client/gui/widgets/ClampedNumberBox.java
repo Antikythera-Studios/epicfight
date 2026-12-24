@@ -171,6 +171,17 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
         this.defaultButtonNarrationText(narrationElementOutput);
     }
 
+    /// The buttons and the text follow the box when its row is scrolled
+    @Override
+    public void setY(int y) {
+        int moved = y - this.getY();
+        super.setY(y);
+
+        this.increaseButton.setY(this.increaseButton.getY() + moved);
+        this.editBox.setY(this.editBox.getY() + moved);
+        this.decreaseButton.setY(this.decreaseButton.getY() + moved);
+    }
+
     @Override
     public List<? extends GuiEventListener> children() {
         return List.of(this.increaseButton, this.editBox, this.decreaseButton);

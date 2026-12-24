@@ -132,12 +132,12 @@ public class ComboBox<T> extends AbstractWidget implements AnchoredWidget, DataB
                 switch (keyCode) {
                     case 264 -> {
                         int i = Math.min(this.comboItemList.children().size() - 1, this.comboItemList.children().indexOf(this.comboItemList.getSelected()) + 1);
-                        this.comboItemList.setSelected(this.comboItemList.children().get(i));
+                        this.setValue(this.comboItemList.children().get(i).getItem());
                         return true;
                     }
                     case 265 -> {
                         int i = Math.max(0, this.comboItemList.children().indexOf(this.comboItemList.getSelected()) - 1);
-                        this.comboItemList.setSelected(this.comboItemList.children().get(i));
+                        this.setValue(this.comboItemList.children().get(i).getItem());
                         return true;
                     }
                 }

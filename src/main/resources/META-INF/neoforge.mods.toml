@@ -34,6 +34,12 @@ config = "${modId}-compat.werewolves.mixins.json"
 [[mixins]]
 config = "${modId}-compat.fgm.mixins.json"
 
+[[mixins]]
+config = "${modId}-compat.old_addon.mixins.json"
+
+[[mixins]]
+config = "${modId}-compat.battle_arts.mixins.json"
+
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
 

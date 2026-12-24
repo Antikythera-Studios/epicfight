@@ -3,6 +3,7 @@ package yesman.epicfight.world.capabilities.skill;
 import com.google.common.collect.HashMultimap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.Event;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.api.utils.ParseUtil;
@@ -10,6 +11,8 @@ import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
+import yesman.epicfight.skill.SkillEvent;
+import yesman.epicfight.skill.SkillEventListeners;
 import yesman.epicfight.skill.SkillSlot;
 import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
@@ -178,6 +181,14 @@ public class PlayerSkills {
 		this.learnedSkills.putAll(capabilitySkill.learnedSkills);
 	}
 
+	/// Calls the methods with [SkillEvent] in the equipped skills. Kept so addons made for older versions still work.
+	///
+	/// @param caller "epicfight" for the events of Epic Fight, the mod id of the addon for its own events
+	@Deprecated
+	public <T extends Event> T fireSkillEvents(String caller, T event) {
+		return SkillEventListeners.fire(this.skillContainers, caller, event);
+	}
+	
 	public CompoundTag write(CompoundTag compound) {
 		CompoundTag skillCompound = new CompoundTag();
 		

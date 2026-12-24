@@ -841,7 +841,7 @@ public class EpicFightSettingScreen extends Screen {
                 .addWidget(
                     AnchoredButton
                         .buttonBuilder(
-                            Component.translatable(GUI_WIDGET_SETTINGS_MODEL_EXPORT_ARMOR_MODELS),
+                            Component.translatable("datapack_edit.export"),
                             button -> {
                                 File resourcePackDirectory = Minecraft.getInstance().getResourcePackDirectory().toFile();
                                 try {

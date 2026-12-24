@@ -23,6 +23,7 @@ import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.gui.ScreenCalculations.AlignDirection;
 import yesman.epicfight.client.gui.ScreenCalculations.HorizontalBasis;
 import yesman.epicfight.client.gui.ScreenCalculations.VerticalBasis;
+import yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen;
 import yesman.epicfight.client.gui.widgets.ColorDeterminator;
 import yesman.epicfight.client.online.EpicFightServerConnectionHelper;
 import yesman.epicfight.main.AuthenticationHelper.AuthenticationProvider;
@@ -181,6 +182,18 @@ public class ClientConfig {
     public static Set<Item> combatCategorizedItems;
     public static Set<Item> miningCategorizedItems;
 
+    /// The old name of [#combatCategorizedItems], kept for addons.
+    @Deprecated
+    public static Set<Item> combatPreferredItems;
+
+    /// The old name of [#miningCategorizedItems], kept for addons.
+    @Deprecated
+    public static Set<Item> miningPreferredItems;
+
+    /// The item lists as they were loaded. The config is empty until the default lists are changed.
+    private static Set<Item> savedCombatItems = Set.of();
+    private static Set<Item> savedMiningItems = Set.of();
+
     /// Items that keep the TPS camera behind the player, without [#cameraHorizontalLocation]
     public static Set<Item> centeredCameraItems;
 
@@ -256,6 +269,8 @@ public class ClientConfig {
         miningCategorizedItems = MINING_CATEGORIZED_ITEMS.get().stream()
                 .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
                 .collect(Collectors.toSet());
+        combatPreferredItems = combatCategorizedItems;
+        miningPreferredItems = miningCategorizedItems;
         centeredCameraItems = readCenteredCameraItems();
 
         showTargetIndicator = SHOW_TARGET_INDICATOR.get();
@@ -296,6 +311,35 @@ public class ClientConfig {
 
         if (EpicFightServerConnectionHelper.supported() && ClientEngine.getInstance().getAuthHelper().valid()) {
             ClientEngine.getInstance().getAuthHelper().initialize(ACCESS_TOKEN, REFRESH_TOKNE, PROVIDER);
+        }
+    }
+
+    /// Fills the item lists with their defaults if the config has none
+    @ApiStatus.Internal
+    public static void initItemCategories() {
+        if (combatCategorizedItems.isEmpty() && miningCategorizedItems.isEmpty()) {
+            ItemsPreferenceScreen.resetItems();
+        }
+
+        rememberSavedItems();
+    }
+
+    private static void rememberSavedItems() {
+        savedCombatItems = Set.copyOf(combatCategorizedItems);
+        savedMiningItems = Set.copyOf(miningCategorizedItems);
+    }
+
+    private static void trackItems(Set<Item> current, Set<Item> saved, ConfigValue<List<? extends String>> config, List<Runnable> save, List<Runnable> discard) {
+        if (!current.equals(saved)) {
+            save.add(() -> {
+                config.set(current.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList());
+                config.save();
+                rememberSavedItems();
+            });
+            discard.add(() -> {
+                current.clear();
+                current.addAll(saved);
+            });
         }
     }
 
@@ -520,38 +564,8 @@ public class ClientConfig {
             discard.add(() -> playerBehaviorStrategy = PLAYER_BEHAVIOR_STRATEGY.get());
         }
 
-        if (!combatCategorizedItems.equals(
-            COMBAT_CATEGORIZED_ITEMS.get().stream()
-                .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                .collect(Collectors.toSet())
-        )
-        ) {
-            save.add(() -> {
-                COMBAT_CATEGORIZED_ITEMS.set(combatCategorizedItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).toList());
-                COMBAT_CATEGORIZED_ITEMS.save();
-            });
-            discard.add(() -> {
-                combatCategorizedItems.clear();
-                combatCategorizedItems.addAll(COMBAT_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
-            });
-        }
-
-        if (
-            !miningCategorizedItems.equals(
-                MINING_CATEGORIZED_ITEMS.get().stream()
-                    .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                    .collect(Collectors.toSet())
-            )
-        ) {
-            save.add(() -> {
-                MINING_CATEGORIZED_ITEMS.set(miningCategorizedItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).toList());
-                MINING_CATEGORIZED_ITEMS.save();
-            });
-            discard.add(() -> {
-                miningCategorizedItems.clear();
-                miningCategorizedItems.addAll(MINING_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
-            });
-        }
+        trackItems(combatCategorizedItems, savedCombatItems, COMBAT_CATEGORIZED_ITEMS, save, discard);
+        trackItems(miningCategorizedItems, savedMiningItems, MINING_CATEGORIZED_ITEMS, save, discard);
 
         if (!centeredCameraItems.equals(readCenteredCameraItems())) {
             save.add(() -> {
