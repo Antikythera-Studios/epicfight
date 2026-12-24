@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- The player in battle mode now fades when the camera is close with Shoulder Surfing, like the vanilla player (#2285).
 - New settings screen with tabs, a description for every option, and buttons to save or discard your changes.
 - Emotes: hold Y to open the emote wheel, where you can also edit it. Datapacks can add their own.
 - Datapack item files can now set `swing_sound`, `hit_sound` and `hit_particle` for weapons, like on 1.21.1.

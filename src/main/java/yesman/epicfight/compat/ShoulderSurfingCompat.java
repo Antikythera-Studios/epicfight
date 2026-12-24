@@ -1,6 +1,7 @@
 package yesman.epicfight.compat;
 
 import com.github.exopandora.shouldersurfing.api.callback.ICameraCouplingCallback;
+import com.github.exopandora.shouldersurfing.api.client.ICameraEntityRenderer;
 import com.github.exopandora.shouldersurfing.api.client.IShoulderSurfing;
 import com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing;
 import com.github.exopandora.shouldersurfing.api.plugin.IShoulderSurfingPlugin;
@@ -22,6 +23,7 @@ import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.camera.EpicFightTpsCameraDisableState;
 import yesman.epicfight.client.camera.EpicFightTpsCameraDisabledReason;
+import yesman.epicfight.client.renderer.ModelTransparency;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 
 /// Adds compatibility for Shoulder Surfing Reloaded mod.
@@ -40,6 +42,7 @@ import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerP
 /// - Explicit lock-on support
 /// - Disables Epic Fight TPS camera, to prevent undefined behavior from
 ///   using both Shoulder Surfing and Epic Fight perspectives.
+/// - The animated player fades when the camera is close, like the vanilla player.
 ///
 /// ### Related issues
 ///
@@ -57,6 +60,12 @@ public class ShoulderSurfingCompat implements IShoulderSurfingPlugin {
         disableEpicFightCamera();
         registerShoulderSurfingEvents(registrar);
         registerEpicFightEvents();
+        ModelTransparency.setMaxAlpha(ShoulderSurfingCompat::getPlayerAlpha);
+    }
+
+    private static float getPlayerAlpha() {
+        final ICameraEntityRenderer renderer = ShoulderSurfing.getInstance().getCameraEntityRenderer();
+        return renderer.isRenderingCameraEntity() ? renderer.getCameraEntityAlpha() : 1.0F;
     }
 
     private void disableEpicFightCamera() {
