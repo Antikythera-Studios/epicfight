@@ -506,5 +506,27 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Определяет анимацию атаки",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight — тестовая версия.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Не удалось создать шейдер %s. Автоматически выключает режим шейдеров анимации."
+	"epicfight.messages.shader_transform_fail": "Не удалось создать шейдер %s. Автоматически выключает режим шейдеров анимации.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Какой сущности должен отображаться индикатор здоровья?\n\nРаненый: сущности, у которых здоровье не полное.\nЦель: текущая цель игрока.\nНет: отключить индикатор здоровья.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Показать индикатор цели",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Включить/выключить Индикатор цели",
+	"gui.epicfight.widget.settings.ui.show_epicfight_attributes": "Показать атрибуты",
+	"gui.epicfight.tooltip.settings.ui.show_epicfight_attributes": "Вкл/Выкл атрибуты epic fight в подсказах",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Настройка игрового интерфейса",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Открыть экран настройки польз. интерфейса",
+	"gui.epicfight.widget.settings.graphics.blood_particles": "Эффект крови",
+	"gui.epicfight.tooltip.settings.graphics.blood_particles": "Вкл/Выкл частицы крови",
+	"gui.epicfight.widget.settings.model.max_stuck_projectiles": "Макс. количество застрявших снарядов",
+	"gui.epicfight.tooltip.settings.model.max_stuck_projectiles": "Определяет макс. количество видимых застрявших снарядов в теле игрока в режиме боя.",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Экспорт моделей брони",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Экспорт всех пользовательских моделей брони в виде ресурспака",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Счетчик длинного зажатия",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Определяет, сколько тактов потребуется для распознавания длинного нажатия. Используется для навыков оружий и для навыков передвижения",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Авто. переключение камеры",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Автоматическое переключение в режим от первого/третьего лица при переключении режима Добыча/Бой",
+	"gui.epicfight.title.settings": "Конфигурации Epic Fight",
+	"gui.epicfight.title.datapack_editor": "Редактор Датапаков к Epic Fight",
+	"gui.epicfight.title.settings.tab.graphics": "Графика",
+	"gui.epicfight.title.settings.tab.controls": "Настройки управления"
 }

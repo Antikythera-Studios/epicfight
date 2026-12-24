@@ -506,5 +506,17 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "哪些實體應該顯示血條？\n\n受傷：生命值不滿的實體。\n目標：玩家目前瞄準的目標。\n無：禁用生命條。",
+	"gui.epicfight.widget.settings.ui.target_indicator": "顯示目標指示箭頭",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "打開/關閉目標指示器",
+	"gui.epicfight.widget.settings.ui.hud_locations": "遊戲內UI調整",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "打開UI設置畫面",
+	"gui.epicfight.widget.settings.model.export_armor_models": "導出盔甲模型",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "以資源包格式匯出自訂盔甲模型",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "長按時間",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "判定長按所需的多少刻，用於武器技能和閃避",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "自動切換視角",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "切換挖掘/戰鬥模式時自動切換到第一/第三人稱"
 }

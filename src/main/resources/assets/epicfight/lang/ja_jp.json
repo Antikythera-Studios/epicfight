@@ -546,5 +546,27 @@
 	"datapack_edit.mob_patch.combat_behavior.animation": "アニメーション",
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "攻撃アニメーションを定義する",
 	
-	"beta_warning": "Epic Fight の現在のバージョンはクローズド ベータ版であり、適切に動作しないかゲームを停止する可能性のある実験的な機能がいくつか含まれている。この MOD を使用しない場合は、MOD リストから削除してください。"
+	"beta_warning": "Epic Fight の現在のバージョンはクローズド ベータ版であり、適切に動作しないかゲームを停止する可能性のある実験的な機能がいくつか含まれている。この MOD を使用しない場合は、MOD リストから削除してください。",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "ヘルス バー表示オプション",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "どのエンティティにヘルス バーを表示するか?\n\n負傷時のみ: 体力が満タンではない全てのエンティティ。\nターゲット中のみ: プレイヤーのターゲット中のエンティティのみ。\nなし: ヘルスバーを無効にする。",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "ターゲット インジケーターのON/OFFを切り替える",
+	"gui.epicfight.widget.settings.ui.show_epicfight_attributes": "EpicFight属性を表示",
+	"gui.epicfight.tooltip.settings.ui.show_epicfight_attributes": "ツールチップでエピックファイト属性の表示を有効/無効にする",
+	"gui.epicfight.widget.settings.ui.hud_locations": "ゲーム内 UI 設定",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "UI 設定画面を開く",
+	"gui.epicfight.widget.settings.graphics.blood_particles": "出血エフェクト",
+	"gui.epicfight.tooltip.settings.graphics.blood_particles": "出血エフェクトのON/OFFを切り替える",
+	"gui.epicfight.widget.settings.model.max_stuck_projectiles": "最大スタック弾数",
+	"gui.epicfight.tooltip.settings.model.max_stuck_projectiles": "戦闘モードでプレイヤーの体に刺さる矢などの発射体の最大表示数を決定する。",
+	"gui.epicfight.widget.settings.model.export_armor_models": "アーマーモデルのエクスポート",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "すべてのカスタムアーマーモデルをリソースパックとしてエクスポートする",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "長押し検知ティック数",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "長押しとして認識するのに必要なティック数を決定する。武器の固有スキルとドッジスキルの発動に使用されます",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "カメラ自動切り替え",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "採掘/戦闘モードを切り替えるときに、自動的に一人称/三人称に切り替えます",
+	"gui.epicfight.title.settings": "Epic Fight 設定",
+	"gui.epicfight.title.datapack_editor": "データパック エディター",
+	"gui.epicfight.title.settings.tab.graphics": "グラフィック",
+	"gui.epicfight.title.settings.tab.controls": "コントロール"
 }

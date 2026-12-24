@@ -256,7 +256,7 @@ public class ItemsPreferenceScreen extends Screen {
 				CommonComponents.GUI_DONE,
 				(button) -> {
 					this.save(this.combatItems, this.miningItems);
-					ClientConfig.saveChanges();
+					if (!(this.parentScreen instanceof EpicFightSettingScreen)) ClientConfig.saveChanges();
 					this.onClose();
 				}
 			)

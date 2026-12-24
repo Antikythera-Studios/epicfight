@@ -15,6 +15,8 @@ import yesman.epicfight.main.AuthenticationHelper;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.main.EpicFightSharedConstants;
 
+/// Replaced by [EpicFightSettingScreen]
+@Deprecated
 public class IngameConfigurationScreen extends Screen {
 	protected final Screen parentScreen;
 	

@@ -1,8 +1,10 @@
 package yesman.epicfight.config;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -178,6 +180,10 @@ public class ClientConfig {
 	public static Set<Item> combatPreferredItems;
 	public static Set<Item> miningPreferredItems;
 	
+	/// The item lists as they were loaded. The config is empty until the default lists are changed.
+	private static Set<Item> savedCombatItems = Set.of();
+	private static Set<Item> savedMiningItems = Set.of();
+	
 	/// Items that keep the TPS camera behind the player, without [#cameraHorizontalLocation]
 	public static Set<Item> centeredCameraItems;
 	
@@ -259,6 +265,8 @@ public class ClientConfig {
 		if (combatPreferredItems.isEmpty() && miningPreferredItems.isEmpty()) {
 			ItemsPreferenceScreen.resetItems();
 		}
+		
+		rememberSavedItems();
 		
 		showTargetIndicator = SHOW_TARGET_INDICATOR.get();
 		healthBarVisibility = HEALTH_BAR_VISIBILITY.get();
@@ -422,7 +430,7 @@ public class ClientConfig {
 		if (weaponInnateX != WEAPON_INNATE_X.get())
 			saveWorks.add(() -> WEAPON_INNATE_X.set(weaponInnateX));
 		
-		if (weaponInnateX != WEAPON_INNATE_Y.get())
+		if (weaponInnateY != WEAPON_INNATE_Y.get())
 			saveWorks.add(() -> WEAPON_INNATE_Y.set(weaponInnateY));
 		
 		if (weaponInnateBaseX != WEAPON_INNATE_BASE_X.get())
@@ -459,6 +467,94 @@ public class ClientConfig {
 			saveWorks.add(() -> CHARGING_BAR_BASE_Y.set(chargingBarBaseY));
 		
 		return saveWorks;
+	}
+	
+	/// Collects the settings that differ from the saved ones, as tasks that save them and tasks that take them back
+	public static void checkUnsaved(List<Runnable> save, List<Runnable> discard) {
+		trackChange(targetOutlineColor, TARGET_OUTLINE_COLOR, value -> {
+			targetOutlineColor = value;
+			packedTargetOutlineColor = ColorSlider.rgbColor(value);
+		}, save, discard);
+		trackChange(maxStuckProjectiles, MAX_STUCK_PROJECTILES, value -> maxStuckProjectiles = value, save, discard);
+		trackChange(customChargedSkillColor, CUSTOM_CHARGED_SKILL_COLOR, value -> customChargedSkillColor = value, save, discard);
+		trackChange(chargedSkillColor, CHARGED_SKILL_COLOR, value -> chargedSkillColor = value, save, discard);
+		trackChange(bloodEffects, BLOOD_EFFECTS, value -> bloodEffects = value, save, discard);
+		trackChange(groundSlams, GROUND_SLAMS, value -> groundSlams = value, save, discard);
+		trackChange(showEpicFightAttributesInTooltip, SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP, value -> showEpicFightAttributesInTooltip = value, save, discard);
+		trackChange(activateComputeShader, ACTIVATE_COMPUTE_SHADER, value -> activateComputeShader = value, save, discard);
+		trackChange(enableAnimatedFirstPersonModel, ENABLE_ANIMATED_FIRST_PERSON_MODEL, value -> enableAnimatedFirstPersonModel = value, save, discard);
+		trackChange(mineBlockGuideOption, MINE_BLOCK_GUIDE_OPTION, value -> mineBlockGuideOption = value, save, discard);
+		trackChange(enableTargetEntityGuide, ENABLE_TARGET_ENTITY_GUIDE, value -> enableTargetEntityGuide = value, save, discard);
+		trackChange(enablePovAction, ENABLE_POV_ACTION, value -> enablePovAction = value, save, discard);
+		trackChange(enableCosmetics, ENABLE_COSMETICS, value -> enableCosmetics = value, save, discard);
+		trackChange(enableOriginalModel, ENABLE_PLAYER_VANILLA_MODEL, value -> enableOriginalModel = value, save, discard);
+		trackChange(cameraMode, CAMERA_MODE, value -> cameraMode = value, save, discard);
+		trackChange(cameraHorizontalLocation, CAMERA_HORIZONTAL_LOCATION, value -> cameraHorizontalLocation = value, save, discard);
+		trackChange(cameraVerticalLocation, CAMERA_VERTICAL_LOCATION, value -> cameraVerticalLocation = value, save, discard);
+		trackChange(cameraZoom, CAMERA_ZOOM, value -> cameraZoom = value, save, discard);
+		trackChange(lockOnRange, LOCK_ON_RANGE, value -> lockOnRange = value, save, discard);
+		trackChange(longPressCounter, LONG_PRESS_COUNTER, value -> longPressCounter = value, save, discard);
+		trackChange(autoSwitchCamera, AUTO_SWITCH_CAMERA, value -> autoSwitchCamera = value, save, discard);
+		trackChange(lockOnRider, LOCK_ON_RIDER, value -> lockOnRider = value, save, discard);
+		trackChange(lockOnQuickShift, LOCK_ON_QUICK_SHIFT, value -> lockOnQuickShift = value, save, discard);
+		trackChange(dodgeBackwardByDefault, DODGE_BACKWARD_BY_DEFAULT, value -> dodgeBackwardByDefault = value, save, discard);
+		trackChange(keyConflictResolveScope, KEY_CONFLICT_RESOLVE_SCOPE, value -> keyConflictResolveScope = value, save, discard);
+		trackChange(preferenceWork, PREFERENCE_WORK, value -> preferenceWork = value, save, discard);
+		trackChange(showTargetIndicator, SHOW_TARGET_INDICATOR, value -> showTargetIndicator = value, save, discard);
+		trackChange(healthBarVisibility, HEALTH_BAR_VISIBILITY, value -> healthBarVisibility = value, save, discard);
+		trackChange(staminaBarX, STAMINA_BAR_X, value -> staminaBarX = value, save, discard);
+		trackChange(staminaBarY, STAMINA_BAR_Y, value -> staminaBarY = value, save, discard);
+		trackChange(staminaBarBaseX, STAMINA_BAR_BASE_X, value -> staminaBarBaseX = value, save, discard);
+		trackChange(staminaBarBaseY, STAMINA_BAR_BASE_Y, value -> staminaBarBaseY = value, save, discard);
+		trackChange(weaponInnateX, WEAPON_INNATE_X, value -> weaponInnateX = value, save, discard);
+		trackChange(weaponInnateY, WEAPON_INNATE_Y, value -> weaponInnateY = value, save, discard);
+		trackChange(weaponInnateBaseX, WEAPON_INNATE_BASE_X, value -> weaponInnateBaseX = value, save, discard);
+		trackChange(weaponInnateBaseY, WEAPON_INNATE_BASE_Y, value -> weaponInnateBaseY = value, save, discard);
+		trackChange(passiveX, PASSIVE_X, value -> passiveX = value, save, discard);
+		trackChange(passiveY, PASSIVE_Y, value -> passiveY = value, save, discard);
+		trackChange(passiveBaseX, PASSIVE_BASE_X, value -> passiveBaseX = value, save, discard);
+		trackChange(passiveBaseY, PASSIVE_BASE_Y, value -> passiveBaseY = value, save, discard);
+		trackChange(passiveAlignDirection, PASSIVE_ALIGN_DIRECTION, value -> passiveAlignDirection = value, save, discard);
+		trackChange(chargingBarX, CHARGING_BAR_X, value -> chargingBarX = value, save, discard);
+		trackChange(chargingBarY, CHARGING_BAR_Y, value -> chargingBarY = value, save, discard);
+		trackChange(chargingBarBaseX, CHARGING_BAR_BASE_X, value -> chargingBarBaseX = value, save, discard);
+		trackChange(chargingBarBaseY, CHARGING_BAR_BASE_Y, value -> chargingBarBaseY = value, save, discard);
+		trackChange(cameraPerspectiveToggleMode, CAMERA_PERSPECTIVE_TOGGLE_MODE, value -> cameraPerspectiveToggleMode = value, save, discard);
+		
+		trackItems(combatPreferredItems, savedCombatItems, BATTLE_MODE_SWITCHING_ITEMS, items -> combatPreferredItems = items, save, discard);
+		trackItems(miningPreferredItems, savedMiningItems, MINING_MODE_SWITCHING_ITEMS, items -> miningPreferredItems = items, save, discard);
+		trackItems(centeredCameraItems, readCenteredCameraItems(), CENTERED_CAMERA_ITEMS, items -> centeredCameraItems = items, save, discard);
+		
+		if (!save.isEmpty()) {
+			save.add(SPEC::save);
+		}
+	}
+	
+	private static <T> void trackChange(T current, ConfigValue<T> config, Consumer<T> setter, List<Runnable> save, List<Runnable> discard) {
+		T saved = config.get();
+		
+		if (!current.equals(saved)) {
+			save.add(() -> {
+				config.set(current);
+				setter.accept(current);
+			});
+			discard.add(() -> setter.accept(saved));
+		}
+	}
+	
+	private static void trackItems(Set<Item> current, Set<Item> saved, ConfigValue<List<? extends String>> config, Consumer<Set<Item>> setter, List<Runnable> save, List<Runnable> discard) {
+		if (!current.equals(saved)) {
+			save.add(() -> {
+				config.set(current.stream().map(item -> ForgeRegistries.ITEMS.getKey(item).toString()).sorted().toList());
+				rememberSavedItems();
+			});
+			discard.add(() -> setter.accept(new HashSet<> (saved)));
+		}
+	}
+	
+	private static void rememberSavedItems() {
+		savedCombatItems = Set.copyOf(combatPreferredItems);
+		savedMiningItems = Set.copyOf(miningPreferredItems);
 	}
 	
 	private static Set<Item> readCenteredCameraItems() {
@@ -520,7 +616,7 @@ public class ClientConfig {
 		if (staminaBarBaseX != STAMINA_BAR_BASE_X.get()) STAMINA_BAR_BASE_X.set(staminaBarBaseX);
 		if (staminaBarBaseY != STAMINA_BAR_BASE_Y.get()) STAMINA_BAR_BASE_Y.set(staminaBarBaseY);
 		if (weaponInnateX != WEAPON_INNATE_X.get()) WEAPON_INNATE_X.set(weaponInnateX);
-		if (weaponInnateX != WEAPON_INNATE_Y.get()) WEAPON_INNATE_Y.set(weaponInnateY);
+		if (weaponInnateY != WEAPON_INNATE_Y.get()) WEAPON_INNATE_Y.set(weaponInnateY);
 		if (weaponInnateBaseX != WEAPON_INNATE_BASE_X.get()) WEAPON_INNATE_BASE_X.set(weaponInnateBaseX);
 		if (weaponInnateBaseY != WEAPON_INNATE_BASE_Y.get()) WEAPON_INNATE_BASE_Y.set(weaponInnateBaseY);
 		if (passiveX != PASSIVE_X.get()) PASSIVE_X.set(passiveX);

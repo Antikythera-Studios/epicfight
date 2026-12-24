@@ -506,5 +506,12 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "Option d'affichage de la barre de vie",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Which entity should be shown the health bar?\n\nInjured: entities that have less than full health.\nTarget: the player's current target.\nNone: disable health bar.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Afficher l'indicateur de cible",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Exporter tous les modèles d'armure personnalisés en tant que pack de ressources",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Determines how many ticks it will take to recognize as a long press. Used for weapon innate and dodge skills",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Basculer automatiquement vers la première/troisième personne lorsque vous activez le mode Minage/Combat"
 }

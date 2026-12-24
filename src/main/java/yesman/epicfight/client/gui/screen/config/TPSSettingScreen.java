@@ -85,15 +85,20 @@ public class TPSSettingScreen extends Screen {
 	
 	@Override
 	public void onClose() {
-		ClientConfig.saveChanges();
+		if (!(this.parentScreen instanceof EpicFightSettingScreen)) ClientConfig.saveChanges();
 		this.minecraft.setScreen(this.parentScreen);
 	}
 	
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
 		if (mouseX > this.width - 24 && mouseY < 16) {
-			ClientConfig.saveChanges();
-			this.minecraft.setScreen(null);
+			if (this.parentScreen instanceof EpicFightSettingScreen) {
+				this.onClose();
+			} else {
+				ClientConfig.saveChanges();
+				this.minecraft.setScreen(null);
+			}
+			
 			return true;
 		}
 		

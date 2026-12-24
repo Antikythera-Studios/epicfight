@@ -13,6 +13,8 @@ import yesman.epicfight.client.gui.widgets.RewindableButton;
 import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.main.EpicFightMod;
 
+/// Replaced by [EpicFightSettingScreen]
+@Deprecated
 public class EpicFightControlOptionScreen extends EpicFightOptionSubScreen {
 	private EpicFightOptionList optionsList;
 	

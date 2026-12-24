@@ -48,7 +48,7 @@ import yesman.epicfight.api.client.input.action.MinecraftInputAction;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.gui.screen.EmoteWheelScreen;
 import yesman.epicfight.client.gui.screen.SkillEditScreen;
-import yesman.epicfight.client.gui.screen.config.IngameConfigurationScreen;
+import yesman.epicfight.client.gui.screen.config.EpicFightSettingScreen;
 import yesman.epicfight.client.input.InputUtils;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.client.world.util.FakeLevel;
@@ -349,7 +349,7 @@ public class ControlEngine {
     }
 
     private void openConfig() {
-        minecraft.setScreen(new IngameConfigurationScreen(null));
+        minecraft.setScreen(new EpicFightSettingScreen(null));
     }
 
     private void openEmoteWheel() {

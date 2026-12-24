@@ -506,5 +506,26 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Bir saldırı animasyonu belirtir",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight test sürümü.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Gölgelendirici %s oluşturulamadı. Animasyon gölgelendirici modu otomatik olarak kapatıldı."
+	"epicfight.messages.shader_transform_fail": "Gölgelendirici %s oluşturulamadı. Animasyon gölgelendirici modu otomatik olarak kapatıldı.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Can barı hangi şekilde gösterilmelidir?\nZarar Görmüş: Maksimum candan daha düşük cana sahip olan varlıklar.\nTarget: Oyuncunun şuanki hedefi.\nNone: Can barını devre dışı bırak.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Hedef Göstergesini Göster",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Hedef göstergesini aç/kapa",
+	"gui.epicfight.tooltip.settings.ui.show_epicfight_attributes": "Eşya alet çubuklarında Epic Fight niteliklerinin görünümünü açar/kapatır",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Oyun İçi UI Düzeni",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Oyun İçi UI düzenleme ekranını aç",
+	"gui.epicfight.widget.settings.graphics.blood_particles": "Kan Efektleri",
+	"gui.epicfight.tooltip.settings.graphics.blood_particles": "Kan efektlerini aç/kapat",
+	"gui.epicfight.widget.settings.model.max_stuck_projectiles": "Azami Saplı Menzilli Saldırı",
+	"gui.epicfight.tooltip.settings.model.max_stuck_projectiles": "Savaş modu esnasında oyuncu'nun gövdesine saplanabilecek azami menzilli saldırı sayısını belirler.",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Zırh Modellerini Dışa Aktar",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Bütün özel zırh modellerini kaynak paketi olarak dışa aktar",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Uzun Basış Sayacı",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Ne kadar zamanın bir uzun basış olarak algılanacağını belirler. Silah yeteneği ve kaçınma yetenekleri için kullanılır",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Otomatik Kamera Değişimi",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Maden/Savaş modunu açıp kapatırken otomatik olarak birinci/üçüncü şahısa geç",
+	"gui.epicfight.title.settings": "Epic Fight Yapılandırma",
+	"gui.epicfight.title.datapack_editor": "Veripaketi Düzenleyici",
+	"gui.epicfight.title.settings.tab.graphics": "Grafikler",
+	"gui.epicfight.title.settings.tab.controls": "Kontroller"
 }

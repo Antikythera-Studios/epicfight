@@ -506,5 +506,15 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Melyik entitásoknak jelenjen meg az életerő csíkja?\n\nSérült: teljesnél kevesebb élettel rendelkező entitások.\nCélpont: a játékos jelenlegi célpontja.\nNincs: életerő csík kikapcsolása.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Célpont Jelző Megjelenítése",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Célpont jelző ki-/bekapcsolása",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Páncél Modellek Exportálása",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Minden egyedi páncél modell exportálása resource packként",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Hosszan Nyomás Számláló",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Meghatározza, hogy hány tick után számít valami hosszú gombnyomásnak. Beépített fegyver képességeknél és kitérésnél használatos",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Automatikus Kamera Váltás",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Automatikusan belső/külső nézetbe vált amikor Bányász/Harc módok között történik váltás"
 }

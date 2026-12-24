@@ -506,5 +506,16 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "¿A qué entidad se le debe mostrar la barra de salud?\n\nHerido: entidades que no tienen la salud completa.\nObjetivo: el objetivo actual del jugador.\nNinguno: desactiva la barra de salud.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Mostrar Indicador de Objetivo",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Activar/Desactivar el indicador objetivo",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Configuración de UI dentro del juego",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Abrir pantalla de configuración de UI",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Exporta todos los modelos de Armaduras Custom como paquete de recursos",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Contador de Pulsación Larga",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Determina cuántos \"ticks\" tomará reconocer como una pulsación larga. Utilizado para habilidades de arma innata y esquivar",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Cambio Automático de Cámara",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Cambia automáticamente a primera/tercera persona al cambiar entre Modo Minar/Combate"
 }

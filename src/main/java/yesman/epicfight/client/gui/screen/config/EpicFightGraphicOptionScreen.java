@@ -23,6 +23,8 @@ import yesman.epicfight.skill.weaponinnate.WeaponInnateSkill;
 import java.io.File;
 import java.io.IOException;
 
+/// Replaced by [EpicFightSettingScreen]
+@Deprecated
 public class EpicFightGraphicOptionScreen extends EpicFightOptionSubScreen {
 	private EpicFightOptionList optionsList;
 	

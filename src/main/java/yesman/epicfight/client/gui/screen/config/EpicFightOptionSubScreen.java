@@ -8,6 +8,8 @@ import net.minecraft.network.chat.Component;
 import yesman.epicfight.client.gui.widgets.EpicFightOptionList;
 import yesman.epicfight.config.ClientConfig;
 
+/// Replaced by [EpicFightSettingScreen]
+@Deprecated
 public class EpicFightOptionSubScreen extends Screen {
 	protected final Screen lastScreen;
 

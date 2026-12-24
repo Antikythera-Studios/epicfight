@@ -506,5 +506,17 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.widget.settings.ui.health_bar": "Opção de visualização da barra de vida",
+	"gui.epicfight.tooltip.settings.ui.health_bar": "Quais entidades devem ter suas barras de vida visíveis?\n\nFerido: entidades que estão a baixo da vida máxima.\nAlvo: o alvo atual do jogador.\nNenhum: desabilita a barra de vida.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Mostrar Indicador de Alvo",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Ligar/desligar o indicador do alvo",
+	"gui.epicfight.widget.settings.ui.hud_locations": "Configuração de UI no jogo",
+	"gui.epicfight.tooltip.settings.ui.hud_locations": "Abrir tela de configuração de UI",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Exporte todos os modelos de armadura personalizados como um pacote de recursos",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Contador de Pressionamento Longo",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Determina quantos cliques levam para reconhecer um pressionamento longo. Usado para habilidades inatas de armas e habilidades evasivas",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Alternância Automática da Câmera",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Mudar automaticamente para a primeira ou terceira pessoa, ao alternar entre o modo de mineração ou batalha"
 }
