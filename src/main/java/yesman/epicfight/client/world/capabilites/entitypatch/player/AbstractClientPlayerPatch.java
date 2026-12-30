@@ -63,8 +63,12 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     public void onJoinWorld(T entity, Level level, boolean worldgenSpawn) {
         super.onJoinWorld(entity, level, worldgenSpawn);
 
-        this.prevHeldItem = Items.AIR;
-        this.prevHeldItemOffHand = Items.AIR;
+        // Other players enter tracking range with their items already in hand. Null makes the first
+        // tick take those items over, instead of playing the equip animation from an empty hand,
+        // which shrinks the tool joint to nothing until it ends.
+        Item initialItem = entity.isLocalPlayer() ? Items.AIR : null;
+        this.prevHeldItem = initialItem;
+        this.prevHeldItemOffHand = initialItem;
 
         EpicSkins.initEpicSkins(this);
     }
@@ -183,6 +187,12 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
         Item currentMain = this.original.getInventory().getSelected().getItem();
         Item currentOff = this.original.getInventory().offhand.getFirst().getItem();
+
+        if (this.prevHeldItem == null) {
+            this.prevHeldItem = currentMain;
+            this.prevHeldItemOffHand = currentOff;
+        }
+
         boolean isMainHandChanged = this.prevHeldItem != currentMain;
         boolean isOffHandChanged = this.prevHeldItemOffHand != currentOff;
 
