@@ -7,9 +7,8 @@ import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,17 +30,17 @@ import java.util.function.Supplier;
 
 public class LayerUtil {
 	@FunctionalInterface
-	public interface LayerProvider<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> {
-		PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> getLayer(JsonObject properties);
+	public interface LayerProvider<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> {
+		PatchedLayer<E, T, M, ? extends RenderLayer<?, ?>> getLayer(JsonObject properties);
 	}
 	
-	public static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> void addLayer(LayerRenderer<E, T, M> renderer, EntityType<?> entityType, List<Pair<ResourceLocation, JsonElement>> layers) {
-		Map<ResourceLocation, LayerProvider<E, T, M, R, AM>> layersbyid = new HashMap<> ();
+	public static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> void addLayer(LayerRenderer<E, T, M> renderer, EntityType<?> entityType, List<Pair<Identifier, JsonElement>> layers) {
+		Map<Identifier, LayerProvider<E, T, M>> layersbyid = new HashMap<> ();
 		layersbyid.put(EpicFight.identifier("invisible"), LayerUtil::getInvisibleLayer);
 		layersbyid.put(EpicFight.identifier("eyes"), LayerUtil::getEyesLayer);
 		layersbyid.put(EpicFight.identifier("model_original"), LayerUtil::getOriginalModelLayer);
 
-		for (Pair<ResourceLocation, JsonElement> entry : layers) {
+		for (Pair<Identifier, JsonElement> entry : layers) {
 			try {
 				JsonObject jsonobj = entry.getSecond().getAsJsonObject();
 				
@@ -64,14 +63,14 @@ public class LayerUtil {
 					clss = Class.forName(targetLayer);
 				}
 				
-				ResourceLocation rl = ResourceLocation.parse(layerType);
+				Identifier rl = Identifier.parse(layerType);
 				
 				if (!layersbyid.containsKey(rl)) {
 					throw new NoSuchElementException("No layer type " + layerType);
 				}
 				
-				LayerProvider<E, T, M, R, AM> layerAdder = layersbyid.get(rl);
-				PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> patchedLayer = layerAdder.getLayer(jsonobj);
+				LayerProvider<E, T, M> layerAdder = layersbyid.get(rl);
+				PatchedLayer<E, T, M, ? extends RenderLayer<?, ?>> patchedLayer = layerAdder.getLayer(jsonobj);
 				
 				if (jsonobj.has("conditions")) {
 					JsonArray conditionsArray = jsonobj.getAsJsonArray("conditions");
@@ -80,7 +79,7 @@ public class LayerUtil {
 					
 					for (JsonElement conditionElement : conditionsArray) {
 						JsonObject conditionObj = conditionElement.getAsJsonObject();
-						Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(GsonHelper.getAsString(conditionObj, "predicate")));
+						Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(Identifier.parse(GsonHelper.getAsString(conditionObj, "predicate")));
 						EntityPatchCondition condition = conditionProvider.get();
 						condition.read(conditionObj);
 						conditions[idx] = condition;
@@ -113,7 +112,7 @@ public class LayerUtil {
 		}
 	}
 	
-	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> getInvisibleLayer(JsonObject properties) {
+	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> PatchedLayer<E, T, M, ? extends RenderLayer<?, ?>> getInvisibleLayer(JsonObject properties) {
 		if ("none".equals(properties.get("target_layer").getAsString())) {
 			throw new IllegalArgumentException("Empty layer must define a target layer");
 		}
@@ -121,7 +120,7 @@ public class LayerUtil {
 		return new EmptyLayer<E, T, M> ();
 	}
 	
-	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> getEyesLayer(JsonObject properties) {
+	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> PatchedLayer<E, T, M, ? extends RenderLayer<?, ?>> getEyesLayer(JsonObject properties) {
 		if (!properties.has("texture")) {
 			throw new NoSuchElementException("Layer type epicfight:eyes requires to specify texture");
 		}
@@ -130,13 +129,13 @@ public class LayerUtil {
 			throw new NoSuchElementException("Layer type epicfight:eyes requires to specify model");
 		}
 		
-		ResourceLocation textureLocation = ResourceLocation.parse(properties.get("texture").getAsString());
-		AssetAccessor<SkinnedMesh> mesh = Meshes.getOrCreate(ResourceLocation.parse(properties.get("model").getAsString()), jsonAssetLoader -> jsonAssetLoader.loadSkinnedMesh(SkinnedMesh::new));
+		Identifier textureLocation = Identifier.parse(properties.get("texture").getAsString());
+		AssetAccessor<SkinnedMesh> mesh = Meshes.getOrCreate(Identifier.parse(properties.get("model").getAsString()), jsonAssetLoader -> jsonAssetLoader.loadSkinnedMesh(SkinnedMesh::new));
 		
 		return new PatchedEyesLayer<> (textureLocation, mesh);
 	}
 	
-	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> getOriginalModelLayer(JsonObject properties) {
+	private static <E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> PatchedLayer<E, T, M, ? extends RenderLayer<?, ?>> getOriginalModelLayer(JsonObject properties) {
 		if ("none".equals(properties.get("target_layer").getAsString())) {
 			throw new IllegalArgumentException("Original model layer must define a target layer");
 		}

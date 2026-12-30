@@ -21,7 +21,7 @@ public final class EpicFightModifiers {
 
     public static final DeferredModifier BOKKEN = REGISTRY.registerModifier("bokken", () -> WeaponModifier.builder()
             .target(EpicFightItemCapabilityPresets.BOKKEN)
-            .addConditionalModifier(ProviderConditional.createSkillCondition(CapabilityItem.Styles.OCHS, EpicFightSkills.BERSERKER, SkillSlots.PASSIVE1, false, false))
+            .addConditionalModifier(ProviderConditional.createSkillCondition(CapabilityItem.Styles.OCHS, EpicFightSkills.BERSERKER.asHolder(), SkillSlots.PASSIVE1, false, false))
             .addMovesetModifier(CapabilityItem.Styles.OCHS, Moveset.builder()
                     .addLivingMotionsRecursive(Animations.BIPED_HOLD_GREATSWORD,
                             LivingMotions.IDLE, LivingMotions.JUMP, LivingMotions.KNEEL, LivingMotions.SNEAK,

@@ -2,23 +2,24 @@ package yesman.epicfight.api.collider;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import yesman.epicfight.api.animation.Joint;
-import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.api.utils.side.ClientOnly;
+import yesman.epicfight.client.renderer.RenderingTool;
 
 public class OBBCollider extends Collider {
 	protected final Vec3[] modelVertices;
@@ -196,6 +197,13 @@ public class OBBCollider extends Collider {
 	
 	@Override
 	public OBBCollider deepCopy() {
+        if (this.modelVertices.length == 2) {
+            Vec3 first = this.modelVertices[0], second = this.modelVertices[1];
+            Vec3 normal = this.modelNormals[0], otherNormal = this.modelNormals[1];
+            return new OBBCollider(this.outerAABB, first.x, first.y, first.z, second.x, second.y, second.z,
+                normal.x, normal.y, normal.z, otherNormal.x, otherNormal.y, otherNormal.z,
+                this.modelCenter.x, this.modelCenter.y, this.modelCenter.z);
+        }
 		Vec3 xyzVec = this.modelVertices[1];
 		return new OBBCollider(xyzVec.x, xyzVec.y, xyzVec.z, this.modelCenter.x, this.modelCenter.y, this.modelCenter.z);
 	}
@@ -238,139 +246,77 @@ public class OBBCollider extends Collider {
 	
 	@Override @ClientOnly
 	public RenderType getRenderType() {
-		return RenderType.lines();
+		return RenderTypes.lines();
 	}
 
     @ClientOnly
-	public void draw(PoseStack poseStack, MultiBufferSource buffer, int color) {
-		VertexConsumer vertexConsumer = buffer.getBuffer(this.getRenderType());
-		Matrix4f matrix = poseStack.last().pose();
-		
-		float v1x = (float) (this.worldCenter.x + this.rotatedVertices[0].x);
-		float v1y = (float) (this.worldCenter.y + this.rotatedVertices[0].y);
-		float v1z = (float) (this.worldCenter.z + this.rotatedVertices[0].z);
-		
-		float v2x = (float) (this.worldCenter.x + this.rotatedVertices[1].x);
-		float v2y = (float) (this.worldCenter.y + this.rotatedVertices[1].y);
-		float v2z = (float) (this.worldCenter.z + this.rotatedVertices[1].z);
-		
-		float v3x = (float) (this.worldCenter.x + this.rotatedVertices[2].x);
-		float v3y = (float) (this.worldCenter.y + this.rotatedVertices[2].y);
-		float v3z = (float) (this.worldCenter.z + this.rotatedVertices[2].z);
+    public void draw(PoseStack poseStack, VertexConsumer output, int color) {
+        drawEdges(poseStack.last(), output, this.worldCenter, this.rotatedVertices, color);
+    }
 
-		float v4x = (float) (this.worldCenter.x + this.rotatedVertices[3].x);
-		float v4y = (float) (this.worldCenter.y + this.rotatedVertices[3].y);
-		float v4z = (float) (this.worldCenter.z + this.rotatedVertices[3].z);
-		
-		float v5x = (float) (this.worldCenter.x + -this.rotatedVertices[2].x);
-		float v5y = (float) (this.worldCenter.y + -this.rotatedVertices[2].y);
-		float v5z = (float) (this.worldCenter.z + -this.rotatedVertices[2].z);
-		
-		float v6x = (float) (this.worldCenter.x + -this.rotatedVertices[3].x);
-		float v6y = (float) (this.worldCenter.y + -this.rotatedVertices[3].y);
-		float v6z = (float) (this.worldCenter.z + -this.rotatedVertices[3].z);
-		
-		float v7x = (float) (this.worldCenter.x + -this.rotatedVertices[0].x);
-		float v7y = (float) (this.worldCenter.y + -this.rotatedVertices[0].y);
-		float v7z = (float) (this.worldCenter.z + -this.rotatedVertices[0].z);
-		
-		float v8x = (float) (this.worldCenter.x + -this.rotatedVertices[1].x);
-		float v8y = (float) (this.worldCenter.y + -this.rotatedVertices[1].y);
-		float v8z = (float) (this.worldCenter.z + -this.rotatedVertices[1].z);
-		
-		vertexConsumer.addVertex(matrix, v1x, v1y, v1z).setColor(color).setNormal(v2x - v1x, v2y - v1y, v2z - v1z);
-		vertexConsumer.addVertex(matrix, v2x, v2y, v2z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v2x, v2y, v2z).setColor(color).setNormal(v3x - v2x, v3y - v2y, v3z - v2z);
-		vertexConsumer.addVertex(matrix, v3x, v3y, v3z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v3x, v3y, v3z).setColor(color).setNormal(v4x - v3x, v4y - v3y, v4z - v3z);
-		vertexConsumer.addVertex(matrix, v4x, v4y, v4z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v4x, v4y, v4z).setColor(color).setNormal(v1x - v4x, v1y - v4y, v1z - v4z);
-		vertexConsumer.addVertex(matrix, v1x, v1y, v1z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v1x, v1y, v1z).setColor(color).setNormal(v5x - v1x, v5y - v1y, v5z - v1z);
-		vertexConsumer.addVertex(matrix, v5x, v5y, v5z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v2x, v2y, v2z).setColor(color).setNormal(v6x - v2x, v6y - v2y, v6z - v2z);
-		vertexConsumer.addVertex(matrix, v6x, v6y, v6z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v3x, v3y, v3z).setColor(color).setNormal(v7x - v3x, v7y - v3y, v7z - v3z);
-		vertexConsumer.addVertex(matrix, v7x, v7y, v7z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v4x, v4y, v4z).setColor(color).setNormal(v8x - v4x, v8y - v4y, v8z - v4z);
-		vertexConsumer.addVertex(matrix, v8x, v8y, v8z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v5x, v5y, v5z).setColor(color).setNormal(v6x - v5x, v6y - v5y, v6z - v5z);
-		vertexConsumer.addVertex(matrix, v6x, v6y, v6z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v6x, v6y, v6z).setColor(color).setNormal(v7x - v6x, v7y - v6y, v7z - v6z);
-		vertexConsumer.addVertex(matrix, v7x, v7y, v7z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v7x, v7y, v7z).setColor(color).setNormal(v8x - v7x, v8y - v7y, v8z - v7z);
-		vertexConsumer.addVertex(matrix, v8x, v8y, v8z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-		
-		vertexConsumer.addVertex(matrix, v8x, v8y, v8z).setColor(color).setNormal(v5x - v8x, v5y - v8y, v5z - v8z);
-		vertexConsumer.addVertex(matrix, v5x, v5y, v5z).setColor(color).setNormal(0.0F, 0.0F, 0.0F);
-	}
-	
-	@Override @ClientOnly
-	public void drawInternal(PoseStack poseStack, VertexConsumer vertexConsumer, Armature armature, Joint joint, Pose pose1, Pose pose2, float partialTicks, int color) {
-		OpenMatrix4f poseMatrix;
-		Pose interpolatedPose = Pose.interpolatePose(pose1, pose2, partialTicks);
-		
-		if (armature.rootJoint.equals(joint)) {
-			JointTransform jt = interpolatedPose.orElseEmpty("Root");
-			jt.rotation().x = 0.0F;
-			jt.rotation().y = 0.0F;
-			jt.rotation().z = 0.0F;
-			jt.rotation().w = 1.0F;
-			
-			poseMatrix = jt.getAnimationBoundMatrix(armature.rootJoint, new OpenMatrix4f()).removeTranslation();
-		} else {
-			poseMatrix = armature.getBoundTransformFor(interpolatedPose, joint);
-		}
-		
-		poseStack.pushPose();
-        MathUtils.mulStack(poseStack, poseMatrix);
-        Matrix4f matrix = poseStack.last().pose();
-        Vec3 vec = this.modelVertices[1];
-        float maxX = (float)(this.modelCenter.x + vec.x);
-        float maxY = (float)(this.modelCenter.y + vec.y);
-        float maxZ = (float)(this.modelCenter.z + vec.z);
-        float minX = (float)(this.modelCenter.x - vec.x);
-        float minY = (float)(this.modelCenter.y - vec.y);
-        float minZ = (float)(this.modelCenter.z - vec.z);
-        
-        vertexConsumer.addVertex(matrix, minX, maxY, minZ).setColor(color).setNormal(0.0F, 0.0F, 1.0F);
-        vertexConsumer.addVertex(matrix, minX, maxY, maxZ).setColor(color).setNormal(0.0F, 0.0F, 1.0F);
-        vertexConsumer.addVertex(matrix, minX, maxY, maxZ).setColor(color).setNormal(1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, maxZ).setColor(color).setNormal(1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, maxZ).setColor(color).setNormal(0.0F, 0.0F, -1.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, minZ).setColor(color).setNormal(0.0F, 0.0F, -1.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, minZ).setColor(color).setNormal(-1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, maxY, minZ).setColor(color).setNormal(-1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, maxZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, maxZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, maxY, maxZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, maxZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, maxY, minZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, minZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, maxY, minZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, minZ).setColor(color).setNormal(0.0F, -1.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, minZ).setColor(color).setNormal(0.0F, 0.0F, 1.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, maxZ).setColor(color).setNormal(0.0F, 0.0F, 1.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, maxZ).setColor(color).setNormal(1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, maxZ).setColor(color).setNormal(1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, maxZ).setColor(color).setNormal(0.0F, 0.0F, -1.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, minZ).setColor(color).setNormal(0.0F, 0.0F, -1.0F);
-        vertexConsumer.addVertex(matrix, maxX, minY, minZ).setColor(color).setNormal(-1.0F, 0.0F, 0.0F);
-        vertexConsumer.addVertex(matrix, minX, minY, minZ).setColor(color).setNormal(-1.0F, 0.0F, 0.0F);
-        
-        poseStack.popPose();
-	}
-	
+    @ClientOnly
+    public void submitWorldOutline(PoseStack pose, OrderedSubmitNodeCollector collector, int color) {
+        Vec3 center = this.worldCenter;
+        Vec3[] vertices = this.rotatedVertices.clone();
+        collector.submitCustomGeometry(pose, this.getRenderType(),
+            (frame, output) -> drawEdges(frame, output, center, vertices, color));
+    }
+
+    @Override @ClientOnly
+    public void drawInternal(PoseStack poseStack, VertexConsumer output, Armature armature, Joint joint,
+                             Pose previous, Pose current, float partialTick, int color) {
+        poseStack.pushPose();
+        try {
+            MathUtils.mulStack(poseStack, boundTransform(armature, joint, Pose.interpolatePose(previous, current, partialTick)));
+            drawEdges(poseStack.last(), output, this.modelCenter, this.modelVertices, color);
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
+    @Override @ClientOnly
+    protected void submitDebugShape(PoseStack poseStack, SubmitNodeCollector collector, Armature armature, Joint joint,
+                                    Pose previous, Pose current, float partialTick, float scale, int color) {
+        poseStack.pushPose();
+        try {
+            MathUtils.mulStack(poseStack, boundTransform(armature, joint, Pose.interpolatePose(previous, current, partialTick)));
+            poseStack.scale(scale, scale, scale);
+            collector.submitCustomGeometry(poseStack, this.getRenderType(), (pose, output) ->
+                drawEdges(pose, output, this.modelCenter, this.modelVertices, color));
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
+    private static void drawEdges(PoseStack.Pose pose, VertexConsumer output, Vec3 center, Vec3[] vertices, int color) {
+        int faceSize = vertices.length;
+        if (faceSize == 2) {
+            Vec3 first = vertices[0], second = vertices[1];
+            drawEdge(pose, output, center, first, second, color);
+            drawEdge(pose, output, center, second, first.reverse(), color);
+            drawEdge(pose, output, center, first.reverse(), second.reverse(), color);
+            drawEdge(pose, output, center, second.reverse(), first, color);
+            return;
+        }
+
+        for (int i = 0; i < faceSize; i++) {
+            int next = (i + 1) % faceSize;
+            Vec3 top = vertices[i];
+            Vec3 topNext = vertices[next];
+            Vec3 bottom = vertices[(i + 2) % faceSize].reverse();
+            Vec3 bottomNext = vertices[(next + 2) % faceSize].reverse();
+            drawEdge(pose, output, center, top, topNext, color);
+            drawEdge(pose, output, center, bottom, bottomNext, color);
+            drawEdge(pose, output, center, top, bottom, color);
+        }
+    }
+
+    private static void drawEdge(PoseStack.Pose pose, VertexConsumer output, Vec3 center, Vec3 from, Vec3 to, int color) {
+        RenderingTool.drawLine(pose, output, color,
+            (float) (center.x + from.x), (float) (center.y + from.y), (float) (center.z + from.z),
+            (float) (center.x + to.x), (float) (center.y + to.y), (float) (center.z + to.z));
+    }
+
 	public CompoundTag serialize(CompoundTag resultTag) {
 		if (resultTag == null) {
 			resultTag = new CompoundTag();

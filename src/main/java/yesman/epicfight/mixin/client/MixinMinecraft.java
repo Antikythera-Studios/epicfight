@@ -1,7 +1,5 @@
 package yesman.epicfight.mixin.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -12,12 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -44,6 +42,9 @@ public class MixinMinecraft {
     public HitResult hitResult;
 
     @Shadow
+    public Entity crosshairPickEntity;
+
+    @Shadow
     public Entity getCameraEntity() { throw new AbstractMethodError(); }
 	
 	@Inject(at = @At(value = "HEAD"), method = "handleKeybinds()V")
@@ -68,15 +69,10 @@ public class MixinMinecraft {
 
     @Inject(at = @At("HEAD"), method = "startAttack", cancellable = true)
     private void onStartVanillaAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (ControlEngine.shouldDisableVanillaAttack()) {
-            // Prevents the player from performing vanilla attack actions while in Epic Fight mode.
-            cir.cancel();
-        } else if (ControlEngine.shouldCancelVanillaAttackOnEntity()) {
-            // Blocks vanilla attacks against living entities when in vanilla mode (if gamerule disallows)
-            cir.cancel();
-        } else if (ControlEngine.shouldCancelVanillaAttackOnBlock()) {
-            // Blocks vanilla attacks against blocks when holding a combat-categorized item that can't break them
-            cir.cancel();
+        if (ControlEngine.shouldDisableVanillaAttack()
+            || ControlEngine.shouldCancelVanillaAttackOnEntity()
+            || ControlEngine.shouldCancelVanillaAttackOnBlock()) {
+            cir.setReturnValue(false);
         }
     }
 
@@ -97,25 +93,10 @@ public class MixinMinecraft {
         }
     }
 
-    @WrapOperation(
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/GameRenderer;pick(F)V"
-        ),
-        method = "tick()V"
-    )
-    private void epicfight$tick(GameRenderer gameRenderer, float partialTick, Operation<Void> originalOperation) {
-        if (EpicFightCameraAPI.getInstance().isTPSMode()) {
-            this.pickInTPSPerspectiveMode();
-        } else {
-            this.gameRenderer.pick(partialTick);
-        }
-    }
-
     @Inject(
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"
+            target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"
         ),
         method = "startUseItem"
     )
@@ -127,28 +108,27 @@ public class MixinMinecraft {
         }
     }
 
-    /**
-     * Code copy from {@link GameRenderer#pick(float)}
-     */
-    @Unique
-    private void pickInTPSPerspectiveMode() {
-        Entity entity = this.getCameraEntity();
-        if (entity != null) {
-            if (this.level != null) {
-                this.hitResult = EpicFightCameraAPI.getInstance().getCrosshairHitResult();
-
-                if (this.hitResult != null) {
-                    double d0 = this.player.blockInteractionRange();
-                    double entityReach = this.player.entityInteractionRange();
-                    double distanceLimit = Math.max(d0, entityReach) + ClientConfig.cameraZoom * 0.5D;
-                    Vec3 hitPos = this.hitResult.getLocation();
-
-                    if (hitPos.distanceToSqr(this.gameRenderer.getMainCamera().getPosition()) > distanceLimit * distanceLimit) {
-                        Vec3 cameraPos = this.gameRenderer.getMainCamera().getPosition();
-                        this.hitResult = BlockHitResult.miss(hitPos, Direction.getNearest(cameraPos.x, cameraPos.y, cameraPos.z), BlockPos.containing(hitPos));
-                    }
-                }
-            }
+    @Inject(method = "pick(F)V", at = @At("HEAD"), cancellable = true)
+    private void epicfight$pickFromShoulder(float partialTick, CallbackInfo callback) {
+        var camera = EpicFightCameraAPI.getInstance();
+        if (this.player == null || this.level == null || this.getCameraEntity() != this.player || !camera.isTPSMode()) {
+            return;
         }
+        HitResult hit = camera.getCrosshairHitResult();
+        if (hit == null) {
+            return;
+        }
+        double reach = Math.max(this.player.blockInteractionRange(), this.player.entityInteractionRange());
+        double limit = reach + ClientConfig.cameraZoom * 0.5D;
+        Vec3 cameraPos = this.gameRenderer.mainCamera().position();
+        Vec3 hitPos = hit.getLocation();
+        if (hitPos.distanceToSqr(cameraPos) > limit * limit) {
+            Vec3 towardCamera = cameraPos.subtract(hitPos);
+            hit = BlockHitResult.miss(hitPos, Direction.getApproximateNearest(towardCamera),
+                BlockPos.containing(hitPos));
+        }
+        this.hitResult = hit;
+        this.crosshairPickEntity = hit instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
+        callback.cancel();
     }
 }

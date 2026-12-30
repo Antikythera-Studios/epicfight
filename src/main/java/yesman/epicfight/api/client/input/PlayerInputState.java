@@ -1,13 +1,13 @@
 package yesman.epicfight.api.client.input;
-import net.minecraft.client.Minecraft;
-
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import yesman.epicfight.mixin.client.ClientInputAccessor;
 
 /// Represents the abstract state of the player input (client-side).
-/// Mirrors the vanilla Minecraft [Input] class.
+/// Includes the movement vector and key state of Minecraft's [ClientInput].
 public record PlayerInputState(
         float leftImpulse,
         float forwardImpulse,
@@ -18,12 +18,12 @@ public record PlayerInputState(
         boolean jumping,
         boolean sneaking
 ) {
-    public static PlayerInputState fromVanillaInput(Input input) {
+    public static PlayerInputState fromVanillaInput(ClientInput input) {
+        Vec2 move = input.getMoveVector();
+        Input keys = input.keyPresses;
         return new PlayerInputState(
-                input.leftImpulse, input.forwardImpulse,
-                input.up, input.down,
-                input.left, input.right,
-                input.jumping, input.shiftKeyDown
+                move.x, move.y, keys.forward(), keys.backward(),
+                keys.left(), keys.right(), keys.jump(), keys.shift()
         );
     }
 
@@ -33,15 +33,11 @@ public record PlayerInputState(
     ///
     /// @param updated the new input state to apply
     /// @param input   the existing vanilla Input instance to update
-    public static Input applyToVanillaInput(@NotNull PlayerInputState updated, @NotNull Input input) {
-        if (input.leftImpulse != updated.leftImpulse()) input.leftImpulse = updated.leftImpulse();
-        if (input.forwardImpulse != updated.forwardImpulse()) input.forwardImpulse = updated.forwardImpulse();
-        if (input.up != updated.up()) input.up = updated.up();
-        if (input.down != updated.down()) input.down = updated.down();
-        if (input.left != updated.left()) input.left = updated.left();
-        if (input.right != updated.right()) input.right = updated.right();
-        if (input.jumping != updated.jumping()) input.jumping = updated.jumping();
-        if (input.shiftKeyDown != updated.sneaking()) input.shiftKeyDown = updated.sneaking();
+    public static ClientInput applyToVanillaInput(@NotNull PlayerInputState updated, @NotNull ClientInput input) {
+        ((ClientInputAccessor) input).epicfight$setMoveVector(updated.getMoveVector());
+        Input current = input.keyPresses;
+        input.keyPresses = new Input(updated.up(), updated.down(), updated.left(), updated.right(),
+            updated.jumping(), updated.sneaking(), current.sprint());
         return input;
     }
 

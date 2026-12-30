@@ -64,8 +64,8 @@ public class ClassicMesh extends StaticMesh<ClassicMeshPart> {
 			super(verticies, renderProperties, vanillaPartTracer);
 		}
 		
-		protected static final Vector4f POSITION = new Vector4f();
-		protected static final Vector3f NORMAL = new Vector3f();
+		protected static final Vector4f position = new Vector4f();
+		protected static final Vector3f normal = new Vector3f();
 		
 		@Override
 		public void draw(PoseStack poseStack, VertexConsumer bufferbuilder, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay) {
@@ -83,14 +83,16 @@ public class ClassicMesh extends StaticMesh<ClassicMeshPart> {
 			
 			Matrix4f matrix4f = poseStack.last().pose();
 			Matrix3f matrix3f = poseStack.last().normal();
+            Vector4f position = new Vector4f();
+            Vector3f normal = new Vector3f();
 			
 			for (VertexBuilder vi : this.getVertices()) {
-				getVertexPosition(vi.position, POSITION);
-				getVertexNormal(vi.normal, NORMAL);
-				POSITION.mul(matrix4f);
-				NORMAL.mul(matrix3f);
+				getVertexPosition(vi.position, position);
+				getVertexNormal(vi.normal, normal);
+				position.mul(matrix4f);
+				normal.mul(matrix3f);
 				
-				drawingFunction.draw(bufferbuilder, POSITION.x(), POSITION.y(), POSITION.z(), NORMAL.x(), NORMAL.y(), NORMAL.z(), packedLight, color.x, color.y, color.z, color.w, uvs[vi.uv * 2], uvs[vi.uv * 2 + 1], overlay);
+				drawingFunction.draw(bufferbuilder, position.x(), position.y(), position.z(), normal.x(), normal.y(), normal.z(), packedLight, color.x, color.y, color.z, color.w, uvs[vi.uv * 2], uvs[vi.uv * 2 + 1], overlay);
 			}
 			
 			poseStack.popPose();

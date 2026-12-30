@@ -3,8 +3,7 @@ package yesman.epicfight.registry.deferred_shim;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import yesman.epicfight.EpicFight;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +36,7 @@ public class DeferredRegisterShim<T> {
     }
 
     public <I extends T> DeferredHolderShim<T, I> register(String name, Supplier<I> supplier) {
-        DeferredHolderShim<T, I> holder = new DeferredHolderShim<>(registryKey, ResourceLocation.fromNamespaceAndPath(modId, name), supplier);
+        DeferredHolderShim<T, I> holder = new DeferredHolderShim<>(registryKey, Identifier.fromNamespaceAndPath(modId, name), supplier);
         addOrBind(holder);
         return holder;
     }
@@ -50,9 +49,9 @@ public class DeferredRegisterShim<T> {
         return holder;
     }
 
-    /// Overload that accepts a Function<ResourceLocation, I> like NeoForge's DeferredRegister.
-    public <I extends T> DeferredHolderShim<T, I> register(String name, java.util.function.Function<ResourceLocation, I> factory) {
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(modId, name);
+    /// Overload that accepts a Function<Identifier, I> like NeoForge's DeferredRegister.
+    public <I extends T> DeferredHolderShim<T, I> register(String name, java.util.function.Function<Identifier, I> factory) {
+        Identifier location = Identifier.fromNamespaceAndPath(modId, name);
         DeferredHolderShim<T, I> holder = new DeferredHolderShim<>(registryKey, location, () -> factory.apply(location));
         addOrBind(holder);
         return holder;
@@ -79,7 +78,7 @@ public class DeferredRegisterShim<T> {
         var registry = getRegistry();
         if (registry == null) {
             org.slf4j.LoggerFactory.getLogger("epicfight")
-                .warn("Registry {} still absent at late bind — skipped {}", registryKey.location(), holder.getId());
+                .warn("Registry {} still absent at late bind — skipped {}", registryKey.identifier(), holder.getId());
             return;
         }
         if (registry instanceof yesman.epicfight.mixin.common.MappedRegistryAccessor accessor
@@ -136,6 +135,6 @@ public class DeferredRegisterShim<T> {
 
     @SuppressWarnings("unchecked")
     private Registry<T> getRegistry() {
-        return (Registry<T>) BuiltInRegistries.REGISTRY.get(registryKey.location());
+        return (Registry<T>) BuiltInRegistries.REGISTRY.getValue(registryKey.identifier());
     }
 }

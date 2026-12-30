@@ -10,16 +10,17 @@ import com.google.gson.JsonObject;
 import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.util.internal.StringUtil;
-import net.minecraft.SharedConstants;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
+import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
@@ -27,15 +28,19 @@ import net.minecraft.client.gui.layouts.FrameLayout;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.FolderRepositorySource;
 import net.minecraft.server.packs.repository.Pack;
@@ -43,9 +48,9 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.validation.DirectoryValidator;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -74,6 +79,7 @@ import yesman.epicfight.api.data.reloader.SkillReloadListener;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.InstantiateInvoker;
 import yesman.epicfight.api.utils.ParseUtil;
+import yesman.epicfight.client.gui.datapack.EditorPackMetadata;
 import yesman.epicfight.client.gui.datapack.widgets.*;
 import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButton;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.HorizontalSizing;
@@ -121,7 +127,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
             return workingPackScreen.getExtraOrBuiltInAnimation(path);
         }
 
-        return AnimationManager.byKey(ResourceLocation.parse(path));
+        return AnimationManager.byKey(Identifier.parse(path));
     }
 
     public static AssetAccessor<? extends SkinnedMesh> getMesh(String path) {
@@ -129,7 +135,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
             return workingPackScreen.getExtraOrBuiltInMesh(path);
         }
 
-        return Meshes.get(ResourceLocation.parse(path));
+        return Meshes.get(Identifier.parse(path));
     }
 
     public static AssetAccessor<? extends Armature> getArmature(String path) {
@@ -137,7 +143,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
             return workingPackScreen.getExtraOrBuiltInArmature(path);
         }
 
-        return Armatures.get(ResourceLocation.parse(path));
+        return Armatures.get(Identifier.parse(path));
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> getWeaponType(String typeName) {
@@ -150,7 +156,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 
     @SuppressWarnings("unchecked")
     public <T extends StaticAnimation> AnimationAccessor<T> getExtraOrBuiltInAnimation(String path) throws ClassCastException {
-        ResourceLocation rl = ResourceLocation.parse(path);
+        Identifier rl = Identifier.parse(path);
 
         if (userAnimations.containsKey(rl)) {
             return (AnimationAccessor<T>)userAnimations.get(rl).getValue();
@@ -160,7 +166,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
     }
 
     public AssetAccessor<? extends SkinnedMesh> getExtraOrBuiltInMesh(String path) {
-        ResourceLocation rl = ResourceLocation.parse(path);
+        Identifier rl = Identifier.parse(path);
 
         if (workingPackScreen != null && workingPackScreen.userMeshes.containsKey(rl)) {
             return workingPackScreen.userMeshes.get(rl);
@@ -170,7 +176,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
     }
 
     public AssetAccessor<? extends Armature> getExtraOrBuiltInArmature(String path) {
-        ResourceLocation rl = ResourceLocation.parse(path);
+        Identifier rl = Identifier.parse(path);
 
         if (workingPackScreen != null && workingPackScreen.userArmatures.containsKey(rl)) {
             return workingPackScreen.userArmatures.get(rl);
@@ -180,7 +186,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
     }
 
     public Function<Item, ? extends CapabilityItem.Builder<?>> getExtraOrBuiltInWeaponType(String typeName) {
-        ResourceLocation typeId = ResourceLocation.parse(typeName);
+        Identifier typeId = Identifier.parse(typeName);
 
         if (userWeaponTypes.containsKey(typeId)) {
             return userWeaponTypes.get(typeId);
@@ -189,8 +195,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
         return WeaponTypeReloadListener.get(typeName);
     }
 	
-	public static Set<Map.Entry<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>>> getSerializableWeaponTypes() {
-		return workingPackScreen.weaponTypeTab.packList.stream().reduce(Sets.<Map.Entry<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>>>newHashSet(), (set, entry) -> {
+	public static Set<Map.Entry<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>>> getSerializableWeaponTypes() {
+		return workingPackScreen.weaponTypeTab.packList.stream().reduce(Sets.<Map.Entry<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>>>newHashSet(), (set, entry) -> {
 			try {
 				WeaponCapability.Builder builder = WeaponTypeReloadListener.deserializeWeaponCapabilityBuilder(entry.getKey(), entry.getValue(), workingPackScreen);
 				Function<Item, ? extends CapabilityItem.Builder<?>> provider = (itemstack) -> builder;
@@ -222,10 +228,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	private final DatapackEditScreen.MobCapabilityTab mobCapabilityTab;
     private final SideNavigationBarOpener sideNavigationBarOpener;
 
-	private final Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> userAnimations = Maps.newLinkedHashMap();
-	private final Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> userMeshes = Maps.newLinkedHashMap();
-	private final Map<ResourceLocation, AssetAccessor<? extends Armature>> userArmatures = Maps.newLinkedHashMap();
-	private final Map<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>> userWeaponTypes = Maps.newLinkedHashMap();
+	private final Map<Identifier, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> userAnimations = Maps.newLinkedHashMap();
+	private final Map<Identifier, AssetAccessor<? extends SkinnedMesh>> userMeshes = Maps.newLinkedHashMap();
+	private final Map<Identifier, AssetAccessor<? extends Armature>> userArmatures = Maps.newLinkedHashMap();
+	private final Map<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>> userWeaponTypes = Maps.newLinkedHashMap();
 	
 	private final TabManager tabManager = new TabManager(this::addRenderableWidget, (p_267853_) -> {
 		this.removeWidget(p_267853_);
@@ -250,8 +256,6 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		super(Component.translatable(LangKeys.GUI_TITLE_DATAPACK_EDITOR));
 
 		this.parentScreen = parentScreen;
-		this.minecraft = parentScreen == null ? Minecraft.getInstance() : Minecraft.getInstance();
-		this.font = this.minecraft.font;
 		
 		this.weaponTypeTab = new DatapackEditScreen.WeaponTypeTab();
 		this.itemCapabilityTab = new DatapackEditScreen.ItemCapabilityTab();
@@ -265,95 +269,83 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	}
 
 	public boolean importDataPack(Path path) {
-		FolderRepositorySource.FolderPackDetector packDetector = new FolderRepositorySource.FolderPackDetector(new DirectoryValidator(path$2 -> true));
-		Pack.ResourcesSupplier pack$resourcessupplier = null;
 		try {
-			pack$resourcessupplier = packDetector.detectPackResources(path, new ArrayList<> ());
-		} catch (IOException e) {
-			this.minecraft.setScreen(new MessageScreen<>("Invalid datapack", e.getMessage(), this, (button2) -> this.minecraft.setScreen(this), 160, 60));
-		}
-		
-		if (pack$resourcessupplier != null) {
-			String s = path.getFileName().toString();
-			PackLocationInfo packlocationinfo = new PackLocationInfo("file/" + s, Component.literal(s), PackSource.WORLD, Optional.empty());
-            Pack pack = Pack.readMetaAndCreate(packlocationinfo, pack$resourcessupplier, PackType.SERVER_DATA, null);
-            
-			PackResources packResources = pack.open();
-			
-			this.importUserData(packResources);
-			this.weaponTypeTab.importEntries(packResources);
-			this.itemCapabilityTab.importEntries(packResources);
-			this.mobCapabilityTab.importEntries(packResources);
-			
-			packResources.close();
-			
+			var detector = new FolderRepositorySource.FolderPackDetector(this.minecraft.directoryValidator());
+			var supplier = detector.detectPackResources(path);
+			if (supplier == null) {
+				throw new IOException("No pack metadata was found in " + path.getFileName());
+			}
+			String name = path.getFileName().toString();
+			var location = new PackLocationInfo("file/" + name, Component.literal(name), PackSource.WORLD, Optional.empty());
+			var selection = new PackSelectionConfig(false, Pack.Position.TOP, false);
+			Pack pack = Pack.readMetaAndCreate(location, supplier, PackType.SERVER_DATA, selection);
+			if (pack == null) {
+				throw new IOException("Minecraft could not read the pack metadata in " + name);
+			}
+
+			// FolderPackDetector opens one resource view, with any applicable overlays already combined.
+			try (var contents = pack.open(); var resources = contents.findFirst().orElseThrow()) {
+				this.importUserData(resources);
+				this.weaponTypeTab.importEntries(resources);
+				this.itemCapabilityTab.importEntries(resources);
+				this.mobCapabilityTab.importEntries(resources);
+			}
 			return true;
-		} else {
-			this.minecraft.setScreen(new MessageScreen<>("Invalid datapack", "", this, (button2) -> this.minecraft.setScreen(this), 160, 60));
+		} catch (Exception exception) {
+			EpicFight.LOGGER.error("Failed to import pack {}", path, exception);
+			this.minecraft.gui.setScreen(new MessageScreen<>("Invalid datapack", exception.getMessage(), this,
+				button -> this.minecraft.gui.setScreen(this), 240, 60).autoCalculateHeight());
 			return false;
 		}
 	}
 	
 	public boolean exportDataPack(String packName) {
-		ZipOutputStream out = null;
-		File zipFile = null;
-		
+		Path incompleteZip = null;
 		try {
-			File resourcePackDirectory = Minecraft.getInstance().getResourcePackDirectory().toFile();
-			zipFile = new File(resourcePackDirectory, packName + ".zip");
-			
-			int duplicateCount = 1;
-			
-			while (zipFile.exists()) {
-				zipFile = new File(resourcePackDirectory, packName + String.format(" (%d).zip", duplicateCount));
-				duplicateCount++;
+			Path packDirectory = this.minecraft.getResourcePackDirectory();
+			Files.createDirectories(packDirectory);
+			String name = packName.strip();
+			if (name.isEmpty() || name.contains("/") || name.contains("\\") || name.contains(":")) {
+				throw new IOException("Enter a pack name without directory separators");
 			}
-			
-			out = new ZipOutputStream(new FileOutputStream(zipFile));
-			
-			this.weaponTypeTab.exportEntries(out);
-			this.itemCapabilityTab.exportEntries(out);
-			this.mobCapabilityTab.exportEntries(out);
-			this.exportUserData(out);
-			
-			ZipEntry zipEntry = new ZipEntry("pack.mcmeta");
-			Gson gson = new GsonBuilder().setPrettyPrinting().create();
-			JsonObject root = new JsonObject();
-			JsonObject pack = new JsonObject();
-			int datapackVersion = SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA);
-			int resourcepackVersion = SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES);
-			
-			if (datapackVersion != resourcepackVersion) {
-				EpicFight.LOGGER.warn(new StringBuilder("Pack version is not matching in ").append(SharedConstants.getCurrentVersion().getId()).toString());
+
+			incompleteZip = Files.createTempFile(packDirectory, ".epicfight-export-", ".tmp");
+			try (var output = new ZipOutputStream(Files.newOutputStream(incompleteZip))) {
+				this.weaponTypeTab.exportEntries(output);
+				this.itemCapabilityTab.exportEntries(output);
+				this.mobCapabilityTab.exportEntries(output);
+				this.exportUserData(output);
+				var gson = new GsonBuilder().setPrettyPrinting().create();
+				output.putNextEntry(new ZipEntry("pack.mcmeta"));
+				output.write(gson.toJson(EditorPackMetadata.create(name)).getBytes(StandardCharsets.UTF_8));
+				output.closeEntry();
 			}
-			
-			pack.addProperty("description", packName);
-			pack.addProperty("pack_format", datapackVersion);
-			root.add("pack", pack);
-			out.putNextEntry(zipEntry);
-			out.write(gson.toJson(root).getBytes());
-			out.closeEntry();
-			out.close();
-			
-			Util.getPlatform().openFile(resourcePackDirectory);
-			
-			return true;
-		} catch (Exception e) {
-			this.minecraft.setScreen(new MessageScreen<>("Failed to export datapack", e.getMessage(), this, (button2) -> this.minecraft.setScreen(this), 400, 110).autoCalculateHeight());
-			e.printStackTrace();
-			
-			try {
-				if (out != null) {
-					out.close();
+
+			for (int duplicate = 0; ; duplicate++) {
+				String suffix = duplicate == 0 ? "" : " (" + duplicate + ")";
+				Path zip = packDirectory.resolve(name + suffix + ".zip");
+				try {
+					Files.move(incompleteZip, zip);
+					break;
+				} catch (java.nio.file.FileAlreadyExistsException alreadyExists) {
+					// Leave the existing pack intact and try the next filename.
 				}
-			} catch (IOException e1) {
-				e1.printStackTrace();
 			}
-			
-			zipFile.delete();
-			
+		} catch (Exception exception) {
+			EpicFight.LOGGER.error("Failed to export pack {}", packName, exception);
+			if (incompleteZip != null) {
+				try {
+					Files.deleteIfExists(incompleteZip);
+				} catch (IOException cleanupError) {
+					EpicFight.LOGGER.warn("Could not clean up incomplete pack {}", incompleteZip, cleanupError);
+				}
+			}
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed to export datapack", exception.getMessage(), this,
+				button -> this.minecraft.gui.setScreen(this), 400, 110).autoCalculateHeight());
 			return false;
 		}
+		Blaze3D.openPath(this.minecraft.getResourcePackDirectory());
+		return true;
 	}
 	
 	@Override
@@ -365,7 +357,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		}
 		
 		if (isJsonFiles) {
-			this.minecraft.setScreen(new MessageScreen<>("", "Enter the mod id", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Enter the mod id", this,
 					(modid) -> {
 						StringBuilder sb = new StringBuilder();
 						boolean hasException = false;
@@ -373,7 +365,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						for (Path path : filePath) {
 							try {
 								InputStream stream = Files.newInputStream(path);
-								ResourceLocation registryName = ResourceLocation.fromNamespaceAndPath(modid, path.getFileName().toString().replaceAll(".json", ""));
+								Identifier registryName = Identifier.fromNamespaceAndPath(modid, path.getFileName().toString().replaceAll(".json", ""));
 								
 								if (this.tabManager.getCurrentTab() == this.weaponTypeTab) {
 									this.weaponTypeTab.importJson(registryName, stream);
@@ -390,30 +382,30 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						}
 						
 						if (hasException) {
-							this.minecraft.setScreen(new MessageScreen<>("Failed to import these items", sb.toString(), this, (button2) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+							this.minecraft.gui.setScreen(new MessageScreen<>("Failed to import these items", sb.toString(), this, (button2) -> this.minecraft.gui.setScreen(this), 300, 70).autoCalculateHeight());
 						} else {
-							this.minecraft.setScreen(this);
+							this.minecraft.gui.setScreen(this);
 						}
 					},
-					(button) -> this.minecraft.setScreen(this),
+					(button) -> this.minecraft.gui.setScreen(this),
 					new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.input"), null, null), 120, 80));
 		} else {
 			if (filePath.size() > 1) {
-				this.minecraft.setScreen(new MessageScreen<>("", "Please drop only one file", this, (button) -> this.minecraft.setScreen(this), 160, 50));
+				this.minecraft.gui.setScreen(new MessageScreen<>("", "Please drop only one file", this, (button) -> this.minecraft.gui.setScreen(this), 160, 50));
 			}
 			
 			Path path = filePath.get(0);
 			
 			if (this.weaponTypeTab.packList.size() > 0 || this.itemCapabilityTab.packList.size() > 0 || this.mobCapabilityTab.packList.size() > 0) {
-				this.minecraft.setScreen(new MessageScreen<>("", "The current entries will be removed if you import the new data pack. Do you want to proceed?", this,
+				this.minecraft.gui.setScreen(new MessageScreen<>("", "The current entries will be removed if you import the new data pack. Do you want to proceed?", this,
 															(button) -> {
 																DatapackEditScreen newScreen = new DatapackEditScreen(this.parentScreen);
 																workingPackScreen = newScreen;
 																
 																if (newScreen.importDataPack(path)) {
-																	this.minecraft.setScreen(newScreen);
+																	this.minecraft.gui.setScreen(newScreen);
 																}
-															}, (button) -> this.minecraft.setScreen(this), 200, 90));
+															}, (button) -> this.minecraft.gui.setScreen(this), 200, 90));
 			} else {
 				workingPackScreen = this;
 				this.importDataPack(path);
@@ -423,17 +415,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	
 	@Override
 	protected void init() {
-		// Enable stencil buffer to render a grid inside the area
-		// Note: RenderTarget.enableStencil() is a NeoForge-only method and not available in vanilla 1.21.1.
-		// The stencil buffer may not be explicitly enabled on Fabric, but grid rendering still works
-		// because the default framebuffer may already have stencil bits allocated.
-		Minecraft.getInstance().getMainRenderTarget();
-
         if (this.tabNavigationBar != null) this.removeWidget(this.tabNavigationBar);
         if (this.bottomButtons != null) this.bottomButtons.visitWidgets(this::removeWidget);
         if (this.sideNavigationBarOpener != null) this.removeWidget(this.sideNavigationBarOpener);
 
-		this.tabNavigationBar = TabNavigationBar.builder(this.tabManager, this.width).addTabs(this.weaponTypeTab, this.itemCapabilityTab, this.mobCapabilityTab).build();
+		this.tabNavigationBar = MenuTabBar.builder(this.tabManager, this.width)
+			.addTab(this.weaponTypeTab.tabTitle, this.weaponTypeTab)
+			.addTab(this.itemCapabilityTab.tabTitle, this.itemCapabilityTab)
+			.addTab(this.mobCapabilityTab.tabTitle, this.mobCapabilityTab).build();
 		this.tabNavigationBar.selectTab(0, false);
 		
 	    this.addRenderableWidget(this.tabNavigationBar);
@@ -447,12 +436,12 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.mobCapabilityTab.validateBeforeExport();
 			} catch (Exception e) {
 				e.printStackTrace();
-				this.minecraft.setScreen(new MessageScreen<>("", e.getMessage(), this, (button2) -> this.minecraft.setScreen(this.createExportScreen()),
-															(button3) -> this.minecraft.setScreen(this), 400, 110).autoCalculateHeight().withOkTitle(Component.translatable("datapack_edit.export_with_exceptions")));
+				this.minecraft.gui.setScreen(new MessageScreen<>("", e.getMessage(), this, (button2) -> this.minecraft.gui.setScreen(this.createExportScreen()),
+															(button3) -> this.minecraft.gui.setScreen(this), 400, 110).autoCalculateHeight().withOkTitle(Component.translatable("datapack_edit.export_with_exceptions")));
 				return;
 			}
 			
-			this.minecraft.setScreen(this.createExportScreen());
+			this.minecraft.gui.setScreen(this.createExportScreen());
 		}).build());
 		
 		gridlayout$rowhelper.addChild(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
@@ -466,17 +455,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		this.repositionElements();
 
-		if (!this.initialized && workingPackScreen != null && workingPackScreen != this && this.minecraft.screen == this) {
+		if (!this.initialized && workingPackScreen != null && workingPackScreen != this && this.minecraft.gui.screen() == this) {
 			this.initialized = true;
 			
-			this.minecraft.setScreen(new MessageScreen<>("", "Would you like to load the previous pack?", this, (button) -> {
-				this.minecraft.setScreen(workingPackScreen);
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Would you like to load the previous pack?", this, (button) -> {
+				this.minecraft.gui.setScreen(workingPackScreen);
 			}, (button) -> {
-				if (workingPackScreen != null) {
-					workingPackScreen.destroyUserData();
-				}
-				
-				this.minecraft.setScreen(this);
+				this.minecraft.gui.setScreen(this);
 				workingPackScreen = this;
 			}, 180, 70));
 		}
@@ -488,7 +473,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	public void repositionElements() {
 		if (this.tabNavigationBar != null && this.bottomButtons != null) {
 			this.tabNavigationBar.setWidth(this.width);
-			this.tabNavigationBar.arrangeElements();
+			this.tabNavigationBar.arrangeElements(this.width);
 			this.bottomButtons.arrangeElements();
 			FrameLayout.centerInRectangle(this.bottomButtons, 0, this.height - 36, this.width, 36);
 			int i = this.tabNavigationBar.getRectangle().bottom();
@@ -516,38 +501,29 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		this.weaponTypeTab.modelPreviewer.onDestroy();
 		this.itemCapabilityTab.modelPreviewer.onDestroy();
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 	}
 	
 	@Override
-	public boolean mouseClicked(double x, double y, int button) {
-		if (this.getFocused() != null && this.getFocused().mouseClicked(x, y, button)) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		var focused = this.getFocused();
+		if (focused != null && focused.isMouseOver(event.x(), event.y()) && focused.mouseClicked(event, doubleClick)) {
 			return true;
 		}
-		
-		return super.mouseClicked(x, y, button);
+		return super.mouseClicked(event, doubleClick);
 	}
-	
+
 	@Override
-	public boolean keyPressed(int keycode, int p_100876_, int p_100877_) {
-		if (this.tabNavigationBar.keyPressed(keycode)) {
-			return true;
-		} else if (super.keyPressed(keycode, p_100876_, p_100877_)) {
-			return true;
-		} else if (keycode != 257 && keycode != 335) {
-			return false;
-		} else {
-			return true;
-		}
+	public boolean keyPressed(KeyEvent event) {
+		return this.tabNavigationBar.keyPressed(event) || super.keyPressed(event)
+			|| event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER;
 	}
-	
+
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		return this.getChildAt(mouseX, mouseY).filter((listener) -> {
-			return listener.mouseDragged(mouseX, mouseY, button, dx, dy);
-		}).isPresent();
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		return this.getChildAt(event.x(), event.y()).filter(listener -> listener.mouseDragged(event, dx, dy)).isPresent();
 	}
-	
+
 	@Override
 	public void setFocused(@Nullable GuiEventListener target) {
 		if (this.getFocused() == target) {
@@ -558,17 +534,18 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-		guiGraphics.blit(Screen.FOOTER_SEPARATOR, 0, Mth.roundToward(this.height - 36 - 2, 2), 0.0F, 0.0F, this.width, 2, 32, 2);
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+	    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+	    float partialTick = guiGraphics.partialTicks();
+		guiGraphics.blit(GuiPipeline.TEXTURED, Screen.FOOTER_SEPARATOR, 0, Mth.roundToward(this.height - 36 - 2, 2), 0.0F, 0.0F, this.width, 2, 32, 2);
+		super.extractRenderState(guiGraphics);
 	}
 	
 	private <T> MessageScreen<T> createExportScreen() {
 		return new MessageScreen<>("", "Enter the pack title", this, null, 180, 70) {
 			@Override
 			protected void init() {
-				this.parentScreen.init(this.minecraft, this.width, this.height);
+				this.parentScreen.init(this.width, this.height);
 				int height = this.messageBoxHeight / 2;
 				
 				final EditBox titleEditBox = new EditBox(this.font, this.width / 2 - 72, this.height / 2 - 6, 144, 16, Component.literal("pack_title_input_box"));
@@ -576,10 +553,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.addRenderableWidget(titleEditBox);
 				this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button$2) -> {
 					if (DatapackEditScreen.this.exportDataPack(titleEditBox.getValue())) {
-						DatapackEditScreen.this.minecraft.setScreen(DatapackEditScreen.this);
+						DatapackEditScreen.this.minecraft.gui.setScreen(DatapackEditScreen.this);
 					}
 				}).bounds(this.width / 2 - 56, this.height / 2 + height - 20, 55, 16).build());
-				this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button$2) -> this.minecraft.setScreen(DatapackEditScreen.this)).bounds(this.width / 2 + 1, this.height / 2 + height - 20, 55, 16).build());
+				this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button$2) -> this.minecraft.gui.setScreen(DatapackEditScreen.this)).bounds(this.width / 2 + 1, this.height / 2 + height - 20, 55, 16).build());
 			}
 		};
 	}
@@ -591,7 +568,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					JsonReader jsonReader = new JsonReader(new InputStreamReader(stream.get(), StandardCharsets.UTF_8));
 					jsonReader.setLenient(true);
 					JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
-					ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll("animmodels/", "").replaceAll(".json", ""));
+					Identifier rl = Identifier.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll("animmodels/", "").replaceAll(".json", ""));
 					JsonAssetLoader modelLoader = new JsonAssetLoader(jsonObject, resourceLocation);
 					SkinnedMesh mesh = null;
 					Armature armature = null;
@@ -626,8 +603,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					jsonReader.setLenient(true);
 					
 					JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
-					ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll("animmodels/animations/", "").replaceAll(".json", ""));
-					ResourceLocation datapath = AnimationManager.getSubAnimationFileLocation(resourceLocation, AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY);
+					Identifier rl = Identifier.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll("animmodels/animations/", "").replaceAll(".json", ""));
+					Identifier datapath = AnimationManager.getSubAnimationFileLocation(resourceLocation, AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY);
 					IoSupplier<InputStream> streamSupplier = packResources.getResource(PackType.CLIENT_RESOURCES, datapath);
 					JsonElement constructorElement = jsonObject.getAsJsonObject().get("constructor");
 					
@@ -681,13 +658,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 	}
 	
 	private void exportUserData(ZipOutputStream out) throws Exception {
-		Map<ResourceLocation, JsonObject> models = Maps.newHashMap();
+		Map<Identifier, JsonObject> models = Maps.newHashMap();
 		
-		for (Map.Entry<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> entry : this.userMeshes.entrySet()) {
+		for (Map.Entry<Identifier, AssetAccessor<? extends SkinnedMesh>> entry : this.userMeshes.entrySet()) {
 			models.put(entry.getKey(), entry.getValue().get().toJsonObject());
 		}
 		
-		for (Map.Entry<ResourceLocation, AssetAccessor<? extends Armature>> entry : this.userArmatures.entrySet()) {
+		for (Map.Entry<Identifier, AssetAccessor<? extends Armature>> entry : this.userArmatures.entrySet()) {
 			String exportPath = String.format("data/%s/animmodels/%s.json", entry.getKey().getNamespace(), entry.getKey().getPath());
 			ZipEntry zipEntry = new ZipEntry(exportPath);
 			Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -704,7 +681,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
-		for (Map.Entry<ResourceLocation, JsonObject> entry : models.entrySet()) {
+		for (Map.Entry<Identifier, JsonObject> entry : models.entrySet()) {
 			String exportPath = String.format("assets/%s/animmodels/%s.json", entry.getKey().getNamespace(), entry.getKey().getPath());
 			ZipEntry zipEntry = new ZipEntry(exportPath);
 			Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -714,9 +691,9 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			out.closeEntry();
 		}
 		
-		for (Map.Entry<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> entry : this.userAnimations.entrySet()) {
+		for (Map.Entry<Identifier, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> entry : this.userAnimations.entrySet()) {
 			String exportPath = String.format("assets/%s/animmodels/animations/%s.json", entry.getKey().getNamespace(), entry.getKey().getPath());
-			ResourceLocation clientData = AnimationManager.getSubAnimationFileLocation(ResourceLocation.fromNamespaceAndPath(entry.getKey().getNamespace(), exportPath), AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY);
+			Identifier clientData = AnimationManager.getSubAnimationFileLocation(Identifier.fromNamespaceAndPath(entry.getKey().getNamespace(), exportPath), AnimationSubFileReader.SUBFILE_CLIENT_PROPERTY);
 			ZipEntry asResource = new ZipEntry(exportPath);
 			ZipEntry asResourceClientData = new ZipEntry(clientData.getPath());
 			ZipEntry asData = new ZipEntry(String.format("data/%s/animmodels/animations/%s.json", entry.getKey().getNamespace(), entry.getKey().getPath()));
@@ -746,21 +723,15 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		}
 	}
 	
-	public void destroyUserData() {
-		this.userMeshes.values().forEach((accessor) -> {
-			accessor.get().destroy();
-		});
-	}
-	
-	public Map<ResourceLocation, AssetAccessor<? extends SkinnedMesh>> getUserMeshes() {
+	public Map<Identifier, AssetAccessor<? extends SkinnedMesh>> getUserMeshes() {
 		return this.userMeshes;
 	}
 	
-	public Map<ResourceLocation, AssetAccessor<? extends Armature>> getUserArmatures() {
+	public Map<Identifier, AssetAccessor<? extends Armature>> getUserArmatures() {
 		return this.userArmatures;
 	}
 	
-	public Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> getUserAniamtions() {
+	public Map<Identifier, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> getUserAniamtions() {
 		return this.userAnimations;
 	}
 	
@@ -768,16 +739,17 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		protected Grid packListGrid;
 		protected InputComponentList<CompoundTag> inputComponentsList;
 		protected final Registry<T> registry;
-		protected final Set<ResourceLocation> namesSet = Sets.newHashSet();
-		protected final List<PackEntry<ResourceLocation, CompoundTag>> packList = Lists.newLinkedList();
+		protected final Set<Identifier> namesSet = Sets.newHashSet();
+		protected final List<PackEntry<Identifier, CompoundTag>> packList = Lists.newLinkedList();
 		protected final String directory;
+		final Component tabTitle;
 		
 		public DatapackTab(Component title, String directory, @Nullable Registry<T> registry) {
 			this(title, directory, registry, (item) -> true);
 		}
 		
 		public DatapackTab(Component title, String directory, @Nullable Registry<T> registry, Predicate<T> filter) {
-			super(title);
+			this.tabTitle = title;
 			
 			this.directory = directory;
 			
@@ -791,14 +763,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 									.rowpositionChanged(this::packGridRowpositionChanged)
 									.addColumn(Grid.editbox("pack_item")
 													.editWidgetCreated((editbox) -> editbox.setFilter(ParseUtil::canParseToResourceLocation))
-													.valueChanged((event) -> this.packList.get(event.rowposition).setPackKey(ResourceLocation.parse(event.postValue)))
+													.valueChanged((event) -> this.packList.get(event.rowposition).setPackKey(Identifier.parse(event.postValue)))
 									.defaultVal(EpicFightMod.prefix("")).editable(registry == null ? true : false).width(180))
 									.pressAdd((grid, button) -> {
 										if (registry != null) {
-											DatapackEditScreen.this.minecraft.setScreen(new SelectFromRegistryScreen<>(DatapackEditScreen.this, registry, (registryName, selItem) -> {
+											DatapackEditScreen.this.minecraft.gui.setScreen(new SelectFromRegistryScreen<>(DatapackEditScreen.this, registry, (registryName, selItem) -> {
 												grid.setValueChangeEnabled(false);
 												int rowposition = grid.addRowWithDefaultValues("pack_item", registryName);
-												this.packList.add(rowposition, PackEntry.of(ResourceLocation.parse(registryName), CompoundTag::new));
+												this.packList.add(rowposition, PackEntry.of(Identifier.parse(registryName), CompoundTag::new));
 												grid.setGridFocus(rowposition, "pack_item");
 												grid.setValueChangeEnabled(true);
 											}, (registryName, selItem) -> {}, filter));
@@ -857,7 +829,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		public abstract void exportEntries(ZipOutputStream out) throws Exception;
 	}
 	
-	class WeaponTypeTab extends DatapackTab<ResourceLocation> {
+	class WeaponTypeTab extends DatapackTab<Identifier> {
 		private final ModelPreviewer modelPreviewer;
 		
 		public WeaponTypeTab() {
@@ -897,26 +869,26 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					Grid.PackImporter packImporter = new Grid.PackImporter();
 					
-					for (String key : tag.getCompound("innate_skills").getAllKeys()) {
+					for (String key : tag.getCompoundOrEmpty("innate_skills").keySet()) {
 						packImporter.newRow();
 						packImporter.newValue("style", Style.ENUM_MANAGER.get(key));
-						packImporter.newValue("skill", SkillReloadListener.getSkill(tag.getCompound("innate_skills").getString(key)));
+						packImporter.newValue("skill", SkillReloadListener.getSkill(tag.getCompoundOrEmpty("innate_skills").getStringOr(key, "")));
 					}
 					
 					this.setDataBindingComponenets(new Object[] {
-						WeaponCategory.ENUM_MANAGER.get(tag.getString("category")),
-						BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(tag.getString("hit_particle"))),
-						BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("hit_sound"))),
-						BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("swing_sound"))),
-						tag.contains("usable_in_offhand") ? tag.getBoolean("usable_in_offhand") : true,
+						WeaponCategory.ENUM_MANAGER.get(tag.getStringOr("category", "")),
+						BuiltInRegistries.PARTICLE_TYPE.get(Identifier.parse(tag.getStringOr("hit_particle", ""))),
+						BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("hit_sound", ""))),
+						BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("swing_sound", ""))),
+						tag.contains("usable_in_offhand") ? tag.getBooleanOr("usable_in_offhand", false) : true,
 						null,
-						ParseUtil.nullOrToString(colliderTag.get("number"), Tag::getAsString),
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
+						ParseUtil.nullOrToString(colliderTag.get("number"), ParseUtil::tagText),
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
 						packImporter
 					});
 				}
@@ -981,7 +953,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				
 				if (comp.contains("collider")) {
 					try {
-						collider = ColliderPreset.deserializeSimpleCollider(comp.getCompound("collider"));
+						collider = ColliderPreset.deserializeSimpleCollider(comp.getCompoundOrEmpty("collider"));
 					} catch (IllegalArgumentException e) {
 					}
 				}
@@ -1003,7 +975,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderCenterX.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("center", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "center", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : ParseUtil.parseOrGet(input, Double::valueOf, 0.0D);
 				centerVec.remove(0);
@@ -1014,7 +986,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderCenterY.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("center", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "center", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : ParseUtil.parseOrGet(input, Double::valueOf, 0.0D);
 				centerVec.remove(1);
@@ -1025,7 +997,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderCenterZ.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("center", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "center", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : ParseUtil.parseOrGet(input, Double::valueOf, 0.0D);
 				centerVec.remove(2);
@@ -1036,7 +1008,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderSizeX.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("size", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "size", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : Double.valueOf(input);
 				centerVec.remove(0);
@@ -1047,7 +1019,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderSizeY.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("size", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "size", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : Double.valueOf(input);
 				centerVec.remove(1);
@@ -1058,7 +1030,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			colliderSizeZ.setResponder((input) -> {
 				CompoundTag collider = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
-				ListTag centerVec = collider.getList("size", Tag.TAG_DOUBLE);
+				ListTag centerVec = ParseUtil.getTypedList(collider, "size", Tag.TAG_DOUBLE);
 				
 				double i = StringUtil.isNullOrEmpty(input) ? 0 : Double.valueOf(input);
 				centerVec.remove(2);
@@ -1083,17 +1055,17 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																									CompoundTag colliderTag = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
 																									pair.getSecond().serialize(colliderTag);
 																									
-																									colliderCount.setValue(String.valueOf(colliderTag.getInt("number")));
+																									colliderCount.setValue(String.valueOf(colliderTag.getIntOr("number", 0)));
 																									
-																									ListTag centerVec = colliderTag.getList("center", Tag.TAG_DOUBLE);
-																									colliderCenterX.setValue(String.valueOf(centerVec.getDouble(0)));
-																									colliderCenterY.setValue(String.valueOf(centerVec.getDouble(1)));
-																									colliderCenterZ.setValue(String.valueOf(centerVec.getDouble(2)));
+																									ListTag centerVec = ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE);
+																									colliderCenterX.setValue(String.valueOf(centerVec.getDoubleOr(0, 0)));
+																									colliderCenterY.setValue(String.valueOf(centerVec.getDoubleOr(1, 0)));
+																									colliderCenterZ.setValue(String.valueOf(centerVec.getDoubleOr(2, 0)));
 																									
-																									ListTag sizeVec = colliderTag.getList("size", Tag.TAG_DOUBLE);
-																									colliderSizeX.setValue(String.valueOf(sizeVec.getDouble(0)));
-																									colliderSizeY.setValue(String.valueOf(sizeVec.getDouble(1)));
-																									colliderSizeZ.setValue(String.valueOf(sizeVec.getDouble(2)));
+																									ListTag sizeVec = ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE);
+																									colliderSizeX.setValue(String.valueOf(sizeVec.getDoubleOr(0, 0)));
+																									colliderSizeY.setValue(String.valueOf(sizeVec.getDoubleOr(1, 0)));
+																									colliderSizeZ.setValue(String.valueOf(sizeVec.getDoubleOr(2, 0)));
 																								} else {
 																									if (this.packList.get(this.packListGrid.getRowposition()).getValue().contains("collider")) {
 																										colliderCount.setValue("");
@@ -1198,7 +1170,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			
 			try {
 				CompoundTag tag = this.packList.get(rowposition).getValue();
-				Collider collider = ColliderPreset.deserializeSimpleCollider(tag.getCompound("collider"));
+				Collider collider = ColliderPreset.deserializeSimpleCollider(tag.getCompoundOrEmpty("collider"));
 				this.modelPreviewer.setCollider(collider);
 			} catch (IllegalArgumentException e) {
 				this.modelPreviewer.setCollider(null);
@@ -1207,7 +1179,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void validateBeforeExport() {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
 				try {
 					WeaponTypeReloadListener.deserializeWeaponCapabilityBuilder(packEntry.getKey(), packEntry.getValue(), DatapackEditScreen.this);
 				} catch (Exception e) {
@@ -1222,7 +1194,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			packResources.getNamespaces(PackType.SERVER_DATA).stream().distinct().forEach((namespace) -> {
 				packResources.listResources(PackType.SERVER_DATA, namespace, this.directory, (resourceLocation, streamSupplier) -> {
 					try {
-						ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(this.directory + "/", "").replaceAll(".json", ""));
+						Identifier rl = Identifier.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(this.directory + "/", "").replaceAll(".json", ""));
 						this.importJson(rl, streamSupplier.get());
 					} catch (Exception e) {
 						EpicFight.LOGGER.info("Failed to import " + resourceLocation + ": " + e.getMessage());
@@ -1232,13 +1204,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
-		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
+		public void importJson(Identifier registryName, InputStream inputStream) throws Exception {
 			JsonReader jsonReader = new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
 			
 			try {
 				jsonReader.setLenient(true);
 				JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
-				CompoundTag compTag = TagParser.parseTag(jsonObject.toString());
+				CompoundTag compTag = TagParser.parseCompoundFully(jsonObject.toString());
 				
 				try {
 					WeaponCapability.Builder builder = WeaponTypeReloadListener.deserializeWeaponCapabilityBuilder(registryName, compTag, DatapackEditScreen.this);
@@ -1264,7 +1236,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void exportEntries(ZipOutputStream out) throws Exception {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
 				try {
 					ZipEntry zipEntry = new ZipEntry(String.format("data/%s/" + this.directory + "/%s.json", packEntry.getKey().getNamespace(), packEntry.getKey().getPath()));
 					Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -1322,28 +1294,28 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					this.inputComponentsList.setDataBindingComponenets(new Object[] {
 						itemType,
-						DatapackEditScreen.getWeaponType(tag.getString("type")),
+						DatapackEditScreen.getWeaponType(tag.getStringOr("type", "")),
 						null,
 						ParseUtil.nullParam(colliderTag.get("number")),
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(0), Tag::getAsString)) : "",
-						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(1), Tag::getAsString)) : "",
-						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(2), Tag::getAsString)) : "",
-						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(0), ParseUtil::tagText)) : "",
+						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(1), ParseUtil::tagText)) : "",
+						colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(2), ParseUtil::tagText)) : "",
+						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+						endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
 						ParseUtil.nullParam(trailTag.get("lifetime")),
 						ParseUtil.nullParam(trailTag.get("interpolations")),
-						ParseUtil.nullParam(trailTag.getString("texture_path")),
-						BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(trailTag.getString("particle_type")))
+						ParseUtil.nullParam(trailTag.getStringOr("texture_path", "")),
+						BuiltInRegistries.PARTICLE_TYPE.get(Identifier.parse(trailTag.getStringOr("particle_type", "")))
 					});
 					this.itemTypeCombo._setResponder(this.responder);
 				} else {
@@ -1362,7 +1334,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					ItemType itemType = null;
 					
 					try {
-						itemType = ItemType.valueOf(tag.getString("item_type"));
+						itemType = ItemType.valueOf(tag.getStringOr("item_type", ""));
 					} catch (IllegalArgumentException e) {
 					}
 					
@@ -1383,28 +1355,28 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						
 						this.setDataBindingComponenets(new Object[] {
 							itemType,
-							DatapackEditScreen.getWeaponType(tag.getString("type")),
+							DatapackEditScreen.getWeaponType(tag.getStringOr("type", "")),
 							null,
 							ParseUtil.nullParam(colliderTag.get("number")),
-							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("center", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(0), Tag::getAsString)) : "",
-							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(1), Tag::getAsString)) : "",
-							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(trailTag.getList("color", Tag.TAG_INT).get(2), Tag::getAsString)) : "",
-							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("begin_pos", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
-							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
-							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(trailTag.getList("end_pos", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
+							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+							centerInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+							sizeInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(0), ParseUtil::tagText)) : "",
+							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(1), ParseUtil::tagText)) : "",
+							colorInit ? ParseUtil.nullParam(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "color", Tag.TAG_INT).get(2), ParseUtil::tagText)) : "",
+							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+							beginInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "begin_pos", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
+							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(0), ParseUtil::tagText)) : "",
+							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(1), ParseUtil::tagText)) : "",
+							endInit ? ParseUtil.valueOfOmittingType(ParseUtil.nullOrToString(ParseUtil.getTypedList(trailTag, "end_pos", Tag.TAG_DOUBLE).get(2), ParseUtil::tagText)) : "",
 							ParseUtil.nullParam(trailTag.get("lifetime")),
 							ParseUtil.nullParam(trailTag.get("interpolations")),
-							ParseUtil.nullParam(trailTag.getString("texture_path")),
-							BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(trailTag.getString("particle_type")))
+							ParseUtil.nullParam(trailTag.getStringOr("texture_path", "")),
+							BuiltInRegistries.PARTICLE_TYPE.get(Identifier.parse(trailTag.getStringOr("particle_type", "")))
 						});
 						ItemCapabilityTab.this.itemTypeCombo._setResponder(ItemCapabilityTab.this.responder);
 					} else {
@@ -1446,7 +1418,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																					currentTag.putString("type", pair.getFirst());
 																					
 																					if (pair.getSecond() != null) {
-																						CapabilityItem.Builder<?> builder = pair.getSecond().apply(this.registry.get(this.packList.get(this.packListGrid.getRowposition()).getKey()));
+																						CapabilityItem.Builder<?> builder = pair.getSecond().apply(this.registry.getValue(this.packList.get(this.packListGrid.getRowposition()).getKey()));
 																						
 																						if (builder instanceof WeaponCapability.Builder weaponBuilder) {
 																							this.modelPreviewer.clearAnimations();
@@ -1464,7 +1436,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																							
 																							if (currentTag.contains("collider")) {
 																								try {
-																									ColliderPreset.deserializeSimpleCollider(currentTag.getCompound("collider"));
+																									ColliderPreset.deserializeSimpleCollider(currentTag.getCompoundOrEmpty("collider"));
 																									hasCustomCollider = true;
 																								} catch (IllegalArgumentException e) {
 																								}
@@ -1637,17 +1609,17 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 																										CompoundTag colliderTag = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "collider", new CompoundTag());
 																										pair.getSecond().serialize(colliderTag);
 																										
-																										colliderCount.setValue(String.valueOf(colliderTag.getInt("number")));
+																										colliderCount.setValue(String.valueOf(colliderTag.getIntOr("number", 0)));
 																										
-																										ListTag centerVec = colliderTag.getList("center", Tag.TAG_DOUBLE);
-																										colliderCenterX.setValue(String.valueOf(centerVec.getDouble(0)));
-																										colliderCenterY.setValue(String.valueOf(centerVec.getDouble(1)));
-																										colliderCenterZ.setValue(String.valueOf(centerVec.getDouble(2)));
+																										ListTag centerVec = ParseUtil.getTypedList(colliderTag, "center", Tag.TAG_DOUBLE);
+																										colliderCenterX.setValue(String.valueOf(centerVec.getDoubleOr(0, 0)));
+																										colliderCenterY.setValue(String.valueOf(centerVec.getDoubleOr(1, 0)));
+																										colliderCenterZ.setValue(String.valueOf(centerVec.getDoubleOr(2, 0)));
 																										
-																										ListTag sizeVec = colliderTag.getList("size", Tag.TAG_DOUBLE);
-																										colliderSizeX.setValue(String.valueOf(sizeVec.getDouble(0)));
-																										colliderSizeY.setValue(String.valueOf(sizeVec.getDouble(1)));
-																										colliderSizeZ.setValue(String.valueOf(sizeVec.getDouble(2)));
+																										ListTag sizeVec = ParseUtil.getTypedList(colliderTag, "size", Tag.TAG_DOUBLE);
+																										colliderSizeX.setValue(String.valueOf(sizeVec.getDoubleOr(0, 0)));
+																										colliderSizeY.setValue(String.valueOf(sizeVec.getDoubleOr(1, 0)));
+																										colliderSizeZ.setValue(String.valueOf(sizeVec.getDoubleOr(2, 0)));
 																									} else {
 																										if (this.packList.get(this.packListGrid.getRowposition()).getValue().contains("collider")) {
 																											colliderCount.setValue("");
@@ -1694,7 +1666,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				final ColorPreviewWidget colorWidget = new ColorPreviewWidget(0, 12, 0, 12, HorizontalSizing.LEFT_WIDTH, null, Component.translatable("datapack_edit.item_capability.color"));
 				
 				colorR.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "color", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1711,7 +1683,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				colorG.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "color", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1728,7 +1700,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				colorB.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "color", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1764,7 +1736,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				final ResizableEditBox beginZ = new ResizableEditBox(font, 0, 35, 0, 15, Component.translatable("datapack_edit.item_capability.trail.begin_pos.z"), HorizontalSizing.LEFT_WIDTH, null);
 				
 				beginX.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "begin_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1780,7 +1752,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				beginY.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "begin_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1796,7 +1768,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				beginZ.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "begin_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1830,7 +1802,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				final ResizableEditBox endZ = new ResizableEditBox(font, 0, 35, 0, 15, Component.translatable("datapack_edit.item_capability.trail.end_pos.z"), HorizontalSizing.LEFT_WIDTH, null);
 				
 				endX.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "end_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1847,7 +1819,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				endY.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "end_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1864,7 +1836,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.modelPreviewer.setTrailInfo(trailInfo);
 				});
 				endZ.setResponder((input) -> {
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					ListTag list = ParseUtil.getOrDefaultTag(trailTag, "end_pos", new ListTag());
 					
 					if (list.isEmpty()) {
@@ -1899,7 +1871,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				
 				lifetime.setResponder((input) -> {
 					int i = StringUtil.isNullOrEmpty(input) ? 0 : Integer.valueOf(input);
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					trailTag.put("lifetime", IntTag.valueOf(i));
 					
 					TrailInfo trailInfo = TrailInfo.deserialize(trailTag);
@@ -1910,7 +1882,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				interpolation.setResponder((input) -> {
 					int i = StringUtil.isNullOrEmpty(input) ? 0 : Integer.valueOf(input);
 					
-					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompound("trail");
+					CompoundTag trailTag = this.packList.get(this.packListGrid.getRowposition()).getValue().getCompoundOrEmpty("trail");
 					trailTag.put("interpolations", IntTag.valueOf(i));
 					
 					TrailInfo trailInfo = TrailInfo.deserialize(trailTag);
@@ -1929,7 +1901,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				final ResizableEditBox texturePath = new ResizableEditBox(font, 0, 15, 0, 15, Component.translatable("datapack_edit.item_capability.trail.end_pos.z"), HorizontalSizing.LEFT_RIGHT, null);
 				texturePath.setResponder((input) -> {
 					CompoundTag trailTag = ParseUtil.getOrDefaultTag(this.packList.get(this.packListGrid.getRowposition()).getValue(), "trail", new CompoundTag()); 
-					trailTag.putString("texture_path", ResourceLocation.parse(input).toString());
+					trailTag.putString("texture_path", Identifier.parse(input).toString());
 					
 					TrailInfo trailInfo = TrailInfo.deserialize(trailTag);
 					this.modelPreviewer.setTrailInfo(trailInfo);
@@ -1980,16 +1952,16 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		public void packGridRowpositionChanged(int rowposition, Map<String, Object> values) {
 			CompoundTag tag = this.packList.get(rowposition).getValue();
 			this.inputComponentsList.importTag(tag);
-			ResourceLocation rl = ResourceLocation.parse(ParseUtil.nullParam(values.get("pack_item")));
+			Identifier rl = Identifier.parse(ParseUtil.nullParam(values.get("pack_item")));
 			
 			if (this.registry.containsKey(rl)) {
-				this.modelPreviewer.setItemToRender(this.registry.get(rl));
+				this.modelPreviewer.setItemToRender(this.registry.getValue(rl));
 			}
 			
-			Function<Item, ? extends CapabilityItem.Builder<?>> builderProvider = DatapackEditScreen.getWeaponType(tag.getString("type"));
+			Function<Item, ? extends CapabilityItem.Builder<?>> builderProvider = DatapackEditScreen.getWeaponType(tag.getStringOr("type", ""));
 			
 			if (builderProvider != null) {
-				CapabilityItem.Builder<?> builder = builderProvider.apply(this.registry.get(this.packList.get(rowposition).getKey()));
+				CapabilityItem.Builder<?> builder = builderProvider.apply(this.registry.getValue(this.packList.get(rowposition).getKey()));
 				
 				if (builder instanceof WeaponCapability.Builder weaponBuilder) {
 					this.modelPreviewer.clearAnimations();
@@ -2007,7 +1979,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					if (tag.contains("collider")) {
 						try {
-							ColliderPreset.deserializeSimpleCollider(tag.getCompound("collider"));
+							ColliderPreset.deserializeSimpleCollider(tag.getCompoundOrEmpty("collider"));
 							hasCustomCollider = true;
 						} catch (IllegalArgumentException e) {
 						}
@@ -2022,14 +1994,14 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void validateBeforeExport() {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
                 try {
                     if (!packEntry.getValue().contains("item_type")) {
                         throw new NoSuchElementException("Item type undefined!");
                     }
 
-                    Item item = BuiltInRegistries.ITEM.get(packEntry.getKey());
-                    ItemType itemType = ItemType.valueOf(packEntry.getValue().getString("item_type"));
+                    Item item = BuiltInRegistries.ITEM.get(packEntry.getKey()).map(holder -> holder.value()).orElse(null);
+                    ItemType itemType = ItemType.valueOf(packEntry.getValue().getStringOr("item_type", ""));
 
                     if (itemType == ItemType.WEAPON && !packEntry.getValue().contains("type")) {
                         throw new IllegalStateException("Weapon type undefined!");
@@ -2056,13 +2028,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					}
 					
 					try {
-						ResourceLocation registryName = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(String.format("%s/%s/", this.directory, ItemType.WEAPON.directoryName), "")
+						Identifier registryName = Identifier.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(String.format("%s/%s/", this.directory, ItemType.WEAPON.directoryName), "")
 																													.replaceAll(String.format("%s/%s/", this.directory, ItemType.ARMOR.directoryName), "").replaceAll(".json", ""));
 						
 						ItemType itemType = resourceLocation.getPath().contains(ItemType.WEAPON.directoryName) ? ItemType.WEAPON : ItemType.ARMOR;
 						this.importJson(registryName, itemType, streamSupplier.get());
 						
-						ResourceLocation itemSkin = ResourceLocation.fromNamespaceAndPath(registryName.getNamespace(), "item_skins/" + registryName.getPath() + ".json");
+						Identifier itemSkin = Identifier.fromNamespaceAndPath(registryName.getNamespace(), "item_skins/" + registryName.getPath() + ".json");
 						IoSupplier<InputStream> itemSkinStreamSupplier = packResources.getResource(PackType.CLIENT_RESOURCES, itemSkin);
 						
 						if (itemSkinStreamSupplier != null) {
@@ -2074,7 +2046,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 								CompoundTag comp = null;
 								
 								try {
-									comp = TagParser.parseTag(Streams.parse(jsonReader).getAsJsonObject().toString());
+									comp = TagParser.parseCompoundFully(Streams.parse(jsonReader).getAsJsonObject().toString());
 								} finally {
 									jsonReader.close();
 								}
@@ -2090,13 +2062,13 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
-		public void importJson(ResourceLocation registryName, ItemType itemType, InputStream inputStream) throws Exception {
+		public void importJson(Identifier registryName, ItemType itemType, InputStream inputStream) throws Exception {
 			JsonReader jsonReader = new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
 			
 			try {
 				jsonReader.setLenient(true);
 				JsonObject jsonObject = Streams.parse(jsonReader).getAsJsonObject();
-				CompoundTag compTag = TagParser.parseTag(jsonObject.toString());
+				CompoundTag compTag = TagParser.parseCompoundFully(jsonObject.toString());
 				
 				if (itemType != null) {
 					compTag.putString("item_type", itemType.toString());
@@ -2104,15 +2076,15 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				
 				//Removal expected after 20.8.1.6
 				if (itemType == ItemType.WEAPON) {
-					if (compTag.contains("attributes", Tag.TAG_COMPOUND)) {
+					if (compTag.get("attributes") instanceof CompoundTag) {
 						final Map<String, ParameterEditor> weaponAttributeEditors = Maps.newLinkedHashMap();
-						weaponAttributeEditors.put("armor_negation", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
-						weaponAttributeEditors.put("impact", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
-						weaponAttributeEditors.put("max_strikes", ParameterEditor.of((value) -> IntTag.valueOf(Integer.parseInt(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
-						weaponAttributeEditors.put("damage_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
-						weaponAttributeEditors.put("speed_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
+						weaponAttributeEditors.put("armor_negation", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
+						weaponAttributeEditors.put("impact", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
+						weaponAttributeEditors.put("max_strikes", ParameterEditor.of((value) -> IntTag.valueOf(Integer.parseInt(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
+						weaponAttributeEditors.put("damage_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
+						weaponAttributeEditors.put("speed_bonus", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
 						
-						CompoundTag attrComp = compTag.getCompound("attributes");
+						CompoundTag attrComp = compTag.getCompoundOrEmpty("attributes");
 						
 						for (Map.Entry<String, Tag> e : attrComp.tags.entrySet()) {
 							CompoundTag comp = (CompoundTag)e.getValue();
@@ -2121,8 +2093,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 								if (attrEntry.getValue().getId() == Tag.TAG_STRING) {
 									ParameterEditor paramEditor = weaponAttributeEditors.get(attrEntry.getKey());
 									
-									if (ParseUtil.isParsable(attrEntry.getValue().getAsString(), Double::parseDouble)) {
-										comp.put(attrEntry.getKey(), paramEditor.toTag.apply(attrEntry.getValue().getAsString()));
+									if (ParseUtil.isParsable(ParseUtil.tagText(attrEntry.getValue()), Double::parseDouble)) {
+										comp.put(attrEntry.getKey(), paramEditor.toTag.apply(ParseUtil.tagText(attrEntry.getValue())));
 									} else {
 										comp.remove(attrEntry.getKey());
 									}
@@ -2131,19 +2103,19 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						}
 					}
 				} else if (itemType == ItemType.ARMOR) {
-					if (compTag.contains("attributes", Tag.TAG_COMPOUND)) {
+					if (compTag.get("attributes") instanceof CompoundTag) {
 						final Map<String, ParameterEditor> armorAttributeEditors = Maps.newLinkedHashMap();
-						armorAttributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
-						armorAttributeEditors.put("weight", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), null));
+						armorAttributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
+						armorAttributeEditors.put("weight", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), null));
 						
-						CompoundTag comp = compTag.getCompound("attributes");
+						CompoundTag comp = compTag.getCompoundOrEmpty("attributes");
 						
 						for (Map.Entry<String, Tag> attrEntry : comp.tags.entrySet()) {
 							if (attrEntry.getValue().getId() == Tag.TAG_STRING) {
 								ParameterEditor paramEditor = armorAttributeEditors.get(attrEntry.getKey());
 								
-								if (ParseUtil.isParsable(attrEntry.getValue().getAsString(), Double::parseDouble)) {
-									comp.put(attrEntry.getKey(), paramEditor.toTag.apply(attrEntry.getValue().getAsString()));
+								if (ParseUtil.isParsable(ParseUtil.tagText(attrEntry.getValue()), Double::parseDouble)) {
+									comp.put(attrEntry.getKey(), paramEditor.toTag.apply(ParseUtil.tagText(attrEntry.getValue())));
 								} else {
 									comp.remove(attrEntry.getKey());
 								}
@@ -2169,24 +2141,22 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void exportEntries(ZipOutputStream out) throws Exception {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
-				String sItemType = packEntry.getValue().getString("item_type");
-				
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
 				try {
-					ItemType itemType = ItemType.valueOf(sItemType);
-					packEntry.getValue().remove("item_type");
+					CompoundTag tag = packEntry.getValue().copy();
+					ItemType itemType = ItemType.valueOf(tag.getStringOr("item_type", ""));
+					tag.remove("item_type");
 					
 					ZipEntry zipEntry = new ZipEntry(String.format("data/%s/" + this.directory + "/%s/%s.json", packEntry.getKey().getNamespace(), itemType.directoryName, packEntry.getKey().getPath()));
 					Gson gson = new GsonBuilder().setPrettyPrinting().create();
-					CompoundTag tag = packEntry.getValue();
 					
 					if (tag.contains("trail")) {
-						TrailInfo result = TrailInfo.ANIMATION_DEFAULT_TRAIL.overwrite(TrailInfo.deserialize(tag.getCompound("trail")));
+						TrailInfo result = TrailInfo.ANIMATION_DEFAULT_TRAIL.overwrite(TrailInfo.deserialize(tag.getCompoundOrEmpty("trail")));
 						
 						if (result.playable()) {
 							ZipEntry asItemSkin = new ZipEntry(String.format("assets/%s/item_skins/%s.json", packEntry.getKey().getNamespace(), packEntry.getKey().getPath()));
 							CompoundTag itemSkinsTag = new CompoundTag();
-							itemSkinsTag.put("trail", tag.getCompound("trail"));
+							itemSkinsTag.put("trail", tag.getCompoundOrEmpty("trail"));
 							
 							out.putNextEntry(asItemSkin);
 							out.write(gson.toJson(ParseUtil.convertToJsonObject(itemSkinsTag)).getBytes());
@@ -2198,7 +2168,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					
 					if (tag.contains("collider")) {
 						try {
-							ColliderPreset.deserializeSimpleCollider(tag.getCompound("collider"));
+							ColliderPreset.deserializeSimpleCollider(tag.getCompoundOrEmpty("collider"));
 						} catch (Exception e) {
 							tag.remove("collider");
 						}
@@ -2210,8 +2180,6 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				} catch (Exception e) {
 					e.printStackTrace();
 					throw new IllegalStateException("Failded to export " + packEntry.getKey() +". "+ e.getMessage());
-				} finally {
-					packEntry.getValue().putString("item_type", sItemType);
 				}
 			}
 		}
@@ -2231,7 +2199,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				tag.putString("preset", EntityType.getKey(entityType).toString());
 			}
 			
-			this.rearrangeComponents(false, entityType == null ? false : true, tag.getBoolean("isHumanoid"));
+			this.rearrangeComponents(false, entityType == null ? false : true, tag.getBooleanOr("isHumanoid", false));
 			
 			if (entityType == null) {
 				this.bindTag(tag);
@@ -2242,8 +2210,8 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		private final Consumer<Boolean> disableResponder = (value) -> {
 			CompoundTag tag = this.packList.get(this.packListGrid.getRowposition()).getValue();
 			tag.putBoolean("disabled", value);
-			boolean preset = tag.contains("preset", Tag.TAG_STRING) && !StringUtil.isNullOrEmpty(tag.getString("preset"));
-			boolean isHumanoid = tag.getBoolean("isHumanoid");
+			boolean preset = tag.getString("preset").isPresent() && !StringUtil.isNullOrEmpty(tag.getStringOr("preset", ""));
+			boolean isHumanoid = tag.getBooleanOr("isHumanoid", false);
 			
 			this.rearrangeComponents(value, preset, isHumanoid);
 			
@@ -2269,20 +2237,20 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		public MobCapabilityTab() {
 			super(Component.translatable(LangKeys.GUI_TAB_DATAPACK_MOB_PATCH), MobPatchReloadListener.DIRECTORY, BuiltInRegistries.ENTITY_TYPE, (entityType) -> {
-				return entityType.getCategory() != MobCategory.MISC && entityType != EntityType.ENDER_DRAGON;
+				return entityType.getCategory() != MobCategory.MISC && entityType != EntityTypes.ENDER_DRAGON;
 			});
 
 			this.inputComponentsList = new InputComponentList<>(DatapackEditScreen.this, 0, 0, 0, 30) {
 				@Override
 				public void importTag(CompoundTag tag) {
-					boolean disabled = tag.getBoolean("disabled");
-					boolean preset = tag.contains("preset", Tag.TAG_STRING) && !StringUtil.isNullOrEmpty(tag.getString("preset"));
+					boolean disabled = tag.getBooleanOr("disabled", false);
+					boolean preset = tag.getString("preset").isPresent() && !StringUtil.isNullOrEmpty(tag.getStringOr("preset", ""));
 					
 					if (!tag.contains("isHumanoid")) {
 						tag.putBoolean("isHumanoid", false);
 					}
 					
-					boolean isHumanoid = tag.getBoolean("isHumanoid");
+					boolean isHumanoid = tag.getBooleanOr("isHumanoid", false);
 					
 					MobCapabilityTab.this.rearrangeComponents(disabled, preset, isHumanoid);
 					this.setComponentsActive(true);
@@ -2291,7 +2259,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 						MobCapabilityTab.this.presetCombo._setResponder(null);
 						
 						this.setDataBindingComponenets(new Object[] {
-							EntityType.byString(tag.getString("preset")).orElse(null)
+							Optional.ofNullable(Identifier.tryParse(tag.getStringOr("preset", ""))).flatMap(BuiltInRegistries.ENTITY_TYPE::get).map(holder -> holder.value()).orElse(null)
 						});
 						
 						MobCapabilityTab.this.presetCombo._setResponder(MobCapabilityTab.this.presetResponder);
@@ -2358,12 +2326,12 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			scaleEditBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsable(context, Double::parseDouble));
 			stunArmorBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsableAllowingMinus(context, Double::parseDouble));
 			
-			this.attributeEditors.put("impact", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), impactEditBox));
-			this.attributeEditors.put("armor_negation", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), armorNegationEditBox));
-			this.attributeEditors.put("max_strikes", ParameterEditor.of((value) -> IntTag.valueOf(Integer.parseInt(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), maxStrikesEditBox));
-			this.attributeEditors.put("chasing_speed", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), chasingSpeedEditBox));
-			this.attributeEditors.put("scale", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), scaleEditBox));
-			this.attributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(tag.getAsString()), stunArmorBox));
+			this.attributeEditors.put("impact", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), impactEditBox));
+			this.attributeEditors.put("armor_negation", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), armorNegationEditBox));
+			this.attributeEditors.put("max_strikes", ParameterEditor.of((value) -> IntTag.valueOf(Integer.parseInt(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), maxStrikesEditBox));
+			this.attributeEditors.put("chasing_speed", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), chasingSpeedEditBox));
+			this.attributeEditors.put("scale", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), scaleEditBox));
+			this.attributeEditors.put("stun_armor", ParameterEditor.of((value) -> DoubleTag.valueOf(Double.parseDouble(value.toString())), (tag) -> ParseUtil.valueOfOmittingType(ParseUtil.tagText(tag)), stunArmorBox));
 		}
 		
 		private void rearrangeComponents(boolean disable, boolean usePreset, boolean isHumanoid) {
@@ -2595,7 +2563,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 140, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.humanoid_weapon_motions"));
 					this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
 						if (this.armaturePopupBox._getValue() == null || this.meshPopupBox._getValue() == null) {
-							return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> Minecraft.getInstance().setScreen(DatapackEditScreen.this), 180, 60);
+							return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> Minecraft.getInstance().gui.setScreen(DatapackEditScreen.this), 180, 60);
 						} else {
 							return new HumanoidWeaponMotionScreen(DatapackEditScreen.this, this.packList.get(this.packListGrid.getRowposition()).getValue(), this.armaturePopupBox._getValue(), this.meshPopupBox._getValue());
 						}
@@ -2606,7 +2574,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 				this.inputComponentsList.addComponentCurrentRow(new Static(parentScreen, this.inputComponentsList.nextStart(4), 140, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.mob_patch.combat_behavior"));
 				this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
 					if (this.armaturePopupBox._getValue() == null || this.meshPopupBox._getValue() == null) {
-						return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> Minecraft.getInstance().setScreen(DatapackEditScreen.this), 180, 60);
+						return new MessageScreen<>("", "Define model and armature first.", DatapackEditScreen.this, (button2) -> Minecraft.getInstance().gui.setScreen(DatapackEditScreen.this), 180, 60);
 					} else if (isHumanoid) {
 						return new HumanoidCombatBehaviorScreen(DatapackEditScreen.this, this.packList.get(this.packListGrid.getRowposition()).getValue(), this.armaturePopupBox._getValue(), this.meshPopupBox._getValue());
 					} else {
@@ -2627,43 +2595,43 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			Grid.PackImporter livingmotionPackImporter = new Grid.PackImporter();
 			Grid.PackImporter stunPackImporter = new Grid.PackImporter();
 			
-			for (Map.Entry<String, Tag> attributesTag : tag.getCompound("attributes").tags.entrySet()) {
+			for (Map.Entry<String, Tag> attributesTag : tag.getCompoundOrEmpty("attributes").tags.entrySet()) {
 				ParameterEditor editor = this.attributeEditors.get(attributesTag.getKey());
 				
 				attributePackImporter.newRow();
 				attributePackImporter.newValue("attribute", editor);
-				attributePackImporter.newValue("amount", ParseUtil.valueOfOmittingType(attributesTag.getValue().getAsString()));
+				attributePackImporter.newValue("amount", ParseUtil.valueOfOmittingType(ParseUtil.tagText(attributesTag.getValue())));
 			}
 			
-			for (Map.Entry<String, Tag> livingmotionTag : tag.getCompound("default_livingmotions").tags.entrySet()) {
+			for (Map.Entry<String, Tag> livingmotionTag : tag.getCompoundOrEmpty("default_livingmotions").tags.entrySet()) {
 				try {
 					LivingMotion livingMotion = LivingMotion.ENUM_MANAGER.get(livingmotionTag.getKey().toUpperCase(Locale.ROOT));
 					livingmotionPackImporter.newRow();
 					livingmotionPackImporter.newValue("living_motion", livingMotion);
-					livingmotionPackImporter.newValue("animation", DatapackEditScreen.animationByKey(livingmotionTag.getValue().getAsString()));
+					livingmotionPackImporter.newValue("animation", DatapackEditScreen.animationByKey(ParseUtil.tagText(livingmotionTag.getValue())));
 				} finally {}
 			}
 			
-			for (Map.Entry<String, Tag> stunTag : tag.getCompound("stun_animations").tags.entrySet()) {
+			for (Map.Entry<String, Tag> stunTag : tag.getCompoundOrEmpty("stun_animations").tags.entrySet()) {
 				try {
 					StunType stunType = ParseUtil.enumValueOfOrNull(StunType.class, stunTag.getKey().toUpperCase(Locale.ROOT));
 					stunPackImporter.newRow();
 					stunPackImporter.newValue("stun_type", stunType);
-					stunPackImporter.newValue("animation", DatapackEditScreen.animationByKey(stunTag.getValue().getAsString()));
+					stunPackImporter.newValue("animation", DatapackEditScreen.animationByKey(ParseUtil.tagText(stunTag.getValue())));
 				} finally {}
 			}
 			
 			this.inputComponentsList.setDataBindingComponenets(new Object[] {
 				false,
-				EntityType.byString(tag.getString("preset")).orElse(null),
-				DatapackEditScreen.getMesh(tag.getString("model")),
-				DatapackEditScreen.getArmature(tag.getString("armature")),
-				StringUtil.isNullOrEmpty(tag.getString("renderer")) ? null : ResourceLocation.parse(tag.getString("renderer")),
-				tag.getBoolean("isHumanoid"),
-				ParseUtil.nullOrApply(tag.get("faction"), (jsonElement) -> Faction.ENUM_MANAGER.getOrThrow(jsonElement.getAsString())),
-				BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("swing_sound"))),
-				BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("hit_sound"))),
-				BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(tag.getString("hit_particle"))),
+				Optional.ofNullable(Identifier.tryParse(tag.getStringOr("preset", ""))).flatMap(BuiltInRegistries.ENTITY_TYPE::get).map(holder -> holder.value()).orElse(null),
+				DatapackEditScreen.getMesh(tag.getStringOr("model", "")),
+				DatapackEditScreen.getArmature(tag.getStringOr("armature", "")),
+				StringUtil.isNullOrEmpty(tag.getStringOr("renderer", "")) ? null : Identifier.parse(tag.getStringOr("renderer", "")),
+				tag.getBooleanOr("isHumanoid", false),
+				ParseUtil.nullOrApply(tag.get("faction"), (jsonElement) -> Faction.ENUM_MANAGER.getOrThrow(ParseUtil.tagText(jsonElement))),
+				BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("swing_sound", ""))),
+				BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("hit_sound", ""))),
+				BuiltInRegistries.PARTICLE_TYPE.get(Identifier.parse(tag.getStringOr("hit_particle", ""))),
 				attributePackImporter,
 				livingmotionPackImporter,
 				stunPackImporter
@@ -2681,9 +2649,9 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void validateBeforeExport() {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
 				try {
-					Optional<EntityType<?>> type = EntityType.byString(packEntry.getKey().toString());
+					Optional<EntityType<?>> type = BuiltInRegistries.ENTITY_TYPE.get(packEntry.getKey()).map(holder -> holder.value());
 					
 					if (type.isEmpty()) {
 						throw new IllegalStateException("Invalid entity type");
@@ -2701,7 +2669,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		public void importEntries(PackResources packResources) {
 			packResources.getNamespaces(PackType.SERVER_DATA).stream().distinct().forEach((namespace) -> {
 				packResources.listResources(PackType.SERVER_DATA, namespace, this.directory, (resourceLocation, streamSupplier) -> {
-					ResourceLocation rl = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(String.format("%s/", this.directory), "").replaceAll(".json", ""));
+					Identifier rl = Identifier.fromNamespaceAndPath(resourceLocation.getNamespace(), resourceLocation.getPath().replaceAll(String.format("%s/", this.directory), "").replaceAll(".json", ""));
 					
 					try {
 						this.importJson(rl, streamSupplier.get());
@@ -2713,7 +2681,7 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 			});
 		}
 		
-		public void importJson(ResourceLocation registryName, InputStream inputStream) throws Exception {
+		public void importJson(Identifier registryName, InputStream inputStream) throws Exception {
 			InputStreamReader reader = new InputStreamReader(inputStream);
 		    StringBuilder sb = new StringBuilder();
 		    Exception exception = null;
@@ -2723,10 +2691,10 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 					sb.append((char) data);
 				}
 				
-				CompoundTag compTag = TagParser.parseTag(sb.toString());
+				CompoundTag compTag = TagParser.parseCompoundFully(sb.toString());
 				
-				if (compTag.getBoolean("isHumanoid")) {
-					ListTag combatBehaviorList = compTag.getList("combat_behavior", Tag.TAG_COMPOUND);
+				if (compTag.getBooleanOr("isHumanoid", false)) {
+					ListTag combatBehaviorList = ParseUtil.getTypedList(compTag, "combat_behavior", Tag.TAG_COMPOUND);
 					
 					if (!combatBehaviorList.isEmpty()) {
 						compTag.remove("combat_behavior");
@@ -2749,23 +2717,23 @@ public class DatapackEditScreen extends Screen implements ExtraEntryProvider {
 		
 		@Override
 		public void exportEntries(ZipOutputStream out) throws Exception {
-			for (PackEntry<ResourceLocation, CompoundTag> packEntry : this.packList) {
+			for (PackEntry<Identifier, CompoundTag> packEntry : this.packList) {
 				try {
-					CompoundTag packCompound = packEntry.getValue();
+					CompoundTag packCompound = packEntry.getValue().copy();
 					
-					if (packCompound.getBoolean("disabled")) {
+					if (packCompound.getBooleanOr("disabled", false)) {
 						packCompound.tags.clear();
 						packCompound.putBoolean("disabled", true);
 					} else if (packCompound.contains("preset")) {
-						String preset = packCompound.getString("preset");
+						String preset = packCompound.getStringOr("preset", "");
 						packCompound.tags.clear();
 						packCompound.putString("preset", preset);
 					} else {
 						packCompound.remove("disabled");
 					}
 					
-					if (packCompound.getBoolean("isHumanoid")) {
-						ListTag humanoidCombatBehavior = packCompound.getList("combat_behavior_humanoid", Tag.TAG_COMPOUND);
+					if (packCompound.getBooleanOr("isHumanoid", false)) {
+						ListTag humanoidCombatBehavior = ParseUtil.getTypedList(packCompound, "combat_behavior_humanoid", Tag.TAG_COMPOUND);
 						packCompound.remove("combat_behavior_humanoid");
 						packCompound.put("combat_behavior", humanoidCombatBehavior);
 					}

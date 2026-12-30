@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:iron_dagger"
+        "recipes": "epicfight:iron_dagger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -6,44 +6,35 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.LevelReader;
 
 import yesman.epicfight.registry.entries.EpicFightSkills;
-import yesman.epicfight.world.capabilities.item.WeaponCapabilityPresets;
+import yesman.epicfight.world.item.GearTraits;
 
 public class ExtraDamageInstance {
 	public static final ExtraDamage EVISCERATE_LOST_HEALTH = new ExtraDamage(
 		(attacker, itemstack, target, baseDamage, params) -> {
-			int tier = 0;
-			
-			if (itemstack.getItem() instanceof TieredItem tieredItem) {
-				tier += WeaponCapabilityPresets.vanillaTierToLevel(tieredItem.getTier());
-			}
+			int tier = GearTraits.tierLevel(itemstack.getItem());
 			
             // Bad implementation: add parameter to ExtraDamageFunction to accept skill parameters
             return Math.min((target.getMaxHealth() - target.getHealth()) * (params[0] + 0.05F * tier), (EpicFightSkills.EVISCERATE.get()).getDamageCap());
 		},
 		(levelReader, itemstack, tooltips, baseDamage, params) -> {
-			int tier = 0;
-			
-			if (itemstack.getItem() instanceof TieredItem tieredItem) {
-				tier += WeaponCapabilityPresets.vanillaTierToLevel(tieredItem.getTier());
-			}
+			int tier = GearTraits.tierLevel(itemstack.getItem());
 			
 			tooltips.append(Component.translatable("damage_source.epicfight.target_lost_health", Component.literal(ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format((params[0] + tier * 0.05F) * 100F) + "%").withStyle(ChatFormatting.RED)).withStyle(ChatFormatting.DARK_GRAY));
 		});
 	
 	public static final ExtraDamage SWEEPING_EDGE_ENCHANTMENT = new ExtraDamage(
 		(attacker, itemstack, target, baseDamage, params) -> {
-			int i = EnchantmentHelper.getItemEnchantmentLevel(attacker.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.SWEEPING_EDGE).orElseThrow(), itemstack);
+			int i = EnchantmentHelper.getItemEnchantmentLevel(attacker.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.SWEEPING_EDGE), itemstack);
 			float modifier = (i > 0) ? (float)i / (i + 1.0F) : 0.0F;
 			
 			return baseDamage * modifier;
 		}, (levelReader, itemstack, tooltips, baseDamage, params) -> {
-			int i = EnchantmentHelper.getItemEnchantmentLevel(levelReader.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.SWEEPING_EDGE).orElseThrow(), itemstack);
+			int i = EnchantmentHelper.getItemEnchantmentLevel(levelReader.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.SWEEPING_EDGE), itemstack);
 			
 			if (i > 0) {
 				double modifier = (double)i / (i + 1.0D);

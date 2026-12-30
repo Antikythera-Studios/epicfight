@@ -1,8 +1,6 @@
 package yesman.epicfight.api.animation.types;
 
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityDimensions;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.property.AnimationEvent;
@@ -20,20 +18,8 @@ import yesman.epicfight.world.entity.DodgeLocationIndicator;
 import java.util.function.Function;
 
 public class DodgeAnimation extends ActionAnimation {
-	public static final Function<DamageSource, AttackResult.ResultType> DODGEABLE_SOURCE_VALIDATOR = (damagesource) -> {
-		if (
-            damagesource.getEntity() != null
-			&& !damagesource.is(DamageTypeTags.IS_EXPLOSION)
-			&& !damagesource.is(DamageTypes.MAGIC)
-			&& !damagesource.is(DamageTypeTags.BYPASSES_ARMOR)
-			&& !damagesource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-			&& !damagesource.is(EpicFightDamageTypeTags.BYPASS_DODGE)
-		) {
-			return AttackResult.ResultType.MISSED;
-		}
-		
-		return AttackResult.ResultType.SUCCESS;
-	};
+    public static final Function<DamageSource, AttackResult.ResultType> DODGEABLE_SOURCE_VALIDATOR =
+        source -> EpicFightDamageTypeTags.canDodge(source) ? AttackResult.ResultType.MISSED : AttackResult.ResultType.SUCCESS;
 	
 	public static final EntityState.ProjectileHitPredicate IGNORE_ALL_PROJECTILES = (projectile, hitResult) -> false;
 	

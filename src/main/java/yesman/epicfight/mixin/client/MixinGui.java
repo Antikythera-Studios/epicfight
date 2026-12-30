@@ -2,15 +2,13 @@ package yesman.epicfight.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.HitResult;
-import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,74 +18,69 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.client.events.engine.RenderEngine;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.client.gui.EntityUI;
-import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 
-@Mixin(value = Gui.class)
+@Mixin(Hud.class)
 public abstract class MixinGui {
-	
-	@Final
-    @Shadow
-	private Minecraft minecraft;
+    @Shadow @Final
+    private Minecraft minecraft;
+    @Shadow @Final
+    private static Identifier CROSSHAIR_SPRITE;
 
-	/**
-	 * Render crosshair in third-person TPS mode
-	 */
-	@Inject(
-			at = @At(
-					value = "TAIL"
-			),
-			method = "renderCrosshair(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"
-	)
-	private void renderCrosshairINJECT(GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo callback) {
-		// Draw crosshair in TPS mode, since vanilla crosshair aren't rendered in third person.
-		if (EpicFightCameraAPI.getInstance().isTPSMode()) {
-			this.epicfight$renderCrosshair(guiGraphics, true, () -> guiGraphics.blitSprite(Gui.CROSSHAIR_SPRITE, (guiGraphics.guiWidth() - 15) / 2, (guiGraphics.guiHeight() - 15) / 2, 15, 15));
-		}
-	}
+    @WrapOperation(
+        method = "extractCrosshair",
+        at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V")
+    )
+    private void epicfight$overrideCrosshair(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite,
+                                            int x, int y, int width, int height, Operation<Void> original) {
+        if (this.epicfight$showMiningCrosshair()) {
+            epicfight$miningCrosshair(graphics, x, y);
+        } else {
+            original.call(graphics, pipeline, sprite, x, y, width, height);
+        }
+    }
 
-	/**
-	 * Replace the crosshair into a mining indicator
-	 */
-	@WrapOperation(
-			at = @At(
-					value = "INVOKE",
-					target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V",
-					ordinal = 0
-			),
-			method = "renderCrosshair(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"
-	)
-	private void renderCrosshairREDIRECT(GuiGraphics guiGraphics, ResourceLocation sprite, int x, int y, int width, int height, Operation<Void> original) {
-		this.epicfight$renderCrosshair(guiGraphics, false, () -> original.call(guiGraphics, sprite, x, y, width, height));
-	}
+    @Inject(method = "extractCrosshair", at = @At("TAIL"))
+    private void epicfight$thirdPersonCrosshair(GuiGraphicsExtractor graphics, CallbackInfo callback) {
+        if (this.minecraft.options.getCameraType().isFirstPerson()
+            || this.minecraft.player == null || this.minecraft.player.isSpectator()
+            || this.minecraft.debugEntries.isCurrentlyEnabled(DebugScreenEntries.THREE_DIMENSIONAL_CROSSHAIR)
+            || !EpicFightCameraAPI.getInstance().isTPSMode()) {
+            return;
+        }
 
-	@Unique
-	private void epicfight$renderCrosshair(GuiGraphics guiGraphics, boolean setupBlend, Runnable vanillaCrosshairRenderer) {
-		if (setupBlend) {
-			RenderSystem.enableBlend();
-			RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-		}
+        int x = (graphics.guiWidth() - 15) / 2;
+        int y = (graphics.guiHeight() - 15) / 2;
+        if (this.epicfight$showMiningCrosshair()) {
+            epicfight$miningCrosshair(graphics, x, y);
+        } else {
+            graphics.blitSprite(GuiPipeline.CROSSHAIR, CROSSHAIR_SPRITE, x, y, 15, 15);
+        }
+    }
 
-		MutableBoolean drawVanillaCrosshair = new MutableBoolean(true);
+    @Unique
+    private boolean epicfight$showMiningCrosshair() {
+        if (!ClientConfig.mineBlockGuideOption.switchCrosshair()) {
+            return false;
+        }
 
-		if (ClientConfig.mineBlockGuideOption.switchCrosshair()) {
-			EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
-				if (playerpatch.isVanillaMode()) {
-					drawVanillaCrosshair.setValue(RenderEngine.hitResultNotEquals(this.minecraft.hitResult, HitResult.Type.BLOCK));
-				} else {
-					drawVanillaCrosshair.setValue(playerpatch.canPlayAttackAnimation());
-				}
-			});
-		}
+        var patch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        return patch != null && (patch.isVanillaMode()
+            ? RenderEngine.hitResultEquals(this.minecraft.hitResult, HitResult.Type.BLOCK)
+            : !patch.canPlayAttackAnimation());
+    }
 
-		if (drawVanillaCrosshair.booleanValue()) {
-			vanillaCrosshairRenderer.run();
-		} else {
-			guiGraphics.blit(EntityUI.BATTLE_ICON, (guiGraphics.guiWidth() - 15) / 2, (guiGraphics.guiHeight() - 15) / 2, 0, 240, 15, 15);
-		}
-
-		if (setupBlend) RenderSystem.defaultBlendFunc();
-	}
+    @Unique
+    private static void epicfight$miningCrosshair(GuiGraphicsExtractor graphics, int x, int y) {
+        if (CombatHudGraphics.hasTexture(EntityUI.BATTLE_ICON)) {
+            graphics.blit(GuiPipeline.CROSSHAIR, EntityUI.BATTLE_ICON, x, y, 0, 240, 15, 15, 256, 256);
+        } else {
+            graphics.blit(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("textures/item/iron_pickaxe.png"),
+                x, y, 0, 0, 15, 15, 16, 16, 16, 16);
+        }
+    }
 }

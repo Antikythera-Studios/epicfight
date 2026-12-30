@@ -1,47 +1,57 @@
 package yesman.epicfight.api.client.event.types.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import yesman.epicfight.api.event.CancelableEvent;
 import yesman.epicfight.api.event.Event;
 
-/// Fired before [net.minecraft.client.renderer.ItemInHandRenderer#renderHandsWithItems].
-///
-/// Cancels the vanilla first-person hand render so Epic Fight's animated first-person model can take over.
-/// Replaces NeoForge's [RenderHandEvent].
+/// Fires before Minecraft submits first-person hands to its HUD render pass.
 public class RenderHandEvent extends Event implements CancelableEvent {
-	private final LocalPlayer player;
-	private final float partialTick;
-	private final PoseStack poseStack;
-	private final MultiBufferSource bufferSource;
-	private final int packedLight;
+    private final LocalPlayer player;
+    private final AvatarRenderState avatar;
+    private final FirstPersonHandsAndItemsRenderState hands;
+    private final float partialTick;
+    private final PoseStack poseStack;
+    private final SubmitNodeCollector collector;
 
-	public RenderHandEvent(LocalPlayer player, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-		this.player = player;
-		this.partialTick = partialTick;
-		this.poseStack = poseStack;
-		this.bufferSource = bufferSource;
-		this.packedLight = packedLight;
-	}
+    public RenderHandEvent(LocalPlayer player, AvatarRenderState avatar, FirstPersonHandsAndItemsRenderState hands,
+                           float partialTick, PoseStack poseStack, SubmitNodeCollector collector) {
+        this.player = player;
+        this.avatar = avatar;
+        this.hands = hands;
+        this.partialTick = partialTick;
+        this.poseStack = poseStack;
+        this.collector = collector;
+    }
 
-	public LocalPlayer getPlayer() {
-		return player;
-	}
+    public LocalPlayer getPlayer() {
+        return this.player;
+    }
 
-	public float getPartialTick() {
-		return partialTick;
-	}
+    public AvatarRenderState getAvatar() {
+        return this.avatar;
+    }
 
-	public PoseStack getPoseStack() {
-		return poseStack;
-	}
+    public FirstPersonHandsAndItemsRenderState getHands() {
+        return this.hands;
+    }
 
-	public MultiBufferSource getBufferSource() {
-		return bufferSource;
-	}
+    public float getPartialTick() {
+        return this.partialTick;
+    }
 
-	public int getPackedLight() {
-		return packedLight;
-	}
+    public PoseStack getPoseStack() {
+        return this.poseStack;
+    }
+
+    public SubmitNodeCollector getCollector() {
+        return this.collector;
+    }
+
+    public int getPackedLight() {
+        return this.avatar.lightCoords;
+    }
 }

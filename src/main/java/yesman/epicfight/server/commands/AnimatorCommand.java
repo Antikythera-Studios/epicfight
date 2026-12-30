@@ -3,8 +3,8 @@ package yesman.epicfight.server.commands;
 import java.util.Collection;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.FloatArgument;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -21,21 +21,21 @@ public class AnimatorCommand {
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(
 			Commands.literal("epicfight")
-					.then(Commands.literal("animator").requires((commandSourceStack) -> commandSourceStack.hasPermission(2))
+					.then(Commands.literal("animator").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
 							      .then(Commands.literal("play")
 												.then(Commands.argument("targets", EntityArgument.entities())
-														  	  .then(Commands.argument("animation", AnimationArgument.animation())
+														  	  .then(Commands.argument("animation", AnimationArgument.animation().toBrigadier())
 														  					.executes((commandContext) -> {
 														  						return playAnimation( EntityArgument.getEntities(commandContext, "targets")
 														  											, AnimationArgument.getAnimation(commandContext, "animation")
 														  											, 0.0F
 														  											);
 														  					})
-														  					.then(Commands.argument("transitionTimeModifier", FloatArgumentType.floatArg())
+														  					.then(Commands.argument("transitionTimeModifier", FloatArgument.floatArg())
 														  								  .executes((commandContext) -> {
 														  									  return playAnimation( EntityArgument.getEntities(commandContext, "targets")
 														  											  			  , AnimationArgument.getAnimation(commandContext, "animation")
-														  											  			  , FloatArgumentType.getFloat(commandContext, "transitionTimeModifier")
+														  											  			  , FloatArgument.getFloat(commandContext, "transitionTimeModifier")
 														  											  			  );
 														  								  })
 														  						 )
@@ -44,10 +44,10 @@ public class AnimatorCommand {
 							    	   )
 							      .then(Commands.literal("soft_pause")
 							    		  		.then(Commands.argument("targets", EntityArgument.entities())
-							    		  				 	  .then(Commands.argument("paused", BoolArgumentType.bool())
+							    		  				 	  .then(Commands.argument("paused", BooleanArgument.bool())
 							    		  				 			  		.executes((commandContext) -> {
 							    		  				 			  			return softPause( EntityArgument.getEntities(commandContext, "targets")
-						  											  			  				, BoolArgumentType.getBool(commandContext, "paused")
+						  											  			  				, BooleanArgument.getBool(commandContext, "paused")
 							    		  				 			  							);
 							    		  				 			  		})
 							    		  				 		   )
@@ -55,10 +55,10 @@ public class AnimatorCommand {
 							    	   )
 							      .then(Commands.literal("hard_pause")
 							    		  		.then(Commands.argument("targets", EntityArgument.entities())
-							    		  				 	  .then(Commands.argument("paused", BoolArgumentType.bool())
+							    		  				 	  .then(Commands.argument("paused", BooleanArgument.bool())
 									    		  				 			.executes((commandContext) -> {
 									    		  				 				return hardPause( EntityArgument.getEntities(commandContext, "targets")
-								  											  			  		, BoolArgumentType.getBool(commandContext, "paused")
+								  											  			  		, BooleanArgument.getBool(commandContext, "paused")
 									    		  				 								);
 							    		  				 			  		})
 							    		  				 		   )

@@ -4,14 +4,12 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import yesman.epicfight.world.capabilities.item.WeaponCapabilityPresets;
 
-public abstract class TieredWeaponItem extends SwordItem {
-    public static ItemAttributeModifiers createAttributes(Tier tier, float attackDamage, float attackSpeed, float attackSpeedModifier) {
-        return createAttributes(attackDamage + tier.getAttackDamageBonus(), attackSpeed + WeaponCapabilityPresets.vanillaTierToLevel(tier) * attackSpeedModifier);
+public abstract class TieredWeaponItem extends WeaponItem {
+    public static ItemAttributeModifiers createAttributes(ToolMaterial tier, float attackDamage, float attackSpeed, float attackSpeedModifier) {
+        return createAttributes(attackDamage + tier.attackDamageBonus(), attackSpeed + GearTraits.tierLevel(tier) * attackSpeedModifier);
     }
 	
     public static ItemAttributeModifiers createAttributes(float attackDamage, float attackSpeed) {
@@ -29,7 +27,7 @@ public abstract class TieredWeaponItem extends SwordItem {
             .build();
     }
     
-	public TieredWeaponItem(Tier tier, Item.Properties properties) {
-		super(tier, properties);
+	public TieredWeaponItem(Item.Properties properties) {
+		super(properties);
 	}
 }

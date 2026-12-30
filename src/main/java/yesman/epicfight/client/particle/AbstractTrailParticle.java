@@ -2,29 +2,26 @@ package yesman.epicfight.client.particle;
 
 import java.util.List;
 
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
 
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.particle.TextureSheetParticle;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.BlockAndTintGetter;
-import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.api.client.animation.property.TrailInfo;
+import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
 
-public abstract class AbstractTrailParticle<T extends EntityPatch<?>> extends TextureSheetParticle {
+public abstract class AbstractTrailParticle<T extends EntityPatch<?>> extends GeometryParticle {
+	protected float rCol, gCol, bCol;
+	protected float alpha = 1.0F;
 	protected final TrailInfo trailInfo;
 	protected final T owner;
 	protected final List<TrailEdge> trailEdges;
@@ -92,126 +89,95 @@ public abstract class AbstractTrailParticle<T extends EntityPatch<?>> extends Te
 			return;
 		}
 		
-		Vec3 lastPos = this.owner.getOriginal().getPosition(0.0F);
-		double xd = Math.pow(this.owner.getOriginal().getX() - lastPos.x, 2);
-		double yd = Math.pow(this.owner.getOriginal().getY() - lastPos.y, 2);
-		double zd = Math.pow(this.owner.getOriginal().getZ() - lastPos.z, 2);
-		float move = (float)Math.sqrt(xd + yd + zd) * 2.0F;
-		
-		this.setSize(this.bbWidth + move, this.bbHeight + move);
 		this.createNextCurve();
 	}
 	
-	public void render(VertexConsumer vertexConsumer, Camera camera, float partialTick) {
-		if (this.trailEdges.isEmpty()) {
-			return;
-		}
-		
-		PoseStack poseStack = new PoseStack();
-		int light = this.getLightColor(partialTick);
-		this.setupPoseStack(poseStack, camera, partialTick);
-		Matrix4f matrix4f = poseStack.last().pose();
-		int edges = this.trailEdges.size() - 1;
-		boolean startFade = this.trailEdges.get(0).lifetime == 1;
-		boolean endFade = this.trailEdges.get(edges).lifetime == this.trailInfo.trailLifetime();
-		float startEdge = (startFade ? this.trailInfo.interpolateCount() * 2 * partialTick : 0.0F) + this.startEdgeCorrection;
-		float endEdge = endFade ? Math.min(edges - (this.trailInfo.interpolateCount() * 2) * (1.0F - partialTick), edges - 1) : edges - 1;
-		float interval = 1.0F / (endEdge - startEdge);
-		float fading = 1.0F;
-		
-		if (this.shouldRemove) {
-			if (TrailInfo.isValidTime(this.trailInfo.fadeTime())) {
-				fading = ((float)(this.lifetime - this.age) / (float)this.trailInfo.trailLifetime());
-			} else {
-				fading = Mth.clamp(((this.lifetime - this.age) + (1.0F - partialTick)) / this.trailInfo.trailLifetime(), 0.0F, 1.0F);
-			}
-		}
-		
-		float partialStartEdge = interval * (startEdge % 1.0F);
-		float from = -partialStartEdge;
-		float to = -partialStartEdge + interval;
-		
-		Vector4f pos1 = new Vector4f();
-		Vector4f pos2 = new Vector4f();
-		Vector4f pos3 = new Vector4f();
-		Vector4f pos4 = new Vector4f();
-
-		for (int i = (int)(startEdge); i < (int)endEdge + 1; i++) {
-			TrailEdge e1 = this.trailEdges.get(i);
-			TrailEdge e2 = this.trailEdges.get(i + 1);
-			pos1.set((float)e1.start.x, (float)e1.start.y, (float)e1.start.z, 1.0F);
-			pos2.set((float)e1.end.x, (float)e1.end.y, (float)e1.end.z, 1.0F);
-			pos3.set((float)e2.end.x, (float)e2.end.y, (float)e2.end.z, 1.0F);
-			pos4.set((float)e2.start.x, (float)e2.start.y, (float)e2.start.z, 1.0F);
-			
-			pos1.mul(matrix4f);
-			pos2.mul(matrix4f);
-			pos3.mul(matrix4f);
-			pos4.mul(matrix4f);
-			
-			float alphaFrom = Mth.clamp(from, 0.0F, 1.0F);
-			float alphaTo = Mth.clamp(to, 0.0F, 1.0F);
-			
-			vertexConsumer.addVertex(pos1.x(), pos1.y(), pos1.z()).setUv(from, 1.0F).setColor(this.rCol, this.gCol, this.bCol, this.alpha * alphaFrom * fading).setLight(light);
-			vertexConsumer.addVertex(pos2.x(), pos2.y(), pos2.z()).setUv(from, 0.0F).setColor(this.rCol, this.gCol, this.bCol, this.alpha * alphaFrom * fading).setLight(light);
-			vertexConsumer.addVertex(pos3.x(), pos3.y(), pos3.z()).setUv(to, 0.0F).setColor(this.rCol, this.gCol, this.bCol, this.alpha * alphaTo * fading).setLight(light);
-			vertexConsumer.addVertex(pos4.x(), pos4.y(), pos4.z()).setUv(to, 1.0F).setColor(this.rCol, this.gCol, this.bCol, this.alpha * alphaTo * fading).setLight(light);
-			
-			from += interval;
-			to += interval;
-		}
-	}
-	
-	public AABB getRenderBoundingBox(float partialTicks) {
-        return new AABB(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+    @Override
+    protected ParticleGroupRenderState captureGeometry(Camera camera, float partialTick) {
+        TrailStrip strip = this.captureStrip(partialTick);
+        if (strip == null) {
+            return null;
+        }
+        PoseStack pose = new PoseStack();
+        var layer = EpicFightRenderTypes.trail(this.trailInfo.texturePath());
+        Vec3 origin = camera.position();
+        return (collector, cameraState) -> collector.submitCustomGeometry(pose, layer,
+            (framePose, output) -> strip.write(framePose, output, origin));
     }
-	
-		public ParticleRenderType getRenderType() {
-		return EpicFightParticleRenderTypes.TRAIL_EFFECT.apply(this.trailInfo.texturePath());
-	}
-	
-	protected void setupPoseStack(PoseStack poseStack, Camera camera, float partialTicks) {
-		Vec3 vec3 = camera.getPosition();
-		float x = (float)-vec3.x();
-		float y = (float)-vec3.y();
-		float z = (float)-vec3.z();
-		
-		poseStack.translate(x, y, z);
-	}
-	
+
+    @Override
+    protected AABB geometryBounds() {
+        if (this.trailEdges.isEmpty()) {
+            return this.getBoundingBox();
+        }
+        Vec3 initial = this.trailEdges.getFirst().start;
+        double minX = initial.x, minY = initial.y, minZ = initial.z;
+        double maxX = initial.x, maxY = initial.y, maxZ = initial.z;
+        for (TrailEdge edge : this.trailEdges) {
+            minX = Math.min(minX, Math.min(edge.start.x, edge.end.x));
+            minY = Math.min(minY, Math.min(edge.start.y, edge.end.y));
+            minZ = Math.min(minZ, Math.min(edge.start.z, edge.end.z));
+            maxX = Math.max(maxX, Math.max(edge.start.x, edge.end.x));
+            maxY = Math.max(maxY, Math.max(edge.start.y, edge.end.y));
+            maxZ = Math.max(maxZ, Math.max(edge.start.z, edge.end.z));
+        }
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(.01);
+    }
+
+    public void submitPreview(PoseStack pose, SubmitNodeCollector collector, float partialTick) {
+        TrailStrip strip = this.captureStrip(partialTick);
+        if (strip != null) {
+            collector.submitCustomGeometry(pose, EpicFightRenderTypes.trail(this.trailInfo.texturePath()),
+                (frame, output) -> strip.write(frame, output, Vec3.ZERO));
+        }
+    }
+
+    private TrailStrip captureStrip(float partialTick) {
+        int segmentCount = this.trailEdges.size() - 1;
+        if (segmentCount < 1) {
+            return null;
+        }
+        boolean startFade = this.trailEdges.getFirst().lifetime == 1;
+        boolean endFade = this.trailEdges.getLast().lifetime == this.trailInfo.trailLifetime();
+        int interpolatedEdges = this.trailInfo.interpolateCount() * 2;
+        float start = this.startEdgeCorrection + (startFade ? interpolatedEdges * partialTick : 0);
+        float end = segmentCount - (endFade ? interpolatedEdges * (1.0F - partialTick) : 0);
+        float fade = 1.0F;
+        if (this.shouldRemove) {
+            float ticksLeft = this.lifetime - this.age;
+            if (!TrailInfo.isValidTime(this.trailInfo.fadeTime())) {
+                ticksLeft += 1.0F - partialTick;
+            }
+            fade = Math.clamp(ticksLeft / this.trailInfo.trailLifetime(), 0, 1);
+        }
+
+        List<TrailStrip.Edge> points = this.trailEdges.stream()
+            .map(edge -> new TrailStrip.Edge(edge.start, edge.end))
+            .toList();
+        return new TrailStrip(points, start, end, this.rCol, this.gCol, this.bCol,
+            this.alpha * fade, this.getLightCoords(partialTick));
+    }
+
 	protected void makeTrailEdges(List<Vec3> startPositions, List<Vec3> endPositions, List<TrailEdge> dest) {
 		for (int i = 0; i < startPositions.size(); i++) {
 			dest.add(new TrailEdge(startPositions.get(i), endPositions.get(i), this.trailInfo.trailLifetime()));
 		}
 	}
 	
-	@SuppressWarnings("deprecation")
-	protected int getLightColor(float pPartialTick) {
-		BlockPos blockpos = BlockPos.containing(this.x, this.y, this.z);
-		return this.level.hasChunkAt(blockpos) ? this.getLightColor(this.level, this.level.getBlockState(blockpos), blockpos) : 0;
-	}
-	
-	/**
-	 * A copy for {@link LevelRenderer#getLightColor(BlockAndTintGetter, BlockState, BlockPos)} 
-	 * @param level
-	 * @param state
-	 * @param pos
-	 * @return
-	 */
-	private int getLightColor(BlockAndTintGetter level, BlockState state, BlockPos pos) {
-		if (state.emissiveRendering(level, pos)) {
-			return 15728880;
-		} else {
-			int i = Mth.clamp(Math.max(this.trailInfo.skyLight(), level.getBrightness(LightLayer.SKY, pos)), 0, 15);
-			int j = Mth.clamp(Math.max(this.trailInfo.blockLight(), level.getBrightness(LightLayer.BLOCK, pos)), 0, 15);
-			int k = state.getLightEmission();
-			
-			if (j < k) {
-				j = k;
-			}
-			
-			return i << 20 | j << 4;
+	@Override
+	protected int getLightCoords(float partialTick) {
+		if (this.level == null) {
+			return LightCoordsUtil.FULL_BRIGHT;
 		}
+		TrailEdge latest = this.trailEdges.getLast();
+		BlockPos position = BlockPos.containing(latest.start.lerp(latest.end, 0.5));
+		if (!this.level.hasChunkAt(position)) {
+			return super.getLightCoords(partialTick);
+		}
+		int ambient = LightCoordsUtil.getLightCoords(this.level, position);
+		int block = Math.clamp(Math.max(this.trailInfo.blockLight(), LightCoordsUtil.block(ambient)), 0, 15);
+		int sky = Math.clamp(Math.max(this.trailInfo.skyLight(), LightCoordsUtil.sky(ambient)), 0, 15);
+		return LightCoordsUtil.pack(block, sky);
 	}
 	
 	public static class TrailEdge {

@@ -1,10 +1,11 @@
 package yesman.epicfight.client.gui.widgets;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 
@@ -65,9 +66,11 @@ public class Static extends AbstractWidget implements AnchoredWidget {
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTicks = guiGraphics.partialTicks();
         String correctedString = this.font.plainSubstrByWidth(this.getMessage().getString(), this.getWidth());
-        guiGraphics.drawString(this.font, correctedString, this.getX(), this.getY() + this.height / 2 - this.font.lineHeight / 2, this.fontColor, false);
+        guiGraphics.text(this.font, correctedString, this.getX(), this.getY() + this.height / 2 - this.font.lineHeight / 2, this.fontColor, false);
     }
 
     @Override
@@ -80,16 +83,16 @@ public class Static extends AbstractWidget implements AnchoredWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int action) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         return false;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int action) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         return false;
     }
 
-    public boolean mouseDragged(double mouseX, double mouseY, int action, double p_93648_, double p_93649_) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         return false;
     }
 

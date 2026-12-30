@@ -8,6 +8,7 @@ import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.PathfinderMob;
 
 import yesman.epicfight.api.animation.Animator;
@@ -33,7 +34,7 @@ public class VindicatorPatch<T extends PathfinderMob> extends AbstractIllagerPat
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.VINDICATOR, EpicFightAttributes.IMPACT, 1.0D);
+		event.add(EntityTypes.VINDICATOR, EpicFightAttributes.IMPACT, 1.0D);
 	}
 	
 	@Override

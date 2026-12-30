@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "#": {
-      "item": "minecraft:wooden_sword"
-    },
-    "X": {
-      "tag": "minecraft:planks"
-    }
+    "#": "minecraft:wooden_sword",
+    "X": "#minecraft:planks"
   },
   "pattern": [
     " X ",
@@ -15,7 +11,6 @@
     "#  "
   ],
   "result": {
-    "count": 1,
     "id": "epicfight:wooden_tachi"
   }
 }

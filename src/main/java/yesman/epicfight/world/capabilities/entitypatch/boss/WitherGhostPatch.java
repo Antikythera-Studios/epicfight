@@ -41,7 +41,7 @@ public class WitherGhostPatch extends MobPatch<WitherGhostClone> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), EpicFightAttributes.IMPACT, 3.0D);
+		event.add(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), EpicFightAttributes.IMPACT.asHolder(), 3.0D);
 	}
 	
 	@Override

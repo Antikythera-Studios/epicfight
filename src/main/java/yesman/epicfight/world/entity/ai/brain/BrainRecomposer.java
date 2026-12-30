@@ -7,6 +7,7 @@ import java.util.Set;
 import com.google.common.collect.ImmutableMap;
 
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
@@ -23,10 +24,10 @@ import yesman.epicfight.world.entity.ai.behavior.MoveToTargetSinkStopInaction;
 
 public final class BrainRecomposer {
 	private static final Map<EntityType<?>, BrainRecomposeFunction> BRAIN_REPLACE_DEST_MAPPER = ImmutableMap.of(
-		EntityType.PIGLIN, BrainRecomposer::recomposePiglinBrain,
-		EntityType.PIGLIN_BRUTE, BrainRecomposer::recomposePiglinBruteBrain,
-		EntityType.HOGLIN, BrainRecomposer::recomposeHoglinBrain,
-		EntityType.ZOGLIN, BrainRecomposer::recomposeZoglinBrain
+		EntityTypes.PIGLIN, BrainRecomposer::recomposePiglinBrain,
+		EntityTypes.PIGLIN_BRUTE, BrainRecomposer::recomposePiglinBruteBrain,
+		EntityTypes.HOGLIN, BrainRecomposer::recomposeHoglinBrain,
+		EntityTypes.ZOGLIN, BrainRecomposer::recomposeZoglinBrain
 	);
 	
 	public static void recomposeBrainByType(EntityType<?> entityType, Brain<?> brain, AnimatedCombatBehavior<?> animatedCombatBehavior, MoveToTargetSinkStopInaction chaseBehavior) {

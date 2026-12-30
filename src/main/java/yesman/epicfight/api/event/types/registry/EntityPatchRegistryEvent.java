@@ -2,6 +2,7 @@ package yesman.epicfight.api.event.types.registry;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.api.event.Event;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
@@ -27,7 +28,7 @@ public class EntityPatchRegistryEvent extends Event {
     /// Preferred over [#getTypeEntry()] and [#registerEntityPatchUnsafe] for type-safety:
     ///
     /// ```java
-    /// registerEntityPatch(EntityType.ZOMBIE, ZombiePatch::new);
+    /// registerEntityPatch(EntityTypes.ZOMBIE, ZombiePatch::new);
     /// ```
     ///
     /// @param entityType         the type of entity to patch
@@ -53,7 +54,7 @@ public class EntityPatchRegistryEvent extends Event {
     /// ```java
     /// registerEntityPatchUnsafe(
     ///        registry,
-    ///        EntityType.PLAYER,
+    ///        EntityTypes.PLAYER,
     ///        entity -> new ServerPlayerPatch((ServerPlayer) entity)
     /// );
     /// ```

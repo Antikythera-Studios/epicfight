@@ -11,8 +11,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -37,11 +36,11 @@ public record TrailInfo(
 	, int updateInterval
 	, int blockLight
 	, int skyLight
-	, ResourceLocation texturePath
+	, Identifier texturePath
 	, InteractionHand hand
 ) {
-    public static final ResourceLocation GENERIC_TRAIL_TEXTURE = EpicFight.identifier("textures/particle/swing_trail.png");
-    public static final ResourceLocation SWORDMASTER_SWING_TRAIL_TEX = EpicFight.identifier("textures/particle/swordmaster_trail.png");
+    public static final Identifier GENERIC_TRAIL_TEXTURE = EpicFight.identifier("textures/particle/swing_trail.png");
+    public static final Identifier SWORDMASTER_SWING_TRAIL_TEX = EpicFight.identifier("textures/particle/swordmaster_trail.png");
 	
 	public static final TrailInfo PREVIEWER_DEFAULT_TRAIL = TrailInfo.builder()
 			.startPos(new Vec3(0.0D, 0.0D, 0.0D))
@@ -192,8 +191,9 @@ public record TrailInfo(
 		
 		if (trailObj.has("particle_type")) {
 			String particleTypeName = GsonHelper.getAsString(trailObj, "particle_type");
-			SimpleParticleType particleType = (SimpleParticleType)BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(particleTypeName));
-			trailBuilder.type(particleType);
+			if (BuiltInRegistries.PARTICLE_TYPE.getValue(Identifier.parse(particleTypeName)) instanceof SimpleParticleType particleType) {
+				trailBuilder.type(particleType);
+			}
 		}
 		
 		if (trailObj.has("color")) {
@@ -235,83 +235,38 @@ public record TrailInfo(
 		return trailBuilder.create();
 	}
 	
-	public static TrailInfo deserialize(CompoundTag compoundTag) {
-		TrailInfo.Builder trailBuilder = TrailInfo.builder();
-		
-		if (compoundTag.contains("start_time") && compoundTag.contains("end_time")) {
-			float startTime = compoundTag.getFloat("start_time");
-			float endTime = compoundTag.getFloat("end_time");
-			trailBuilder.time(startTime, endTime);
-		}
-		
-		if (compoundTag.contains("fade_time")) {
-			float fadeTime = compoundTag.getFloat("fade_time");
-			trailBuilder.fadeTime(fadeTime);
-		}
-		
-		if (compoundTag.contains("lifetime")) {
-			trailBuilder.lifetime(compoundTag.getInt("lifetime"));
-		}
-		
-		if (compoundTag.contains("interpolations")) {
-			trailBuilder.interpolations(compoundTag.getInt("interpolations"));
-		}
-		
-		if (compoundTag.contains("update_interval")) {
-			trailBuilder.updateInterval(compoundTag.getInt("update_interval"));
-		}
-		
-		if (compoundTag.contains("joint")) {
-			trailBuilder.joint(compoundTag.getString("joint"));
-		}
-		
-		if (compoundTag.contains("texture_path")) {
-			trailBuilder.texture(compoundTag.getString("texture_path"));
-		}
-		
-		if (compoundTag.contains("particle_type")) {
-			String particleTypeName = compoundTag.getString("particle_type");
-			
-			SimpleParticleType particleType = (SimpleParticleType)BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(particleTypeName));
-			trailBuilder.type(particleType);
-		}
-		
-		if (compoundTag.contains("color")) {
-			ListTag color = compoundTag.getList("color", Tag.TAG_INT);
-			trailBuilder.r(color.getInt(0) / 255F);
-			trailBuilder.g(color.getInt(1) / 255F);
-			trailBuilder.b(color.getInt(2) / 255F);
-		}
-		
-		if (compoundTag.contains("begin_pos")) {
-			ListTag beginPos = compoundTag.getList("begin_pos", Tag.TAG_DOUBLE);
-			trailBuilder.startPos(new Vec3(beginPos.getDouble(0), beginPos.getDouble(1), beginPos.getDouble(2)));
-		}
-		
-		if (compoundTag.contains("end_pos")) {
-			ListTag endPos = compoundTag.getList("end_pos", Tag.TAG_DOUBLE);
-			trailBuilder.endPos(new Vec3(endPos.getDouble(0), endPos.getDouble(1), endPos.getDouble(2)));
-		}
-		
-		if (compoundTag.contains("block_light")) {
-			int blockLight = compoundTag.getInt("block_light");
-			trailBuilder.blockLight(blockLight);
-		}
-		
-		if (compoundTag.contains("sky_light")) {
-			int skyLight = compoundTag.getInt("sky_light");
-			trailBuilder.skyLight(skyLight);
-		}
-		
-		if (compoundTag.contains("item_skin_hand")) {
-			String itemSkinHand = compoundTag.getString("item_skin_hand");
-			InteractionHand hand = InteractionHand.valueOf(itemSkinHand.toUpperCase(Locale.ROOT));
-			trailBuilder.itemSkinHand(hand);
-		}
-		
-		return trailBuilder.create();
-	}
-	
+    public static TrailInfo deserialize(CompoundTag tag) {
+        Builder builder = TrailInfo.builder();
+        tag.getFloat("start_time").ifPresent(start ->
+            tag.getFloat("end_time").ifPresent(end -> builder.time(start, end)));
+        tag.getFloat("fade_time").ifPresent(builder::fadeTime);
+        tag.getInt("lifetime").ifPresent(builder::lifetime);
+        tag.getInt("interpolations").ifPresent(builder::interpolations);
+        tag.getInt("update_interval").ifPresent(builder::updateInterval);
+        tag.getString("joint").ifPresent(builder::joint);
+        tag.getString("texture_path").ifPresent(builder::texture);
+        tag.getString("particle_type").ifPresent(name -> {
+            if (BuiltInRegistries.PARTICLE_TYPE.getValue(Identifier.parse(name)) instanceof SimpleParticleType particle) {
+                builder.type(particle);
+            }
+        });
+        tag.getList("color").filter(color -> color.size() == 3).ifPresent(color -> {
+            builder.r(color.getIntOr(0, 0) / 255.0F);
+            builder.g(color.getIntOr(1, 0) / 255.0F);
+            builder.b(color.getIntOr(2, 0) / 255.0F);
+        });
+        tag.getList("begin_pos").filter(point -> point.size() == 3).ifPresent(point -> builder.startPos(readPoint(point)));
+        tag.getList("end_pos").filter(point -> point.size() == 3).ifPresent(point -> builder.endPos(readPoint(point)));
+        tag.getInt("block_light").ifPresent(builder::blockLight);
+        tag.getInt("sky_light").ifPresent(builder::skyLight);
+        tag.getString("item_skin_hand").ifPresent(name -> builder.itemSkinHand(InteractionHand.valueOf(name.toUpperCase(Locale.ROOT))));
+        return builder.create();
+    }
+
+    private static Vec3 readPoint(ListTag point) {
+        return new Vec3(point.getDoubleOr(0, 0), point.getDoubleOr(1, 0), point.getDoubleOr(2, 0));
+    }
+
 	public static class Builder {
 		private Vec3 start;
 		private Vec3 end;
@@ -328,7 +283,7 @@ public record TrailInfo(
 		private int updateInterval = 1;
 		private int blockLight;
 		private int skyLight;
-		private ResourceLocation texturePath;
+		private Identifier texturePath;
 		private InteractionHand hand = InteractionHand.MAIN_HAND;
 		
 		public TrailInfo.Builder startPos(Vec3 start) {
@@ -403,11 +358,11 @@ public record TrailInfo(
 		}
 		
 		public TrailInfo.Builder texture(String texturePath) {
-			this.texturePath = ResourceLocation.parse(texturePath);
+			this.texturePath = Identifier.parse(texturePath);
 			return this;
 		}
 		
-		public TrailInfo.Builder texture(ResourceLocation texturePath) {
+		public TrailInfo.Builder texture(Identifier texturePath) {
 			this.texturePath = texturePath;
 			return this;
 		}

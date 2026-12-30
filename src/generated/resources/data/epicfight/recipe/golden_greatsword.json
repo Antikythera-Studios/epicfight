@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "#": {
-      "item": "minecraft:stick"
-    },
-    "X": {
-      "item": "minecraft:gold_ingot"
-    }
+    "#": "minecraft:stick",
+    "X": "minecraft:gold_ingot"
   },
   "pattern": [
     " XX",
@@ -15,7 +11,6 @@
     "#X "
   ],
   "result": {
-    "count": 1,
     "id": "epicfight:golden_greatsword"
   }
 }

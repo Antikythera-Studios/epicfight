@@ -15,6 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
@@ -25,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.dimension.end.EndDragonFight;
+import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -119,17 +120,14 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
     public void onJoinWorld(EnderDragon entity, Level level, boolean worldgenSpawn) {
 		super.onJoinWorld(entity, level, worldgenSpawn);
 		
-		DragonPhaseInstance currentPhase = this.original.phaseManager.getCurrentPhase();
-		EnderDragonPhase<?> startPhase = (currentPhase == null || !(currentPhase instanceof PatchedDragonPhase)) ? PatchedPhases.FLYING : this.original.phaseManager.getCurrentPhase().getPhase();
-		this.original.phaseManager = new PhaseManagerPatch(this.original, this);
-		this.original.phaseManager.setPhase(startPhase);
+        PhaseManagerPatch.install(entity);
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.ENDER_DRAGON, EpicFightAttributes.IMPACT, 8.0D);
-		event.add(EntityType.ENDER_DRAGON, EpicFightAttributes.MAX_STRIKES, Double.MAX_VALUE);
-		event.add(EntityType.ENDER_DRAGON, Attributes.ATTACK_DAMAGE, 10.0D);
-		event.add(EntityType.ENDER_DRAGON, Attributes.STEP_HEIGHT, 1.0F);
+		event.add(EntityTypes.ENDER_DRAGON, EpicFightAttributes.IMPACT, 8.0D);
+		event.add(EntityTypes.ENDER_DRAGON, EpicFightAttributes.MAX_STRIKES, Double.MAX_VALUE);
+		event.add(EntityTypes.ENDER_DRAGON, Attributes.ATTACK_DAMAGE, 10.0D);
+		event.add(EntityTypes.ENDER_DRAGON, Attributes.STEP_HEIGHT, 1.0F);
 	}
 	
 	@Override
@@ -260,7 +258,7 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 					
 					if (!entity.isVehicle()) {
 						entity.push(d0, 0.0D, d1);
-						entity.hurtMarked = true;
+						entity.syncVelocity = true;
 					}
 				}
 			}
@@ -318,7 +316,7 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		double d0 = target.getX() - this.original.getX();
         double d1 = target.getZ() - this.original.getZ();
         float degree = 180.0F - (float)Math.toDegrees(Mth.atan2(d0, d1));
-		return Mth.clamp(Mth.wrapDegrees(degree - Mth.wrapDegrees(this.getOriginal().getYRot())), -this.getYRotLimit(), this.getYRotLimit());
+		return Math.clamp(Mth.wrapDegrees(degree - Mth.wrapDegrees(this.getOriginal().getYRot())), -this.getYRotLimit(), this.getYRotLimit());
 	}
 	
 	@Override
@@ -326,12 +324,15 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		super.onDeath(damageSource);
 
 		for (Player player : this.contributors.keySet()) {
+            if (!(player instanceof ServerPlayer serverPlayer)) {
+                continue;
+            }
 			ItemStack skillbook = new ItemStack(EpicFightItems.SKILLBOOK.get());
-			ItemStack modified = SetSkillFunction.builder(EpicFightSkills.DEMOLITION_LEAP.getRegisteredName())
+			ItemStack modified = SetSkillFunction.builder(EpicFightSkills.DEMOLITION_LEAP.asHolder())
 				.build()
 				.apply(skillbook,
 					new LootContext.Builder(
-						new LootParams.Builder(((ServerPlayer)player).serverLevel())
+						new LootParams.Builder(serverPlayer.level())
 							.withParameter(LootContextParams.THIS_ENTITY, this.original)
 							.withParameter(LootContextParams.ORIGIN, player.position())
 							.create(LootContextParamSets.ADVANCEMENT_ENTITY)
@@ -368,8 +369,8 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 			float zdiff = (yFrontL + yFrontR) * 0.5F - (yBackL + yBackR) * 0.5F;
 			float xdistance = 4.0F;
 			float zdistance = 5.7F;
-			this.xRoot += Mth.clamp(((float)Math.toDegrees(Math.atan2(zdiff, zdistance)) - this.xRoot), -1.0F, 1.0F);
-			this.zRoot += Mth.clamp(((float)Math.toDegrees(Math.atan2(xdiff, xdistance)) - this.zRoot), -1.0F, 1.0F);
+			this.xRoot += Math.clamp(((float)Math.toDegrees(Math.atan2(zdiff, zdistance)) - this.xRoot), -1.0F, 1.0F);
+			this.zRoot += Math.clamp(((float)Math.toDegrees(Math.atan2(xdiff, xdistance)) - this.zRoot), -1.0F, 1.0F);
 			float averageY = (yFrontL + yFrontR + yBackL + yBackR) * 0.25F;
 			
 			if (!this.isLogicalClient()) {
@@ -380,7 +381,7 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 	}
 	
 	public int getNearbyCrystals() {
-		return this.original.getDragonFight() != null ? this.original.getDragonFight().getCrystalsAlive() : 0;
+		return this.original.getDragonFight() != null ? this.original.getDragonFight().aliveCrystals() : 0;
 	}
 	
 	public void setFlyingPhase() {
@@ -486,11 +487,10 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		/**
 		 * A copy from {@link EnderDragon#aiStep()}
 		**/
-		if (this.original.getDragonFight() == null && !this.original.level().isClientSide) {
-			ServerLevel serverlevel = (ServerLevel)this.original.level();
-            EndDragonFight enddragonfight = serverlevel.getDragonFight();
+        if (this.original.getDragonFight() == null && this.original.level() instanceof ServerLevel server) {
+            EnderDragonFight enddragonfight = server.getDragonFight();
             
-            if (enddragonfight != null && this.original.getUUID().equals(enddragonfight.getDragonUUID())) {
+            if (enddragonfight != null && this.original.getUUID().equals(enddragonfight.dragonUUID())) {
             	this.original.setDragonFight(enddragonfight);
             }
 		}

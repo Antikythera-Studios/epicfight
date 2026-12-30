@@ -1,47 +1,66 @@
 package yesman.epicfight.client.renderer.patched.item;
 
-import org.joml.Matrix4f;
-
 import com.google.gson.JsonElement;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.MapRenderState;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MapItem;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public class RenderFilledMap extends RenderItemBase {
-	private static final RenderType MAP_BACKGROUND = RenderType.text(ResourceLocation.parse("textures/map/map_background.png"));
-	
-	public RenderFilledMap(JsonElement jsonElement) {
-		super(jsonElement);
-	}
-	
-	@Override
-	public void renderItemInHand(ItemStack stack, LivingEntityPatch<?> entitypatch, InteractionHand hand, OpenMatrix4f[] poses, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
-		OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
-		
-		poseStack.pushPose();
-		MathUtils.mulStack(poseStack, modelMatrix);
-		
-		if (hand == InteractionHand.MAIN_HAND && entitypatch.getOriginal().getOffhandItem().isEmpty()) {
-			poseStack.scale(2.0F, 2.0F, 2.0F);
-		}
-		
-		itemInHandRenderer.renderMap(poseStack, buffer, packedLight, stack);
-		VertexConsumer vertexconsumer = buffer.getBuffer(MAP_BACKGROUND);
-	    Matrix4f matrix4f = poseStack.last().pose();
-		
-		vertexconsumer.addVertex(matrix4f, -7.0F, -7.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F).setLight(packedLight);
-		vertexconsumer.addVertex(matrix4f, 135.0F, -7.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 0.0F).setLight(packedLight);
-		vertexconsumer.addVertex(matrix4f, 135.0F, 135.0F, 0.0F).setColor(255, 255, 255, 255).setUv(1.0F, 1.0F).setLight(packedLight);
-		vertexconsumer.addVertex(matrix4f, -7.0F, 135.0F, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 1.0F).setLight(packedLight);
+    private static final RenderType MAP_BACKGROUND = RenderTypes.text(Identifier.withDefaultNamespace("textures/map/map_background.png"));
 
-		poseStack.popPose();
+    public RenderFilledMap(JsonElement jsonElement) {
+        super(jsonElement);
+    }
+
+    @Override
+    public void renderItemInHand(ItemStack stack, LivingEntityPatch<?> entityPatch, InteractionHand hand, OpenMatrix4f[] poses,
+                                 SubmitNodeCollector collector, PoseStack pose, int packedLight, float partialTicks) {
+        pose.pushPose();
+        try {
+            MathUtils.mulStack(pose, this.getCorrectionMatrix(entityPatch, hand, poses));
+            if (hand == InteractionHand.MAIN_HAND && entityPatch.getOriginal().getOffhandItem().isEmpty()) {
+                pose.scale(2, 2, 2);
+            }
+            pose.rotateDegrees(Axis.YP, 180);
+            pose.rotateDegrees(Axis.ZP, 180);
+            pose.scale(.38F, .38F, .38F);
+            pose.translate(-.5F, -.5F, 0);
+            pose.scale(1 / 128F, 1 / 128F, 1 / 128F);
+
+            collector.submitCustomGeometry(pose, MAP_BACKGROUND, (framePose, output) -> {
+                vertex(framePose, output, -7, -7, 0, 0, packedLight);
+                vertex(framePose, output, 135, -7, 1, 0, packedLight);
+                vertex(framePose, output, 135, 135, 1, 1, packedLight);
+                vertex(framePose, output, -7, 135, 0, 1, packedLight);
+            });
+
+            var id = stack.get(DataComponents.MAP_ID);
+            var data = MapItem.getSavedData(stack, entityPatch.getOriginal().level());
+            if (id != null && data != null) {
+                var renderer = Minecraft.getInstance().getMapRenderer();
+                var map = new MapRenderState();
+                renderer.extractRenderState(id, data, map);
+                renderer.submit(map, pose, collector, false, packedLight);
+            }
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private static void vertex(PoseStack.Pose pose, VertexConsumer output, float x, float y, float u, float v, int light) {
+        output.addVertex(pose, x, y, 0).setColor(0xffffffff).setUv(u, v).setLight(light);
     }
 }

@@ -11,6 +11,6 @@ import java.util.function.Supplier;
 public final class DeferredMoveset extends DeferredHolderShim<Moveset.Builder, Moveset.Builder> {
     @ApiStatus.Internal
     public DeferredMoveset(ResourceKey<Moveset.Builder> key, Supplier<Moveset.Builder> supplier) {
-        super(EpicFightRegistries.Keys.MOVESETS, key.location(), supplier);
+        super(EpicFightRegistries.Keys.MOVESETS, key.identifier(), supplier);
     }
 }

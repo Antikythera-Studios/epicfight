@@ -1,0 +1,7 @@
+{
+  "parent": "epicfight:item/spear",
+  "textures": {
+    "layer0": "epicfight:item/stone_spear_gui"
+  },
+  "gui_light": "front"
+}

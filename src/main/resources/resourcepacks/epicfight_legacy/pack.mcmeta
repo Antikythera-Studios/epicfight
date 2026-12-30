@@ -1,6 +1,7 @@
 {
     "pack": {
-        "description": "epicfight legacy resource pack",
-        "pack_format": 34
+        "description": "Epic Fight Legacy",
+        "min_format": [104, 0],
+        "max_format": [104, 0]
     }
 }

@@ -4,55 +4,51 @@ import java.util.Map;
 
 import com.google.common.collect.Maps;
 
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public class OverlayManager {
 	private Map<String, OverlayManager.Overlay> overlays = Maps.newHashMap();
-	private double modifiedGamma;
-	private double originalGamma;
+	private float modifiedGamma;
 	private boolean isGammaChanged;
 
-	public void renderTick(int xResolution, int yResolution) {
+	public void renderTick(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		this.isGammaChanged = false;
-		this.overlays.entrySet().removeIf((entry) -> entry.getValue().render(xResolution, yResolution));
+		this.overlays.entrySet().removeIf((entry) -> entry.getValue().render(graphics, delta));
 	}
 	
 	public void remove(String overlayId) {
 		this.overlays.remove(overlayId);
 	}
 	
-	public void setModifiedGamma(double originalGamma) {
-		this.isGammaChanged = true;
-		this.modifiedGamma = originalGamma;
-	}
+	public void setModifiedGamma(float gamma) {
+        this.isGammaChanged = true;
+        this.modifiedGamma = gamma;
+    }
 
-	public double getModifiedGamma(double originalGamma) {
-		this.originalGamma = originalGamma;
-		return this.modifiedGamma;
-	}
-
-	public double getOriginalGamma() {
-		return this.originalGamma;
-	}
+    public float effectGamma(float baseGamma) {
+        return this.isGammaChanged ? this.modifiedGamma : baseGamma;
+    }
 
 	public boolean isGammaChanged() {
 		return this.isGammaChanged;
 	}
 
-	public void blendingTexture(String overlayId, ResourceLocation texture) {
-		if (Minecraft.renderNames()) {
+	public void blendingTexture(String overlayId, Identifier texture) {
+		if (!Minecraft.getInstance().gui.hud.isHidden()) {
 			this.overlays.put(overlayId, new BlendingTextureOverlay(texture));
 		}
 	}
 	
 	public void flickering(String overlayId, float deltaTime, float strength) {
-		if (Minecraft.renderNames()) {
+		if (!Minecraft.getInstance().gui.hud.isHidden()) {
 			this.overlays.put(overlayId, new FlickeringOverlay(deltaTime, strength));
 		}
 	}
 	
 	public abstract static class Overlay {
-		public abstract boolean render(int xResolution, int yResolution);
+		public abstract boolean render(GuiGraphicsExtractor graphics, DeltaTracker delta);
 	}
 }

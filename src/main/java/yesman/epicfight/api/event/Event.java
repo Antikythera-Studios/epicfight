@@ -1,11 +1,9 @@
 package yesman.epicfight.api.event;
 
 import org.jetbrains.annotations.ApiStatus;
-import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
-import yesman.epicfight.api.event.subscription.ContextAwareEventSubscription;
 
 /// When [EventHook] is fired, the typed event instance should be created. Refer to
-/// [EpicFightCameraAPI#onItemUseEvent] to see the usage
+/// [yesman.epicfight.api.client.camera.EpicFightCameraAPI#onItemUseEvent] to see the usage
 public abstract class Event {
     /// Holds information about who has subscribed, and who canceled the event
     /// the identifier of subscribers can be specified as parameter in [EventHook#registerEvent],
@@ -34,7 +32,7 @@ public abstract class Event {
 	/// Returns [EventContext], which is used by [ContextAwareEventSubscription]
     ///
     /// This should only be called by [EventHook#post] and developers should use
-    /// the event context provided as a parameter of [ContextAwareEventSubscription]
+    /// the event context provided as a parameter of [yesman.epicfight.api.event.subscription.ContextAwareEventSubscription]
 	@ApiStatus.Internal
 	public EventContext getEventContext() {
 		return this.eventContext;

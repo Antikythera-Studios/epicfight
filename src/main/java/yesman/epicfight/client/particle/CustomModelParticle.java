@@ -1,83 +1,102 @@
 package yesman.epicfight.client.particle;
 
-import org.joml.Quaternionf;
-
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.Particle;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Mesh;
 import yesman.epicfight.api.utils.math.QuaternionUtils;
+import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 
-public abstract class CustomModelParticle<M extends Mesh> extends Particle {
-	protected final AssetAccessor<M> particleMeshProvider;
-	protected float pitch;
-	protected float pitchO;
-	protected float yaw;
-	protected float yawO;
-	protected float scale = 1.0F;
-	protected float scaleO = 1.0F;
-	
-	public CustomModelParticle(ClientLevel level, double x, double y, double z, double xd, double yd, double zd, AssetAccessor<M> particleMesh) {
-		super(level, x, y, z, xd, yd, zd);
-		this.particleMeshProvider = particleMesh;
-	}
-	
-	@Override
-	public void render(VertexConsumer vertexConsumer, Camera camera, float partialTicks) {
-		PoseStack poseStack = new PoseStack();
-		poseStack.pushPose();
-		this.setupPoseStack(poseStack, camera, partialTicks);
-		this.prepareDraw(poseStack, partialTicks);
-		this.particleMeshProvider.get().draw(poseStack, vertexConsumer, Mesh.DrawingFunction.POSITION_TEX_COLOR_LIGHTMAP, this.getLightColor(partialTicks), this.rCol, this.gCol, this.bCol, this.alpha, OverlayTexture.NO_OVERLAY);
-		this.revert(poseStack);
-		poseStack.popPose();
-	}
-	
-	@Override
-	public void tick() {
-		if (this.age++ >= this.lifetime) {
-			this.remove();
-		} else {
-			this.pitchO = this.pitch;
-			this.yawO = this.yaw;
-			this.oRoll = this.roll;
-			this.scaleO = this.scale;
-		}
-	}
-	
-	public void prepareDraw(PoseStack poseStack, float partialTicks) {
-	}
-	
-	protected void setupPoseStack(PoseStack poseStack, Camera camera, float partialTicks) {
-		poseStack.pushPose();
-		
-		Vec3 cameraPosition = camera.getPosition();
-		float x = (float)(Mth.lerp(partialTicks, this.xo, this.x) - cameraPosition.x());
-		float y = (float)(Mth.lerp(partialTicks, this.yo, this.y) - cameraPosition.y());
-		float z = (float)(Mth.lerp(partialTicks, this.zo, this.z) - cameraPosition.z());
-		poseStack.translate(x, y, z);
-		
-		Quaternionf rotation = new Quaternionf(0.0F, 0.0F, 0.0F, 1.0F);
-		float roll = Mth.lerp(partialTicks, this.oRoll, this.roll);
-		float pitch = Mth.lerp(partialTicks, this.pitchO, this.pitch);
-		float yaw = Mth.lerp(partialTicks, this.yawO, this.yaw);
-		rotation.mul(QuaternionUtils.YP.rotationDegrees(180.0F - yaw));
-		rotation.mul(QuaternionUtils.XP.rotationDegrees(pitch));
-		rotation.mul(QuaternionUtils.ZP.rotationDegrees(roll));
-		poseStack.mulPose(rotation);
-		
-		float scale = (float)Mth.lerp(partialTicks, this.scaleO, this.scale);
-		poseStack.scale(scale, scale, scale);
-	}
-	
-	protected void revert(PoseStack poseStack) {
-		poseStack.popPose();
-	}
+public abstract class CustomModelParticle<M extends Mesh> extends GeometryParticle {
+    private final AssetAccessor<M> particleMeshProvider;
+    protected float pitch;
+    protected float pitchO;
+    protected float yaw;
+    protected float yawO;
+    protected float roll;
+    protected float oRoll;
+    protected float scale = 1.0F;
+    protected float scaleO = 1.0F;
+    protected float rCol = 1.0F;
+    protected float gCol = 1.0F;
+    protected float bCol = 1.0F;
+    protected float alpha = 1.0F;
+
+    protected CustomModelParticle(ClientLevel level, double x, double y, double z, AssetAccessor<M> particleMesh) {
+        super(level, x, y, z);
+        this.particleMeshProvider = particleMesh;
+    }
+
+    @Override
+    protected ParticleGroupRenderState captureGeometry(Camera camera, float partialTick) {
+        M mesh = this.particleMeshProvider.get();
+        if (mesh == null || this.alpha <= 0.0F) {
+            return null;
+        }
+
+        PoseStack poseStack = new PoseStack();
+        this.setupPoseStack(poseStack, camera, partialTick);
+        RenderType layer = this.geometryLayer();
+        int light = this.getLightCoords(partialTick);
+        float red = this.rCol;
+        float green = this.gCol;
+        float blue = this.bCol;
+        float opacity = this.alpha;
+        return (collector, cameraState) -> collector.submitCustomGeometry(poseStack, layer, (pose, output) -> {
+            PoseStack framePose = new PoseStack();
+            framePose.last().set(pose);
+            mesh.draw(framePose, output, Mesh.DrawingFunction.POSITION_TEX_COLOR_LIGHTMAP, light, red, green, blue,
+                opacity, OverlayTexture.NO_OVERLAY);
+        });
+    }
+
+    protected RenderType geometryLayer() {
+        return EpicFightRenderTypes.untexturedParticleModel();
+    }
+
+    @Override
+    protected AABB geometryBounds() {
+        return super.geometryBounds().inflate(1.25F * Math.max(this.scale, this.scaleO));
+    }
+
+    @Override
+    public void tick() {
+        if (this.age++ >= this.lifetime) {
+            this.remove();
+        } else {
+            this.pitchO = this.pitch;
+            this.yawO = this.yaw;
+            this.oRoll = this.roll;
+            this.scaleO = this.scale;
+        }
+    }
+
+    protected void translateFromCamera(PoseStack poseStack, Camera camera, float partialTicks) {
+        Vec3 cameraPosition = camera.position();
+        poseStack.translate(Mth.lerp(partialTicks, this.xo, this.x) - cameraPosition.x(),
+            Mth.lerp(partialTicks, this.yo, this.y) - cameraPosition.y(),
+            Mth.lerp(partialTicks, this.zo, this.z) - cameraPosition.z());
+    }
+
+    protected void setupPoseStack(PoseStack poseStack, Camera camera, float partialTicks) {
+        this.translateFromCamera(poseStack, camera, partialTicks);
+        float roll = Mth.lerp(partialTicks, this.oRoll, this.roll);
+        float pitch = Mth.lerp(partialTicks, this.pitchO, this.pitch);
+        float yaw = Mth.lerp(partialTicks, this.yawO, this.yaw);
+        Quaternionf rotation = QuaternionUtils.YP.rotationDegrees(180.0F - yaw)
+            .mul(QuaternionUtils.XP.rotationDegrees(pitch))
+            .mul(QuaternionUtils.ZP.rotationDegrees(roll));
+        poseStack.rotate(rotation);
+
+        float size = Mth.lerp(partialTicks, this.scaleO, this.scale);
+        poseStack.scale(size, size, size);
+    }
 }

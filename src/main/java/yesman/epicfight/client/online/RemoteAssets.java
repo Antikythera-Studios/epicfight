@@ -4,10 +4,7 @@ import yesman.epicfight.EpicFight;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Queues;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Mesh;
 import yesman.epicfight.client.online.texture.RemoteTexture;
@@ -15,14 +12,16 @@ import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.main.EpicFightSharedConstants;
 
 import javax.annotation.Nullable;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 public class RemoteAssets {
 	private static final RemoteAssets INSTANCE = new RemoteAssets();
-	private static final TextureManager TEXTURE_MANAGER = Minecraft.getInstance().getTextureManager();
+	private final Set<Identifier> requestedTextures = new HashSet<>();
 	
 	public static RemoteAssets getInstance() {
 		return INSTANCE;
@@ -63,13 +62,10 @@ public class RemoteAssets {
 		return this.cachedMeshes.get(seq);
 	}
 	
-	public synchronized ResourceLocation getRemoteTexture(String fileName) {
-		ResourceLocation textureLocation = ResourceLocation.fromNamespaceAndPath(EpicFight.EPICSKINS_MODID, "textures/remote/" + fileName);
-		AbstractTexture texture = TEXTURE_MANAGER.getTexture(textureLocation, MissingTextureAtlasSprite.getTexture());
-		
-		if (texture == MissingTextureAtlasSprite.getTexture()) {
-			AbstractTexture httptexture = new RemoteTexture(EpicFightSharedConstants.webServerDomain() + "/textures/" + fileName, MissingTextureAtlasSprite.getLocation());
-			TEXTURE_MANAGER.register(textureLocation, httptexture);
+	public synchronized Identifier getRemoteTexture(String fileName) {
+		Identifier textureLocation = Identifier.fromNamespaceAndPath(EpicFight.EPICSKINS_MODID, "textures/remote/" + fileName);
+		if (this.requestedTextures.add(textureLocation)) {
+			RemoteTexture.download(textureLocation, EpicFightSharedConstants.webServerDomain() + "/textures/" + fileName);
 		}
 		
 		return textureLocation;
@@ -99,7 +95,7 @@ public class RemoteAssets {
 		}
 		
 		@Override
-		public ResourceLocation registryName() {
+		public Identifier registryName() {
 			return null;
 		}
 		

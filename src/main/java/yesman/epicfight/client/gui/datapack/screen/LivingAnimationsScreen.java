@@ -10,11 +10,10 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.CommonComponents;
@@ -52,9 +51,7 @@ public class LivingAnimationsScreen extends Screen {
 		super(Component.translatable("datapack_edit.weapon_type.living_animations"));
 		
 		this.parentScreen = parentScreen;
-		this.minecraft = Minecraft.getInstance();
 		this.rootTag = rootTag;
-		this.font = Minecraft.getInstance().font;
 		
 		this.modelPreviewer = new ModelPreviewer(106, 200, 60, 49, HorizontalSizing.LEFT_RIGHT, VerticalSizing.TOP_BOTTOM, Armatures.BIPED, Meshes.BIPED);
 		
@@ -175,7 +172,7 @@ public class LivingAnimationsScreen extends Screen {
 			List<ModifiablePair<String, String>> list = Lists.newArrayList();
 			
 			for (Map.Entry<String, Tag> entry$2 : ((CompoundTag)entry.getValue()).tags.entrySet()) {
-				list.add(ModifiablePair.of(entry$2.getKey(), entry$2.getValue().getAsString()));
+				list.add(ModifiablePair.of(entry$2.getKey(), ParseUtil.tagText(entry$2.getValue())));
 			}
 			
 			this.styles.add(PackEntry.ofValue(entry.getKey(), list));
@@ -200,8 +197,8 @@ public class LivingAnimationsScreen extends Screen {
 			
 			for (PackEntry<String, List<ModifiablePair<String, String>>> entry : this.styles) {
 				if (styles.contains(entry.getKey())) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Unable to save because of duplicated style: " + entry.getKey(), this, (button2) -> {
-						this.minecraft.setScreen(this);
+					this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Unable to save because of duplicated style: " + entry.getKey(), this, (button2) -> {
+						this.minecraft.gui.setScreen(this);
 					}, 180, 90));
 					return;
 				}
@@ -225,8 +222,8 @@ public class LivingAnimationsScreen extends Screen {
 			}
 			
 			if (!allTagsNormal) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "No animation named: " + animation + " in " + style, this, (button2) -> {
-					this.minecraft.setScreen(this);
+				this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "No animation named: " + animation + " in " + style, this, (button2) -> {
+					this.minecraft.gui.setScreen(this);
 				}, 180, 90));
 			} else {
 				this.rootTag.tags.clear();
@@ -246,11 +243,11 @@ public class LivingAnimationsScreen extends Screen {
 		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 														(button2) -> {
 															this.onClose();
 														}, (button2) -> {
-															this.minecraft.setScreen(this);
+															this.minecraft.gui.setScreen(this);
 														}, 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
 		
@@ -263,7 +260,7 @@ public class LivingAnimationsScreen extends Screen {
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 		this.modelPreviewer.onDestroy();
 	}
 	
@@ -273,25 +270,19 @@ public class LivingAnimationsScreen extends Screen {
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
 	}
 	
 	private static final Map<LivingMotion, AssetAccessor<? extends StaticAnimation>> LIVING_ANIMTIONS = Maps.newHashMap();

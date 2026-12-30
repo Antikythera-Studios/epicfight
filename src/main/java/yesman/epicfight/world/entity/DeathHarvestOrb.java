@@ -1,8 +1,11 @@
 package yesman.epicfight.world.entity;
 
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.syncher.SynchedEntityData.Builder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
@@ -43,6 +46,10 @@ public class DeathHarvestOrb extends Entity {
 		this.noPhysics = true;
 		
 		if (!this.level().isClientSide()) {
+            if (this.dest == null || !this.dest.isAlive() || this.dest.level() != this.level()) {
+                this.discard();
+                return;
+            }
 			double scaleFactor = Math.pow(Math.max(0.0D, (this.tickCount - 10) / 10.0D), 2);
 			Vec3 destCenter = this.dest.position().add(0.0D, this.dest.getBbHeight() * 0.5D, 0.0D);
 			Vec3 v1 = destCenter.subtract(this.position()).scale(scaleFactor);
@@ -52,7 +59,9 @@ public class DeathHarvestOrb extends Entity {
 			if (this.position().distanceToSqr(destCenter) < 0.5625D || this.tickCount > 40) {
 				EpicFightCapabilities.getUnparameterizedEntityPatch(this.dest, ServerPlayerPatch.class).ifPresent(playerpatch -> {
 					SkillContainer container = playerpatch.getSkill(SkillSlots.WEAPON_INNATE);
-					container.getSkill().setConsumptionSynchronize(container, container.getResource() + this.value);
+                    if (container != null && container.getSkill() != null) {
+                        container.getSkill().setConsumptionSynchronize(container, container.getResource() + this.value);
+                    }
 				});
 				
 				this.discard();
@@ -62,12 +71,17 @@ public class DeathHarvestOrb extends Entity {
 		}
 	}
 	
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        return false;
+    }
+
 	@Override
-	public void readAdditionalSaveData(CompoundTag tag) {
+	protected void readAdditionalSaveData(ValueInput input) {
 	}
 	
 	@Override
-	public void addAdditionalSaveData(CompoundTag tag) {
+	protected void addAdditionalSaveData(ValueOutput output) {
 	}
 	
 	@Override

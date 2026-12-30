@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:wooden_tachi"
+        "recipes": "epicfight:wooden_tachi"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

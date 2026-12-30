@@ -1,14 +1,16 @@
 package yesman.epicfight.client.gui.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -31,11 +33,11 @@ import java.util.*;
 import java.util.stream.Stream;
 
 public class SkillEditScreen extends Screen {
-    public static final ResourceLocation EMPTY_SKILL_SLOT_ICON = EpicFight.identifier("textures/gui/empty.png");
-    public static final ResourceLocation SCROLL_ARROW_UP = EpicFight.identifier("textures/gui/scroll_arrow_up.png");
-    public static final ResourceLocation SCROLL_ARROW_DOWN = EpicFight.identifier("textures/gui/scroll_arrow_down.png");
+    public static final Identifier EMPTY_SKILL_SLOT_ICON = EpicFight.identifier("textures/gui/empty.png");
+    public static final Identifier SCROLL_ARROW_UP = EpicFight.identifier("textures/gui/scroll_arrow_up.png");
+    public static final Identifier SCROLL_ARROW_DOWN = EpicFight.identifier("textures/gui/scroll_arrow_down.png");
 
-    private static final ResourceLocation SKILL_EDIT_UI = EpicFight.identifier("textures/gui/screen/skill_edit.png");
+    private static final Identifier SKILL_EDIT_UI = EpicFight.identifier("textures/gui/screen/skill_edit.png");
     private static final MutableComponent NO_SKILLS = Component.translatable(LangKeys.GUI_MESSAGE_SKILL_EDIT_NO_SKILLS);
 
     private static final int MAX_SKILL_OPTIONS_ROWS = 6;
@@ -66,15 +68,7 @@ public class SkillEditScreen extends Screen {
         this.equipSkillButtons.clear();
         this.up = null;
         this.down = null;
-        this.maxScroll = Math.max(SkillSlot.ENUM_MANAGER.universalValues().stream().filter(skillSlot -> skillSlot.category().learnable()).toList().size() - MAX_SLOT_ROWS, 0);
-
-        if (this.maxScroll > 0) {
-            this.up = new ScrollArrow(this.width / 2 - 95, this.height / 2 - 114, 16, 16, button -> this.scrollUp(), true);
-            this.down = new ScrollArrow(this.width / 2 - 95, this.height / 2 + 98, 16, 16, button -> this.scrollDown(), false);
-
-            this.addRenderableWidget(this.up);
-            this.addRenderableWidget(this.down);
-        }
+        this.scroll = 0;
 
         int left = this.width / 2 - 96;
         int top = this.height / 2 - 82;
@@ -120,7 +114,7 @@ public class SkillEditScreen extends Screen {
                             this.start = 0;
 
                             for (Button shownButton : this.equipSkillButtons) {
-                                this.children().remove(shownButton);
+                                this.removeWidget(shownButton);
                             }
 
                             this.equipSkillButtons.clear();
@@ -176,43 +170,52 @@ public class SkillEditScreen extends Screen {
                 top+=STRIDE;
             }
 
-            this.scroll = 0;
-            this.setScrollVisibilities();
         }
+
+        this.maxScroll = Math.max(this.slotButtons.size() - MAX_SLOT_ROWS, 0);
+        if (this.maxScroll > 0) {
+            this.up = new ScrollArrow(this.width / 2 - 95, this.height / 2 - 114, 16, 16, button -> this.scrollUp(), true);
+            this.down = new ScrollArrow(this.width / 2 - 95, this.height / 2 + 98, 16, 16, button -> this.scrollDown(), false);
+
+            this.addRenderableWidget(this.up);
+            this.addRenderableWidget(this.down);
+        }
+
+        this.setScrollVisibilities();
 
         if (this.selectedSlotButton != null) {
             this.selectedSlotButton = this.slotButtons.get(this.selectedSlotButton.skillContainer.getSlot());
-            this.selectedSlotButton.onPress();
+            if (this.selectedSlotButton != null) this.selectedSlotButton.showCategory();
         }
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
         if (this.canScroll()) {
             int scrollPosition = (int)(140 * (this.start / (float)(this.equipSkillButtons.size() - MAX_SKILL_OPTIONS_ROWS)));
-            guiGraphics.blit(SKILL_EDIT_UI, this.width / 2 + 80, this.height / 2 - 80 + scrollPosition, 12, 15, 231, 2, 12, 15, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILL_EDIT_UI, this.width / 2 + 80, this.height / 2 - 80 + scrollPosition, 231, 2, 12, 15, 256, 256);
         }
 
         int maxShowingButtons = Math.min(this.equipSkillButtons.size(), MAX_SKILL_OPTIONS_ROWS);
 
         for (int i = this.start; i < maxShowingButtons + this.start; ++i) {
-            this.equipSkillButtons.get(i).render(guiGraphics, mouseX, mouseY, partialTick);
+            this.equipSkillButtons.get(i).extractRenderState(guiGraphics);
         }
 
         for (SlotButton sb : this.slotButtons.values()) {
-            sb.render(guiGraphics, mouseX, mouseY, partialTick);
+            sb.extractRenderState(guiGraphics);
         }
 
-        if (this.up != null) this.up.render(guiGraphics, mouseX, mouseY, partialTick);
-        if (this.down != null) this.down.render(guiGraphics, mouseX, mouseY, partialTick);
+        if (this.up != null) this.up.extractRenderState(guiGraphics);
+        if (this.down != null) this.down.extractRenderState(guiGraphics);
 
         if (this.slotButtons.isEmpty()) {
             int lineHeight = 0;
 
             for (FormattedCharSequence s : this.font.split(NO_SKILLS, 140)) {
-                guiGraphics.drawString(this.font, s, this.width / 2 - 65, this.height / 2 - 72 + lineHeight, 3158064, false);
+                guiGraphics.text(this.font, s, this.width / 2 - 65, this.height / 2 - 72 + lineHeight, 0xFF303030, false);
 
                 lineHeight += 10;
             }
@@ -220,9 +223,11 @@ public class SkillEditScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderTransparentBackground(guiGraphics);
-        guiGraphics.blit(SKILL_EDIT_UI, this.width / 2 - 104, this.height / 2 - 100, 0, 0, 208, 200);
+    public void extractBackground(@NotNull GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        this.extractTransparentBackground(guiGraphics);
+        guiGraphics.blit(GuiPipeline.TEXTURED, SKILL_EDIT_UI, this.width / 2 - 104, this.height / 2 - 100, 0, 0, 208, 200, 256, 256);
     }
 
     private boolean canScroll() {
@@ -242,7 +247,7 @@ public class SkillEditScreen extends Screen {
         this.start = 0;
 
         for (Button shownButton : this.equipSkillButtons) {
-            this.children().remove(shownButton);
+            this.removeWidget(shownButton);
         }
 
         this.equipSkillButtons.clear();
@@ -354,7 +359,7 @@ public class SkillEditScreen extends Screen {
 
     private boolean isButtonVisible(Button button) {
         int buttonOrder = this.equipSkillButtons.indexOf(button);
-        return buttonOrder >= this.start && buttonOrder <= this.start + MAX_SKILL_OPTIONS_ROWS;
+        return buttonOrder >= this.start && buttonOrder < this.start + MAX_SKILL_OPTIONS_ROWS;
     }
 
     @Override
@@ -408,7 +413,7 @@ public class SkillEditScreen extends Screen {
     }
 
     protected void scrollUp() {
-        int nextScroll = Mth.clamp(this.scroll - 1, 0, this.maxScroll);
+        int nextScroll = Math.clamp(this.scroll - 1, 0, this.maxScroll);
 
         if (this.scroll != nextScroll) {
             this.scroll = nextScroll;
@@ -418,7 +423,7 @@ public class SkillEditScreen extends Screen {
     }
 
     protected void scrollDown() {
-        int nextScroll = Mth.clamp(this.scroll + 1, 0, this.maxScroll);
+        int nextScroll = Math.clamp(this.scroll + 1, 0, this.maxScroll);
 
         if (this.scroll != nextScroll) {
             this.scroll = nextScroll;
@@ -431,13 +436,17 @@ public class SkillEditScreen extends Screen {
         int i = 0;
 
         for (SlotButton slotButton : this.slotButtons.values()) {
-            slotButton.visible = i >= this.scroll && i < this.scroll + MAX_SLOT_ROWS;
+            slotButton.setVisible(i >= this.scroll && i < this.scroll + MAX_SLOT_ROWS);
             i++;
         }
     }
 
     class SlotButton extends Button {
         private static final int SIZE = 18;
+
+        void showCategory() {
+            this.onPress.onPress(this);
+        }
         private final SkillContainer skillContainer;
         private final Component slotExplanation;
 
@@ -450,17 +459,17 @@ public class SkillEditScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             this.active = !this.skillContainer.onReplaceCooldown();
-            int y = ((this.isHoveredOrFocused() || selectedSlotButton == this) && !this.skillContainer.onReplaceCooldown()) ? 35 : 17;
-            guiGraphics.blit(SKILL_EDIT_UI, this.getX(), this.getY(), 237, y, this.width, this.height);
+            int y = ((this.isHighlighted() || selectedSlotButton == this) && !this.skillContainer.onReplaceCooldown()) ? 35 : 17;
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILL_EDIT_UI, this.getX(), this.getY(), 237, y, this.width, this.height, 256, 256);
 
             if (!this.skillContainer.isEmpty()) {
-                RenderSystem.enableBlend();
-                guiGraphics.blit(this.skillContainer.getSkill().getSkillTexture(), this.getX() + 1, this.getY() + 1, this.getWidth() - 2, this.getHeight() - 2, 0, 0, 128, 128, 128, 128);
-                RenderSystem.disableBlend();
+                guiGraphics.blit(GuiPipeline.TEXTURED, this.skillContainer.getSkill().getSkillTexture(), this.getX() + 1, this.getY() + 1, 0, 0, this.getWidth() - 2, this.getHeight() - 2, 128, 128, 128, 128);
             } else {
-                guiGraphics.blit(EMPTY_SKILL_SLOT_ICON, this.getX() + 1, this.getY() + 1, this.getWidth() - 2, this.getHeight() - 2, 0, 0, 128, 128, 128, 128);
+                guiGraphics.blit(GuiPipeline.TEXTURED, EMPTY_SKILL_SLOT_ICON, this.getX() + 1, this.getY() + 1, 0, 0, this.getWidth() - 2, this.getHeight() - 2, 128, 128, 128, 128);
             }
 
             if (this.skillContainer.onReplaceCooldown()) {
@@ -468,7 +477,7 @@ public class SkillEditScreen extends Screen {
                 float lerp = Mth.clampedLerp(0.0F, 16.0F, 1.0F - (float)this.skillContainer.getReplaceCooldown() / maxCooldown);
                 guiGraphics.fill(this.getX() + 1, this.getY() + 1 + (int)lerp, this.getX() + 17, this.getY() + 17, 0x78000000);
 
-                if (this.isHoveredOrFocused()) {
+                if (this.isHighlighted()) {
                     this.setTooltip(Tooltip.create(Component.translatable(LangKeys.GUI_MESSAGE_SELECT_SKILL_CONTAINER_ON_COOLDOWN, this.skillContainer.getReplaceCooldown() / 20)));
                 }
             } else {
@@ -532,19 +541,19 @@ public class SkillEditScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(@NotNull GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             this.active = true;
-            int yTex = (this.isHoveredOrFocused() || selectedSlotButton == this) ? 35 : 17;
-            guiGraphics.blit(SKILL_EDIT_UI, this.getX(), this.getY(), 237, yTex, this.width, this.height);
+            int yTex = (this.isHighlighted() || selectedSlotButton == this) ? 35 : 17;
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILL_EDIT_UI, this.getX(), this.getY(), 237, yTex, this.width, this.height, 256, 256);
 
             SkillContainer firstEquipped = SkillEditScreen.this.findFirstEquippedCorePassive();
 
             if (firstEquipped != null && firstEquipped.getSkill() != null) {
-                RenderSystem.enableBlend();
-                guiGraphics.blit(firstEquipped.getSkill().getSkillTexture(), this.getX() + 1, this.getY() + 1, this.getWidth() - 2, this.getHeight() - 2, 0, 0, 128, 128, 128, 128);
-                RenderSystem.disableBlend();
+                guiGraphics.blit(GuiPipeline.TEXTURED, firstEquipped.getSkill().getSkillTexture(), this.getX() + 1, this.getY() + 1, 0, 0, this.getWidth() - 2, this.getHeight() - 2, 128, 128, 128, 128);
             } else {
-                guiGraphics.blit(EMPTY_SKILL_SLOT_ICON, this.getX() + 1, this.getY() + 1, this.getWidth() - 2, this.getHeight() - 2, 0, 0, 128, 128, 128, 128);
+                guiGraphics.blit(GuiPipeline.TEXTURED, EMPTY_SKILL_SLOT_ICON, this.getX() + 1, this.getY() + 1, 0, 0, this.getWidth() - 2, this.getHeight() - 2, 128, 128, 128, 128);
             }
 
             int equipped = SkillEditScreen.this.countEquippedCorePassives();
@@ -563,14 +572,16 @@ public class SkillEditScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            if (this.up && scroll != 0) guiGraphics.blit(SCROLL_ARROW_UP, this.getX(), this.getY(), this.width, this.height, 0, 0, 16, 16, 16, 16);
-            else if (!this.up && scroll != maxScroll) guiGraphics.blit(SCROLL_ARROW_DOWN, this.getX(), this.getY(), this.width, this.height, 0, 0, 16, 16, 16, 16);
+        protected void extractContents(@NotNull GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
+            if (this.up && scroll != 0) guiGraphics.blit(GuiPipeline.TEXTURED, SCROLL_ARROW_UP, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16, 16, 16);
+            else if (!this.up && scroll != maxScroll) guiGraphics.blit(GuiPipeline.TEXTURED, SCROLL_ARROW_DOWN, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16, 16, 16);
         }
 
         @Override
-        protected boolean clicked(double mouseX, double mouseY) {
-            return super.clicked(mouseX, mouseY) && (this.up && scroll != 0 || !this.up && scroll != maxScroll);
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            return (this.up ? scroll > 0 : scroll < maxScroll) && super.mouseClicked(event, doubleClick);
         }
     }
 
@@ -587,17 +598,18 @@ public class SkillEditScreen extends Screen {
         }
 
         @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        public void extractContents(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             this.isHovered = mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
-            int texY = (this.isHoveredOrFocused() || !this.active) ? 224 : 200;
-            guiGraphics.blit(SKILL_EDIT_UI, this.getX(), this.getY(), 0, texY, this.width, this.height);
+            int texY = (this.isHighlighted() || !this.active) ? 224 : 200;
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILL_EDIT_UI, this.getX(), this.getY(), 0, texY, this.width, this.height, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, this.skill.getSkillTexture(), this.getX() + 5, this.getY() + 4, 0, 0, 16, 16, 128, 128, 128, 128);
+            guiGraphics.text(font, this.getMessage(), this.getX() + SPACING, this.getY() + 2, -1, false);
 
-            RenderSystem.enableBlend();
-            guiGraphics.blit(this.skill.getSkillTexture(), this.getX() + 5, this.getY() + 4, 16, 16, 0, 0, 128, 128, 128, 128);
-            guiGraphics.drawString(font, this.getMessage(), this.getX() + SPACING, this.getY() + 2, -1, false);
-
-            if (!this.active) {
-                guiGraphics.drawString(font, Component.literal(skills.getSkillContainer(this.skill).getSlot().toString().toLowerCase(Locale.ROOT)), this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 16736352, false);
+            SkillContainer equipped = skills.getSkillContainer(this.skill);
+            if (equipped != null) {
+                guiGraphics.text(font, Component.literal(equipped.getSlot().toString().toLowerCase(Locale.ROOT)), this.getX() + EquipSkillButton.SPACING, this.getY() + 12, 0xFFFF6060, false);
 
                 if (this.isHovered) {
                     int dx = this.getDeequipButtonX();
@@ -620,13 +632,17 @@ public class SkillEditScreen extends Screen {
         }
 
         @Override
-        public boolean mouseClicked(double x, double y, int pressType) {
-            if (this.visible && pressType == 0 && !this.active && this.isMouseOverDeequip(x, y)) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            if (!SkillEditScreen.this.isButtonVisible(this)) return false;
+            double x = event.x();
+            double y = event.y();
+            int pressType = event.button();
+            if (this.visible && pressType == InputConstants.MOUSE_BUTTON_LEFT && !this.active && this.isMouseOverDeequip(x, y)) {
                 this.deequipSkill();
                 return true;
             }
 
-            if (this.visible && pressType == 1) {
+            if (this.visible && pressType == InputConstants.MOUSE_BUTTON_RIGHT) {
                 boolean flag = this.clickedNoCountActive(x, y);
 
                 if (flag) {
@@ -635,7 +651,7 @@ public class SkillEditScreen extends Screen {
                 }
             }
 
-            return super.mouseClicked(x, y, pressType);
+            return super.mouseClicked(event, doubleClick);
         }
 
         private int getDeequipButtonX() {
@@ -669,7 +685,7 @@ public class SkillEditScreen extends Screen {
 
         public void openSkillInfoScreen() {
             this.playDownSound(Minecraft.getInstance().getSoundManager());
-            minecraft.setScreen(new SkillBookScreen(player, this.skill, null, SkillEditScreen.this));
+            minecraft.gui.setScreen(new SkillBookScreen(player, this.skill, null, SkillEditScreen.this));
         }
 
         @Override

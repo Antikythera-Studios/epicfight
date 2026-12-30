@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:stone_dagger"
+        "recipes": "epicfight:stone_dagger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

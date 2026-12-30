@@ -3,6 +3,7 @@ package yesman.epicfight.api.utils;
 import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
@@ -60,7 +61,7 @@ public class HitEntityList {
 			List<Entity> hitEntites = Lists.newArrayList();
 			
 			for (Entity entity : list) {
-				if (entity.is(attacker.getTarget())) {
+				if ((entity == attacker.getTarget())) {
 					hitEntites.add(entity);
 				}
 			}
@@ -86,22 +87,23 @@ public class HitEntityList {
 				LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(e, LivingEntityPatch.class);
 
 				if (entitypatch != null) {
-					if (attacker.getOriginal().is(entitypatch.getTarget())) {
+					if ((attacker.getOriginal() == entitypatch.getTarget())) {
 						firstTargets.add(e);
 						continue;
 					}
 				}
 				
 				if (e instanceof Mob mob) {
-					if (attacker.getOriginal().is(mob.getTarget())) {
+					if ((attacker.getOriginal() == mob.getTarget())) {
 						firstTargets.add(mob);
 						continue;
 					} else {
 						GoalSelector targetingAi = mob.targetSelector;
 						
 						for (WrappedGoal goal : targetingAi.getAvailableGoals()) {
-							if (goal.getGoal() instanceof NearestAttackableTargetGoal<?> targetGoal) {
-								if (targetGoal.targetType.isAssignableFrom(attacker.getOriginal().getClass()) && targetGoal.targetConditions.test(mob, attacker.getOriginal())) {
+                            if (mob.level() instanceof ServerLevel server
+                                    && goal.getGoal() instanceof NearestAttackableTargetGoal<?> targetGoal) {
+								if (targetGoal.targetType.isAssignableFrom(attacker.getOriginal().getClass()) && targetGoal.targetConditions.test(server, mob, attacker.getOriginal())) {
 									secondTargets.add(mob);
 									continue Outer;
 								}

@@ -9,14 +9,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import io.netty.util.internal.StringUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.types.datapack.EditorAnimation;
@@ -51,8 +50,6 @@ public class AttackAnimationPropertyScreen extends Screen {
 		super(Component.translatable("datapack_edit.import_animation.client_data"));
 		
 		this.parentScreen = parentScreen;
-		this.minecraft = Minecraft.getInstance();
-		this.font = this.minecraft.font;
 		
 		this.animation = animation;
 		this.modelPlayer = modelPlayer;
@@ -221,23 +218,23 @@ public class AttackAnimationPropertyScreen extends Screen {
 				this.save();
 				this.onClose();
 			} catch (IllegalStateException e) {
-				this.minecraft.setScreen(new MessageScreen<>("Failed to save", e.getMessage(), this, (button3) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+				this.minecraft.gui.setScreen(new MessageScreen<>("Failed to save", e.getMessage(), this, (button3) -> this.minecraft.gui.setScreen(this), 300, 70).autoCalculateHeight());
 			}
 		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 				(button2) -> {
 					this.onClose();
 				}, (button2) -> {
-					this.minecraft.setScreen(this);
+					this.minecraft.gui.setScreen(this);
 				}, 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build());
 	}
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 	}
 	
 	public void save() throws IllegalStateException {
@@ -295,38 +292,28 @@ public class AttackAnimationPropertyScreen extends Screen {
 	}
 	
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		if (this.inputComponentsList.mouseDragged(mouseX, mouseY, button, dx, dy)) {
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (this.inputComponentsList.mouseDragged(event, dx, dy)) {
 			return true;
 		}
 		
-		return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+		return super.mouseDragged(event, dx, dy);
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTicks);
-		
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		ResourceLocation backgroundTexture = this.minecraft.level == null ? MENU_BACKGROUND : INWORLD_MENU_BACKGROUND;
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(backgroundTexture, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(backgroundTexture, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(backgroundTexture, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTicks);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
 	}
 	
 	public enum LayerOptions {

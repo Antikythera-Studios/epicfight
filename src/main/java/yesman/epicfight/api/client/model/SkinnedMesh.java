@@ -3,17 +3,18 @@ import yesman.epicfight.EpicFight;
 
 import com.google.common.collect.Maps;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.UvMapping;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.lwjgl.system.MemoryUtil;
 import yesman.epicfight.api.asset.JsonAssetLoader;
 import yesman.epicfight.api.client.model.SkinnedMesh.SkinnedMeshPart;
 import yesman.epicfight.api.model.Armature;
@@ -21,13 +22,16 @@ import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec4f;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
-import yesman.epicfight.client.renderer.shader.compute.ComputeShaderSetup;
-import yesman.epicfight.client.renderer.shader.compute.loader.ComputeShaderProvider;
-import yesman.epicfight.config.ClientConfig;
+import yesman.epicfight.client.renderer.GpuSkinningPalette;
+import yesman.epicfight.client.renderer.RenderLayerVariants;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.main.EpicFightSharedConstants;
+import yesman.epicfight.mixin.client.SkinningBufferAccessor;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -39,9 +43,8 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 	protected final int[][] affectingJointIndices;
 	
 	private final int maxJointCount;
+    private final Map<List<VertexBuilder>, PartSkin> gpuParts = new IdentityHashMap<>();
 	
-	@Nullable
-	private ComputeShaderSetup computerShaderSetup;
 	
 	public SkinnedMesh(@Nullable Map<String, Number[]> arrayMap, @Nullable Map<MeshPartDefinition, List<VertexBuilder>> partBuilders, @Nullable SkinnedMesh parent, RenderProperties properties) {
 		super(arrayMap, partBuilders, parent, properties);
@@ -86,31 +89,10 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 		
 		this.maxJointCount = maxJointId;
 
-		if (ComputeShaderProvider.supportComputeShader()) {
-			if (RenderSystem.isOnRenderThread()) {
-				this.computerShaderSetup = ComputeShaderProvider.getComputeShaderSetup(this);
-			} else {
-				RenderSystem.recordRenderCall(() -> {
-					this.computerShaderSetup = ComputeShaderProvider.getComputeShaderSetup(this);
-				});
-			}
-		}
-	}
-	
-	public void destroy() {
-		if (RenderSystem.isOnRenderThread()) {
-			if (this.computerShaderSetup != null) {
-				this.computerShaderSetup.destroyBuffers();
-			}
-		} else {
-			RenderSystem.recordRenderCall(() -> {
-				if (this.computerShaderSetup != null) {
-					this.computerShaderSetup.destroyBuffers();
-				}
-			});
-		}
-	}
-	
+    }
+
+
+
 	@Override
 	protected Map<String, SkinnedMeshPart> createModelPart(Map<MeshPartDefinition, List<VertexBuilder>> partBuilders) {
 		Map<String, SkinnedMeshPart> parts = Maps.newHashMap();
@@ -133,45 +115,46 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 		return parts.get(name);
 	}
 	
-	private static final Vec4f TRANSFORM = new Vec4f();
-	private static final Vec4f POS = new Vec4f();
-	private static final Vec4f TOTAL_POS = new Vec4f();
-	
 	@Override
 	public void getVertexPosition(int positionIndex, Vector4f dest, @Nullable OpenMatrix4f[] poses) {
-		int index = positionIndex * 3;
-		
-		POS.set(this.positions[index], this.positions[index + 1], this.positions[index + 2], 1.0F);
-		TOTAL_POS.set(0.0F, 0.0F, 0.0F, 0.0F);
-		
-		for (int i = 0; i < this.affectingJointCounts[positionIndex]; i++) {
-			int jointIndex = this.affectingJointIndices[positionIndex][i];
-			int weightIndex = this.affectingWeightIndices[positionIndex][i];
-			float weight = this.weights[weightIndex];
-			
-			Vec4f.add(OpenMatrix4f.transform(poses[jointIndex], POS, TRANSFORM).scale(weight), TOTAL_POS, TOTAL_POS);
+		if (poses == null || this.affectingJointCounts[positionIndex] == 0) {
+			this.getVertexPosition(positionIndex, dest);
+			return;
 		}
-		
-		dest.set(TOTAL_POS.x, TOTAL_POS.y, TOTAL_POS.z, 1.0F);
+		int index = positionIndex * 3;
+		float x = this.positions[index];
+		float y = this.positions[index + 1];
+		float z = this.positions[index + 2];
+		float resultX = 0, resultY = 0, resultZ = 0;
+		for (int i = 0; i < this.affectingJointCounts[positionIndex]; i++) {
+			OpenMatrix4f matrix = poses[this.affectingJointIndices[positionIndex][i]];
+			float weight = this.weights[this.affectingWeightIndices[positionIndex][i]];
+			resultX += (matrix.m00 * x + matrix.m10 * y + matrix.m20 * z + matrix.m30) * weight;
+			resultY += (matrix.m01 * x + matrix.m11 * y + matrix.m21 * z + matrix.m31) * weight;
+			resultZ += (matrix.m02 * x + matrix.m12 * y + matrix.m22 * z + matrix.m32) * weight;
+		}
+		dest.set(resultX, resultY, resultZ, 1.0F);
 	}
-	
-	private static final Vec4f NORM = new Vec4f();
-	private static final Vec4f TOTAL_NORM = new Vec4f();
 	
 	@Override
 	public void getVertexNormal(int positionIndex, int normalIndex, Vector3f dest, @Nullable OpenMatrix4f[] poses) {
-		int index = normalIndex * 3;
-		NORM.set(this.normals[index], this.normals[index + 1], this.normals[index + 2], 1.0F);
-		TOTAL_NORM.set(0.0F, 0.0F, 0.0F, 0.0F);
-		
-		for (int i = 0; i < this.affectingJointCounts[positionIndex]; i++) {
-			int jointIndex = this.affectingJointIndices[positionIndex][i];
-			int weightIndex = this.affectingWeightIndices[positionIndex][i];
-			float weight = this.weights[weightIndex];
-			Vec4f.add(OpenMatrix4f.transform(poses[jointIndex], NORM, TRANSFORM).scale(weight), TOTAL_NORM, TOTAL_NORM);
+		if (poses == null || this.affectingJointCounts[positionIndex] == 0) {
+			this.getVertexNormal(normalIndex, dest);
+			return;
 		}
-		
-		dest.set(TOTAL_NORM.x, TOTAL_NORM.y, TOTAL_NORM.z);
+		int index = normalIndex * 3;
+		float x = this.normals[index];
+		float y = this.normals[index + 1];
+		float z = this.normals[index + 2];
+		float resultX = 0, resultY = 0, resultZ = 0;
+		for (int i = 0; i < this.affectingJointCounts[positionIndex]; i++) {
+			OpenMatrix4f matrix = poses[this.affectingJointIndices[positionIndex][i]];
+			float weight = this.weights[this.affectingWeightIndices[positionIndex][i]];
+			resultX += (matrix.m00 * x + matrix.m10 * y + matrix.m20 * z) * weight;
+			resultY += (matrix.m01 * x + matrix.m11 * y + matrix.m21 * z) * weight;
+			resultZ += (matrix.m02 * x + matrix.m12 * y + matrix.m22 * z) * weight;
+		}
+		dest.set(resultX, resultY, resultZ);
 	}
 	
 	/**
@@ -192,57 +175,177 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 	 */
 	@Override
 	public void drawPosed(PoseStack poseStack, VertexConsumer bufferbuilder, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses) {
-		Matrix4f pose = poseStack.last().pose();
-		Matrix3f normal = poseStack.last().normal();
-		
+		this.writeSkin(poseStack.last(), bufferbuilder, this.visibleParts(armature, poses),
+			drawingFunction, packedLight, r, g, b, a, overlay);
+	}
+
+	public void submit(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType layer, int packedLight,
+		float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses) {
+		this.submit(poseStack, collector, layer, Mesh.DrawingFunction.NEW_ENTITY, packedLight, r, g, b, a, overlay, armature, poses);
+	}
+
+    public void submit(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType layer, int packedLight,
+                       float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses,
+                       @Nullable UvMapping uvMapping) {
+        if (uvMapping == null) {
+            this.submit(poseStack, collector, layer, packedLight, r, g, b, a, overlay, armature, poses);
+            return;
+        }
+        var parts = this.visibleParts(armature, poses);
+        if (!parts.isEmpty() && !this.submitGpu(poseStack, collector, layer, parts, uvMapping, packedLight, r, g, b, a, overlay)) {
+            collector.submitCustomGeometry(poseStack, EpicFightRenderTypes.getTriangulated(layer), (pose, consumer) ->
+                this.writeSkin(pose, uvMapping.wrap(consumer), parts, Mesh.DrawingFunction.NEW_ENTITY, packedLight,
+                    r, g, b, a, overlay));
+        }
+    }
+
+	public void submit(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType layer, Mesh.DrawingFunction drawingFunction,
+		int packedLight, float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses) {
+		// A mesh and its armature can be reused before the collector emits vertices for this entity.
+		List<PartPose> visibleParts = this.visibleParts(armature, poses);
+		if (!visibleParts.isEmpty() && (drawingFunction != Mesh.DrawingFunction.NEW_ENTITY
+                || !this.submitGpu(poseStack, collector, layer, visibleParts, null, packedLight, r, g, b, a, overlay))) {
+			collector.submitCustomGeometry(poseStack, EpicFightRenderTypes.getTriangulated(layer), (pose, consumer) ->
+				this.writeSkin(pose, consumer, visibleParts, drawingFunction, packedLight, r, g, b, a, overlay));
+		}
+	}
+
+    private boolean submitGpu(PoseStack poseStack, OrderedSubmitNodeCollector collector, RenderType layer,
+            List<PartPose> parts, @Nullable UvMapping uvMapping, int packedLight, float r, float g, float b, float a, int overlay) {
+        if (!GpuSkinningPalette.available()) return false;
+        RenderType skinned = RenderLayerVariants.skinned(layer);
+        if (skinned == null) return false;
+
+        var prepared = new ArrayList<GpuPart>(parts.size());
+        int entries = 0;
+        for (var part : parts) {
+            var skin = this.gpuParts.computeIfAbsent(part.vertices(), this::buildPartSkin);
+            prepared.add(new GpuPart(part, skin, entries));
+            entries += skin.positions().length;
+        }
+
+        var pose = poseStack.last();
+        int base = GpuSkinningPalette.stage(entries, buffer -> {
+            var blend = new Matrix4f();
+            var position = new Matrix4f();
+            var jointNormals = new Matrix3f();
+            var normal = new Matrix3f();
+            for (var part : prepared) {
+                for (int vertex : part.skin().positions()) {
+                    part.pose().pose().writeTransform(buffer, pose, this.affectingJointIndices[vertex],
+                        this.affectingWeightIndices[vertex], this.weights, blend, position, jointNormals, normal);
+                }
+            }
+        });
+        if (base < 0) return false;
+
+        collector.submitCustomGeometry(poseStack, skinned, (unused, consumer) -> {
+            var writable = (SkinningBufferAccessor) consumer;
+            for (var part : prepared) {
+                var vertices = part.pose().vertices();
+                for (int i = 0; i < vertices.size(); i++) {
+                    var vertex = vertices.get(i);
+                    int position = vertex.position * 3, normal = vertex.normal * 3, uv = vertex.uv * 2;
+                    float u = this.uvs[uv], v = this.uvs[uv + 1];
+                    if (uvMapping != null) {
+                        u = uvMapping.getU(u);
+                        v = uvMapping.getV(v);
+                    }
+                    consumer.addVertex(this.positions[position], this.positions[position + 1], this.positions[position + 2])
+                        .setColor(r, g, b, a).setUv(u, v).setOverlay(overlay).setLight(packedLight)
+                        .setUv3(base + part.offset() + part.skin().entries()[i], 0);
+                    long target = writable.epicfight$beginSkinningElement(6);
+                    if (target == -1L) throw new IllegalStateException("Missing skinning normal attribute");
+                    MemoryUtil.memPutFloat(target, this.normals[normal]);
+                    MemoryUtil.memPutFloat(target + 4, this.normals[normal + 1]);
+                    MemoryUtil.memPutFloat(target + 8, this.normals[normal + 2]);
+                }
+            }
+        });
+        return true;
+    }
+
+    private PartSkin buildPartSkin(List<VertexBuilder> vertices) {
+        var profiles = new HashMap<IntList, Integer>();
+        var positions = new IntArrayList();
+        int[] palette = new int[vertices.size()];
+        for (int i = 0; i < vertices.size(); i++) {
+            int position = vertices.get(i).position;
+            int[] joints = affectingJointIndices[position];
+            int[] weights = affectingWeightIndices[position];
+            var key = new IntArrayList(joints.length * 2);
+            key.addElements(0, joints);
+            key.addElements(joints.length, weights);
+            palette[i] = profiles.computeIfAbsent(key, ignored -> {
+                int index = positions.size();
+                positions.add(position);
+                return index;
+            });
+        }
+        return new PartSkin(positions.toIntArray(), palette);
+    }
+
+    private record PartSkin(int[] positions, int[] entries) {}
+    private record GpuPart(PartPose pose, PartSkin skin, int offset) {}
+
+	private List<PartPose> visibleParts(@Nullable Armature armature, OpenMatrix4f[] poses) {
+		Matrix4f[] boundPoses = new Matrix4f[poses.length];
+		for (int index = 0; index < poses.length; index++) {
+			OpenMatrix4f source = poses[index];
+			if (armature != null) {
+				source = new OpenMatrix4f(source).mulBack(armature.searchJointById(index).getToOrigin());
+			}
+			boundPoses[index] = toRenderMatrix(source);
+		}
+		SkinningPose basePose = new SkinningPose(boundPoses);
+
+		List<PartPose> snapshots = new ArrayList<>(this.parts.size());
 		for (SkinnedMeshPart part : this.parts.values()) {
-			if (!part.isHidden()) {
-				OpenMatrix4f transform = part.getVanillaPartTransform();
-				
-				for (int i = 0; i < poses.length; i++) {
-					ComputeShaderSetup.TOTAL_POSES[i].load(poses[i]);
-					
-					if (armature != null) {
-						ComputeShaderSetup.TOTAL_POSES[i].mulBack(armature.searchJointById(i).getToOrigin());
-					}
-					
-					if (transform != null) {
-						ComputeShaderSetup.TOTAL_POSES[i].mulBack(transform);
-					}
-					
-					ComputeShaderSetup.TOTAL_NORMALS[i] = ComputeShaderSetup.TOTAL_POSES[i].removeTranslation();
+			if (part.isHidden() || part.getVertices().isEmpty()) {
+				continue;
+			}
+			OpenMatrix4f transform = part.getVanillaPartTransform();
+			SkinningPose partPose = basePose;
+			if (transform != null) {
+				Matrix4f matrix = toRenderMatrix(transform);
+				Matrix4f[] partJoints = new Matrix4f[boundPoses.length];
+				for (int i = 0; i < boundPoses.length; i++) {
+					partJoints[i] = new Matrix4f(boundPoses[i]).mul(matrix);
 				}
-				
-				for (VertexBuilder vi : part.getVertices()) {
-					this.getVertexPosition(vi.position, POSITION, ComputeShaderSetup.TOTAL_POSES);
-					this.getVertexNormal(vi.position, vi.normal, NORMAL, ComputeShaderSetup.TOTAL_NORMALS);
-					
-					POSITION.mul(pose);
-					NORMAL.mul(normal);
-					
-					drawingFunction.draw(bufferbuilder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x, NORMAL.y, NORMAL.z, packedLight, r, g, b, a, this.uvs[vi.uv * 2], this.uvs[vi.uv * 2 + 1], overlay);
-				}
+				partPose = new SkinningPose(partJoints);
+			}
+			snapshots.add(new PartPose(part.getVertices(), partPose));
+		}
+		return snapshots;
+	}
+
+	private void writeSkin(PoseStack.Pose pose, VertexConsumer consumer, List<PartPose> parts,
+		Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay) {
+		Vector3f vertex = new Vector3f();
+		Vector3f direction = new Vector3f();
+
+		for (PartPose part : parts) {
+			for (VertexBuilder vi : part.vertices()) {
+				int position = vi.position * 3;
+				vertex.set(this.positions[position], this.positions[position + 1], this.positions[position + 2]);
+				this.getVertexNormal(vi.normal, direction);
+				int[] joints = this.affectingJointIndices[vi.position];
+				int[] blend = this.affectingWeightIndices[vi.position];
+				part.pose().blend(vertex, direction, joints, blend, this.weights);
+				pose.pose().transformPosition(vertex);
+				pose.transformNormal(direction, direction);
+				drawingFunction.draw(consumer, vertex.x, vertex.y, vertex.z, direction.x, direction.y, direction.z,
+					packedLight, r, g, b, a, this.uvs[vi.uv * 2], this.uvs[vi.uv * 2 + 1], overlay);
 			}
 		}
 	}
-	
-	/**
-	 * Draws the model depending on animation shader option
-	 * @param armature give this parameter as null if @param poses already bound origin translation
-	 * @param poses
-	 */
-	public void draw(PoseStack poseStack, MultiBufferSource bufferSources, RenderType renderType, int packedLight, float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses) {
-		this.draw(poseStack, bufferSources, renderType, Mesh.DrawingFunction.NEW_ENTITY, packedLight, r, g, b, a, overlay, armature, poses);
+
+	private static Matrix4f toRenderMatrix(OpenMatrix4f value) {
+		return new Matrix4f(value.m00, value.m01, value.m02, value.m03, value.m10, value.m11, value.m12, value.m13,
+			value.m20, value.m21, value.m22, value.m23, value.m30, value.m31, value.m32, value.m33);
 	}
 
-	@Override
-	public void draw(PoseStack poseStack, MultiBufferSource bufferSources, RenderType renderType, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay, @Nullable Armature armature, OpenMatrix4f[] poses) {
-        if (ClientConfig.activateComputeShader && this.computerShaderSetup != null) {
-			this.computerShaderSetup.drawWithShader(this, poseStack, bufferSources, EpicFightRenderTypes.getTriangulated(renderType), packedLight, r, g, b, a, overlay, armature, poses);
-		} else {
-			this.drawPosed(poseStack, bufferSources.getBuffer(EpicFightRenderTypes.getTriangulated(renderType)), drawingFunction, packedLight, r, g, b, a, overlay, armature, poses);
-		}
-	}
+	private record PartPose(List<VertexBuilder> vertices, SkinningPose pose) {}
 	
 	public int getMaxJointCount() {
 		return this.maxJointCount;
@@ -265,18 +368,9 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 	}
 	
 	public class SkinnedMeshPart extends MeshPart {
-		private ComputeShaderSetup.MeshPartBuffer partVBO;
 
 		public SkinnedMeshPart(List<VertexBuilder> animatedMeshPartList, @Nullable Mesh.RenderProperties renderProperties, @Nullable Supplier<OpenMatrix4f> vanillaPartTracer) {
 			super(animatedMeshPartList, renderProperties, vanillaPartTracer);
-		}
-		
-		public void initVBO(ComputeShaderSetup.MeshPartBuffer partVBO) {
-			this.partVBO = partVBO;
-		}
-		
-		public ComputeShaderSetup.MeshPartBuffer getPartVBO() {
-			return this.partVBO;
 		}
 		
 		@Override
@@ -319,7 +413,7 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 		
 		for (int i = 0; i < normals.length / 3; i++) {
 			int k = i * 3;
-			Vec4f normVector = new Vec4f(normals[k], normals[k+1], normals[k+2], 1.0F);
+			Vec4f normVector = new Vec4f(normals[k], normals[k+1], normals[k+2], 0.0F);
 			normVector.transform(JsonAssetLoader.MINECRAFT_TO_BLENDER_COORD);
 			normals[k] = normVector.x;
 			normals[k+1] = normVector.y;
@@ -329,7 +423,7 @@ public class SkinnedMesh extends StaticMesh<SkinnedMeshPart> {
 		IntList affectingJointAndWeightIndices = new IntArrayList();
 		
 		for (int i = 0; i < this.affectingJointCounts.length; i++) {
-			for (int j = 0; j < this.affectingJointCounts[j]; j++) {
+			for (int j = 0; j < this.affectingJointCounts[i]; j++) {
 				affectingJointAndWeightIndices.add(this.affectingJointIndices[i][j]);
 				affectingJointAndWeightIndices.add(this.affectingWeightIndices[i][j]);
 			}

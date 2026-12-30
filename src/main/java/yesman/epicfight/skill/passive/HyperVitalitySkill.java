@@ -1,6 +1,6 @@
 package yesman.epicfight.skill.passive;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -8,6 +8,7 @@ import yesman.epicfight.api.event.EntityEventListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.client.gui.screen.SkillBookScreen;
 import yesman.epicfight.network.EntityPairingPacketTypes;
 import yesman.epicfight.network.EpicFightNetworkManager;
@@ -98,12 +99,12 @@ public class HyperVitalitySkill extends PassiveSkill {
     }
 
     @Override @ClientOnly
-    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
-        guiGraphics.blit(this.getSkillTexture(), (int)x, (int)y, 24, 24, 0, 0, 1, 1, 1, 1);
+    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
+        CombatHudGraphics.skillIcon(guiGraphics, this.getSkillTexture(), (int) x, (int) y, 24);
 
         if (!this.isActivated(container)) {
             String remainTime = String.format("%.0f", container.getMaxResource() - container.getResource());
-            guiGraphics.drawString(gui.getFont(), remainTime, (int)(x + 12 - 4 * (remainTime.length())), (int)(y + 6), 16777215, true);
+            guiGraphics.text(gui.getFont(), remainTime, (int)(x + 12 - 4 * (remainTime.length())), (int)(y + 6), 0xFFFFFFFF, true);
         }
     }
 

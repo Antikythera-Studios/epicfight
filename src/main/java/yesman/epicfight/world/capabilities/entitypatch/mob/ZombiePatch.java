@@ -4,6 +4,7 @@ import yesman.epicfight.platform.fabric.event.EntityAttributeModificationEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.PathfinderMob;
 
 import yesman.epicfight.api.animation.Animator;
@@ -47,7 +48,7 @@ public class ZombiePatch<T extends PathfinderMob> extends HumanoidMobPatch<T> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.ZOMBIE, EpicFightAttributes.IMPACT, 1.0D);
+		event.add(EntityTypes.ZOMBIE, EpicFightAttributes.IMPACT, 1.0D);
 	}
 	
 	@Override

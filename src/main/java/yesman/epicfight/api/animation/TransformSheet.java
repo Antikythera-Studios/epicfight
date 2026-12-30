@@ -309,7 +309,7 @@ public class TransformSheet {
 		
 		float span = this.keyframes[end].time() - this.keyframes[begin].time();
 		float progression = span <= 0.0F || !Float.isFinite(span) ? 1.0F
-			: Mth.clamp((currentTime - this.keyframes[begin].time()) / span, 0.0F, 1.0F);
+			: Math.clamp((currentTime - this.keyframes[begin].time()) / span, 0.0F, 1.0F);
 		return new InterpolationInfo(begin, end, progression);
 	}
 	

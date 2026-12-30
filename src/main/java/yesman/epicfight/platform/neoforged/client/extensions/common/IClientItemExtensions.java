@@ -2,7 +2,7 @@ package yesman.epicfight.platform.neoforged.client.extensions.common;
 
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.function.UnaryOperator;

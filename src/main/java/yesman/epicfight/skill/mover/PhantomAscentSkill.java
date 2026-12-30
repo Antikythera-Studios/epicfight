@@ -47,9 +47,9 @@ public class PhantomAscentSkill extends Skill {
     @Override
     public void loadDatapackParameters(CompoundTag parameters) {
         super.loadDatapackParameters(parameters);
-        this.extraJumps = parameters.getInt("extra_jumps");
+        this.extraJumps = parameters.getIntOr("extra_jumps", 0);
         this.consumption = 0.2F;
-        this.jumpPower = parameters.getDouble("jump_power");
+        this.jumpPower = parameters.getDoubleOr("jump_power", 0);
     }
 
     @Override
@@ -98,9 +98,6 @@ public class PhantomAscentSkill extends Skill {
                             }
 
                             skillContainer.getDataManager().setDataSync(EpicFightSkillDataKeys.PROTECT_NEXT_FALL, true);
-
-                            float sneakingSpeed = (float)skillContainer.getExecutor().getOriginal().getAttributeValue(Attributes.SNEAKING_SPEED);
-                            event.sneakingTick(false, sneakingSpeed);
 
                             final MovementDirection movementDirection = MovementDirection.fromInputState(event.getInputState());
                             final int forward = movementDirection.forward();

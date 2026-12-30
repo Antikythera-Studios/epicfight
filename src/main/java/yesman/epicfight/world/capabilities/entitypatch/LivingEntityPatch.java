@@ -2,10 +2,10 @@ package yesman.epicfight.world.capabilities.entitypatch;
 import yesman.epicfight.platform.neoforged.event.EventHooks;
 
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -91,6 +91,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
     protected Vec3 lastAttackPosition;
     protected EpicFightDamageSource epicFightDamageSource;
+    private boolean settingTemporaryAttackItems;
 
     protected boolean isLastAttackSuccess;
     protected float lastDealDamage;
@@ -144,10 +145,10 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     protected void registerExpandedEntityDataAccessors(final ExpandedSyncedData expandedSynchedData) {
-        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.AIRBORNE);
-        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.ASSASSINATION_RESISTANCE);
-        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.STUN_SHIELD);
-        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.MAX_STUN_SHIELD);
+        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.AIRBORNE.asHolder());
+        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.ASSASSINATION_RESISTANCE.asHolder());
+        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.STUN_SHIELD.asHolder());
+        expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.MAX_STUN_SHIELD.asHolder());
     }
 
     protected void initAnimator(Animator animator) {
@@ -172,10 +173,10 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
         super.onJoinWorld(entity, level, worldgenSpawn);
 
-        if (entity.getAttributeBaseValue(EpicFightAttributes.WEIGHT) == 0.0D) {
+        if (entity.getAttributeBaseValue(EpicFightAttributes.WEIGHT.asHolder()) == 0.0D) {
             EntityDimensions entityDimensions = entity.getDimensions(net.minecraft.world.entity.Pose.STANDING);
             double weight = entityDimensions.width() * entityDimensions.height() * WEIGHT_CORRECTION;
-            entity.getAttribute(EpicFightAttributes.WEIGHT).setBaseValue(weight);
+            entity.getAttribute(EpicFightAttributes.WEIGHT.asHolder()).setBaseValue(weight);
         }
     }
 
@@ -238,7 +239,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             switch (packet.pairingPacketType().toEnum(EntityPairingPacketTypes.class)) {
             case BONEBREAKER_BEGIN -> {
                 this.entityDecorations.addDecorationOverlay(BonebreakerSkill.CRACKINESS, new DecorationOverlay() {
-                    static final ResourceLocation TEXTURE = EpicFight.identifier("textures/entity/overlay/crack_level1.png");
+                    static final Identifier TEXTURE = EpicFight.identifier("textures/entity/overlay/crack_level1.png");
 
                     @Override
                     public RenderType getRenderType() {
@@ -250,7 +251,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
                 getLevel().playLocalSound(getOriginal(), EpicFightSounds.OLD_FALL.get(), SoundSource.MASTER, 50.0F, 1.0F);
 
                 this.entityDecorations.addDecorationOverlay(BonebreakerSkill.CRACKINESS, new DecorationOverlay() {
-                    static final ResourceLocation TEXTURE = EpicFight.identifier("textures/entity/overlay/crack_level2.png");
+                    static final Identifier TEXTURE = EpicFight.identifier("textures/entity/overlay/crack_level2.png");
 
                     @Override
                     public RenderType getRenderType() {
@@ -263,7 +264,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             }
             case STAMINA_PILLAGER_BODY_ASHES -> {
                 this.entityDecorations.addColorModifier(StaminaPillagerSkill.ASHEN_DECORATIONS, (resultColor, partialTick) -> {
-                    float rotProgression = Mth.clamp(1.0F - ((LivingEntityPatch.this.original.deathTime + partialTick) / 16), 0.0F, 1.0F);
+                    float rotProgression = Math.clamp(1.0F - ((LivingEntityPatch.this.original.deathTime + partialTick) / 16), 0.0F, 1.0F);
                     float color = Mth.clampedLerp(0.28F, 1.0F, rotProgression * rotProgression);
                     resultColor.x = color;
                     resultColor.y = color;
@@ -452,9 +453,8 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             return;
         }
 
-        // Swap hand items to decrease the durability of offhand item
-        this.getOriginal().setItemInHand(InteractionHand.MAIN_HAND, offhandValid ? offhandItemStack : ItemStack.EMPTY);
-        this.getOriginal().setItemInHand(InteractionHand.OFF_HAND, mainhandItemStack);
+        // Vanilla wears down the mainhand stack, so expose the attacking offhand item there for the hit.
+        this.setTemporaryAttackItems(offhandValid ? offhandItemStack : ItemStack.EMPTY, mainhandItemStack);
 
         // Swap item's attributes before {@link LivingEntity#setItemInHand} called
         AttributeInstance damageAttributeInstance = this.original.getAttribute(Attributes.ATTACK_DAMAGE);
@@ -470,12 +470,27 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             return;
         }
 
-        this.getOriginal().setItemInHand(InteractionHand.MAIN_HAND, mainhandItemStack);
-        this.getOriginal().setItemInHand(InteractionHand.OFF_HAND, offhandItemStack);
+        this.setTemporaryAttackItems(mainhandItemStack, offhandItemStack);
 
         AttributeInstance damageAttributeInstance = this.original.getAttribute(Attributes.ATTACK_DAMAGE);
         offhandAttributes.forEach(damageAttributeInstance::removeModifier);
         mainhandAttributes.forEach(damageAttributeInstance::addTransientModifier);
+    }
+
+    @ApiStatus.Internal
+    public boolean isSettingTemporaryAttackItems() {
+        return this.settingTemporaryAttackItems;
+    }
+
+    private void setTemporaryAttackItems(ItemStack mainHandItem, ItemStack offHandItem) {
+        boolean alreadySettingItems = this.settingTemporaryAttackItems;
+        this.settingTemporaryAttackItems = true;
+        try {
+            this.original.setItemInHand(InteractionHand.MAIN_HAND, mainHandItem);
+            this.original.setItemInHand(InteractionHand.OFF_HAND, offHandItem);
+        } finally {
+            this.settingTemporaryAttackItems = alreadySettingItems;
+        }
     }
 
     public void setLastAttackResult(AttackResult attackResult) {
@@ -488,7 +503,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     protected boolean checkLastAttackSuccess(Entity target) {
-        boolean success = target.is(this.lastTryHurtEntity);
+        boolean success = (target == this.lastTryHurtEntity);
         this.lastTryHurtEntity = null;
 
         if (success && !this.isLastAttackSuccess) {
@@ -519,7 +534,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         if (hand == InteractionHand.MAIN_HAND) {
             baseItemSpeed = (float)this.original.getAttributeValue(Attributes.ATTACK_SPEED);
         } else {
-            baseItemSpeed = (float)(this.isOffhandItemValid() ? this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ATTACK_SPEED) : this.original.getAttributeBaseValue(Attributes.ATTACK_SPEED));
+            baseItemSpeed = (float)(this.isOffhandItemValid() ? this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder()) : this.original.getAttributeBaseValue(Attributes.ATTACK_SPEED));
         }
 
         return this.getModifiedAttackSpeedOfItem(this.getAdvancedHoldingItemCapability(hand), baseItemSpeed);
@@ -532,7 +547,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         float weight = this.getWeight();
 
         if (weight > 40.0F) {
-            float attenuation = Mth.clamp(EpicFightGameRules.WEIGHT_PENALTY.getRuleValue(this.getOriginal().level()), 0, 100) / 100.0F;
+            float attenuation = Math.clamp(EpicFightGameRules.WEIGHT_PENALTY.getRuleValue(this.getOriginal().level()), 0, 100) / 100.0F;
             return event.getAttackSpeed() + (-0.1F * (weight / 40.0F) * Math.max(event.getAttackSpeed() - 0.8F, 0.0F) * attenuation);
         } else {
             return event.getAttackSpeed();
@@ -550,7 +565,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
     @Override
     public void setStunShield(float value) {
-        float clamped = Mth.clamp(value, 0.0F, this.getMaxStunShield());
+        float clamped = Math.clamp(value, 0.0F, this.getMaxStunShield());
         this.expandedSynchedData.set(EpicFightExpandedEntityDataAccessors.STUN_SHIELD, clamped);
     }
 
@@ -568,20 +583,20 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     public void setExecutionResistance(int value) {
-        int maxExecutionResistance = (int)this.original.getAttributeValue(EpicFightAttributes.ASSASSINATION_RESISTANCE);
+        int maxExecutionResistance = (int)this.original.getAttributeValue(EpicFightAttributes.ASSASSINATION_RESISTANCE.asHolder());
         int minimized = Math.min(maxExecutionResistance, value);
         this.expandedSynchedData.set(EpicFightExpandedEntityDataAccessors.ASSASSINATION_RESISTANCE, minimized);
     }
 
     @Override
     public float getWeight() {
-        return (float)this.original.getAttributeValue(EpicFightAttributes.WEIGHT);
+        return (float)this.original.getAttributeValue(EpicFightAttributes.WEIGHT.asHolder());
     }
 
     public void rotateTo(float degree, float limit, boolean syncPrevRot) {
         LivingEntity entity = this.getOriginal();
         float yRot = Mth.wrapDegrees(entity.getYRot());
-        float amount = Mth.clamp(Mth.wrapDegrees(degree - yRot), -limit, limit);
+        float amount = Math.clamp(Mth.wrapDegrees(degree - yRot), -limit, limit);
         float f1 = yRot + amount;
 
         if (syncPrevRot) {
@@ -608,7 +623,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         float yRotToTarget = (float)MathUtils.getYRotOfVector(targetPosition.subtract(playerPosition));
         float yRotCurrent = Mth.wrapDegrees(this.getOriginal().getYRot());
 
-        return Mth.clamp(Mth.wrapDegrees(yRotToTarget - yRotCurrent), -this.getYRotLimit(), this.getYRotLimit());
+        return Math.clamp(Mth.wrapDegrees(yRotToTarget - yRotCurrent), -this.getYRotLimit(), this.getYRotLimit());
     }
 
     public LivingEntity getTarget() {
@@ -620,7 +635,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         float pitch = -this.getOriginal().getViewXRot(partialTicks);
         float correct = (pitch > 0) ? 0.03333F * (float)Math.pow(pitch, 2) : -0.03333F * (float)Math.pow(pitch, 2);
 
-        return Mth.clamp(correct, -30.0F, 30.0F);
+        return Math.clamp(correct, -30.0F, 30.0F);
     }
 
     @Override
@@ -861,7 +876,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     public void updateArmor(@Nullable ArmorCapability fromCap, @Nullable ArmorCapability toCap, EquipmentSlot slotType) {
-        if (this.original.getAttributes().hasAttribute(EpicFightAttributes.STUN_ARMOR)) {
+        if (this.original.getAttributes().hasAttribute(EpicFightAttributes.STUN_ARMOR.asHolder())) {
             if (fromCap != null) {
                 this.original.getAttributes().removeAttributeModifiers(fromCap.getAttributeModifiersForArmor());
             }
@@ -897,7 +912,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
     public void countHurtTime(float damageTaken) {
         this.original.lastHurt = damageTaken;
-        this.original.invulnerableTime = 20;
+        this.original.setInvulnerableTime(20);
         this.original.hurtDuration = 10;
         this.original.hurtTime = this.original.hurtDuration;
     }
@@ -943,18 +958,18 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
     public int getMaxStrikes(InteractionHand hand) {
         return (int) (hand == InteractionHand.MAIN_HAND ?
-            this.original.getAttributeValue(EpicFightAttributes.MAX_STRIKES) :
+            this.original.getAttributeValue(EpicFightAttributes.MAX_STRIKES.asHolder()) :
                 this.isOffhandItemValid() ?
-                    this.original.getAttributeValue(EpicFightAttributes.OFFHAND_MAX_STRIKES) :
-                        this.original.getAttribute(EpicFightAttributes.MAX_STRIKES).getBaseValue());
+                    this.original.getAttributeValue(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder()) :
+                        this.original.getAttribute(EpicFightAttributes.MAX_STRIKES.asHolder()).getBaseValue());
     }
 
     public float getArmorNegation(InteractionHand hand) {
         return (float) (hand == InteractionHand.MAIN_HAND ?
-            this.original.getAttributeValue(EpicFightAttributes.ARMOR_NEGATION) :
+            this.original.getAttributeValue(EpicFightAttributes.ARMOR_NEGATION.asHolder()) :
                 this.isOffhandItemValid() ?
-                    this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ARMOR_NEGATION) :
-                        this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION).getBaseValue());
+                    this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder()) :
+                        this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION.asHolder()).getBaseValue());
     }
 
     public float getImpact(InteractionHand hand) {
@@ -962,14 +977,14 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         int i = 0;
 
         if (hand == InteractionHand.MAIN_HAND) {
-            impact = (float)this.original.getAttributeValue(EpicFightAttributes.IMPACT);
-            i = EnchantmentHelper.getItemEnchantmentLevel(this.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.KNOCKBACK), this.getOriginal().getMainHandItem());
+            impact = (float)this.original.getAttributeValue(EpicFightAttributes.IMPACT.asHolder());
+            i = EnchantmentHelper.getItemEnchantmentLevel(this.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK), this.getOriginal().getMainHandItem());
         } else {
             if (this.isOffhandItemValid()) {
-                impact = (float)this.original.getAttributeValue(EpicFightAttributes.OFFHAND_IMPACT);
-                i = EnchantmentHelper.getItemEnchantmentLevel(this.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.KNOCKBACK), this.getOriginal().getOffhandItem());
+                impact = (float)this.original.getAttributeValue(EpicFightAttributes.OFFHAND_IMPACT.asHolder());
+                i = EnchantmentHelper.getItemEnchantmentLevel(this.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK), this.getOriginal().getOffhandItem());
             } else {
-                impact = (float)this.original.getAttribute(EpicFightAttributes.IMPACT).getBaseValue();
+                impact = (float)this.original.getAttribute(EpicFightAttributes.IMPACT.asHolder()).getBaseValue();
             }
         }
 
@@ -1146,7 +1161,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
 
         EntityState thisState = this.getEntityState();
 
-        return !thisState.inaction() && !entity.is(this.grapplingTarget);
+        return !thisState.inaction() && (entity != this.grapplingTarget);
     }
 
     public LivingEntity getGrapplingTarget() {

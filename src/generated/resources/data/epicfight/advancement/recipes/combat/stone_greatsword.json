@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:stone_greatsword"
+        "recipes": "epicfight:stone_greatsword"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

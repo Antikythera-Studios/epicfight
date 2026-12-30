@@ -3,10 +3,9 @@
 	"max_resistance_stack": 3,
 	"attribute_modifiers": [
 		{
-			"attribute": "minecraft:generic.max_health",
-			"name": "adaptive_skin_skill_stat",
-			"uuid": "e9cd15f0-72cc-474b-bfee-66276d06157d",
-			"operation": "addition",
+			"attribute": "minecraft:max_health",
+			"id": "epicfight:legacy/e9cd15f0-72cc-474b-bfee-66276d06157d",
+			"operation": "add_value",
 			"amount": 6.0
 		}
 	]

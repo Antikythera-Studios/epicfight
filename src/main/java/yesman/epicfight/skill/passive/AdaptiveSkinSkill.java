@@ -2,8 +2,8 @@ package yesman.epicfight.skill.passive;
 
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.DamageTypeTags;
@@ -17,6 +17,7 @@ import yesman.epicfight.api.utils.math.ValueModifier;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.registry.entries.EpicFightSkillDataKeys;
 import yesman.epicfight.registry.entries.EpicFightSounds;
@@ -78,8 +79,8 @@ public class AdaptiveSkinSkill extends PassiveSkill {
     public void loadDatapackParameters(CompoundTag parameters) {
         super.loadDatapackParameters(parameters);
 
-        this.damageResistance = parameters.getFloat("damage_resistance");
-        this.maxResistanceStack = parameters.getInt("max_resistance_stack");
+        this.damageResistance = parameters.getFloatOr("damage_resistance", 0);
+        this.maxResistanceStack = parameters.getIntOr("max_resistance_stack", 0);
     }
 
     @Override
@@ -96,7 +97,7 @@ public class AdaptiveSkinSkill extends PassiveSkill {
                     event.attachValueModifier(ValueModifier.multiplier(1.0F - this.damageResistance * stacks));
 
                     if (stacks < this.maxResistanceStack) {
-                        container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_INCREASE, 1.0F, 0.0F, 0.0F);
+                        container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_INCREASE.asHolder(), 1.0F, 0.0F, 0.0F);
                         container.getDataManager().setDataSyncF(EpicFightSkillDataKeys.STACKS, v -> v + 1);
                     }
 
@@ -110,9 +111,9 @@ public class AdaptiveSkinSkill extends PassiveSkill {
                                 container.getDataManager().setDataSync(EpicFightSkillDataKeys.TICK_RECORD, container.getExecutor().getOriginal().tickCount);
 
                                 if (stacks == 0) {
-                                    container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_INCREASE, 1.0F, 0.0F, 0.0F);
+                                    container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_INCREASE.asHolder(), 1.0F, 0.0F, 0.0F);
                                 } else {
-                                    container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_DECREASE, 1.0F, 0.0F, 0.0F);
+                                    container.getExecutor().playSound(EpicFightSounds.ADAPTIVE_SKIN_DECREASE.asHolder(), 1.0F, 0.0F, 0.0F);
                                 }
 
                                 break;
@@ -194,20 +195,21 @@ public class AdaptiveSkinSkill extends PassiveSkill {
     }
 
     @Override @ClientOnly
-    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
+    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
         Vec3f color = this.protectableDamageTypeTags.get(container.getDataManager().getDataValue(EpicFightSkillDataKeys.RESISTING_DAMAGE_TYPE));
-        guiGraphics.innerBlit(this.getSkillTexture(), (int)x, (int)x + 24, (int)y, (int)y + 24, 0, 0.0F, 1.0F, 0.0F, 1.0F, color.x, color.y, color.z, 1.0F);
+        int tint = color == null ? 0xFFFFFFFF : net.minecraft.util.ARGB.colorFromFloat(1, color.x, color.y, color.z);
+        CombatHudGraphics.skillIcon(guiGraphics, this.getSkillTexture(), (int) x, (int) y, 24, tint);
         int stacks = container.getDataManager().getDataValue(EpicFightSkillDataKeys.STACKS);
 
         if (stacks > 1) {
-            guiGraphics.drawString(gui.getFont(), String.valueOf(stacks), (int)(x + 18), (int)(y + 16), 16777215, true);
+            guiGraphics.text(gui.getFont(), String.valueOf(stacks), (int)(x + 18), (int)(y + 16), 0xFFFFFFFF, true);
         }
 
         int lastHitTick = container.getDataManager().getDataValueOptional(EpicFightSkillDataKeys.TICK_RECORD).orElse(0);
 
         if (container.getExecutor().getOriginal().tickCount - lastHitTick > 200) {
             int remainseconds = 1 + (100 - (container.getExecutor().getOriginal().tickCount - lastHitTick - 200)) / 20;
-            guiGraphics.drawString(gui.getFont(), String.valueOf(remainseconds), (int)(x + 8), (int)(y + 8), 16777215, true);
+            guiGraphics.text(gui.getFont(), String.valueOf(remainseconds), (int)(x + 8), (int)(y + 8), 0xFFFFFFFF, true);
         }
     }
 
@@ -219,7 +221,7 @@ public class AdaptiveSkinSkill extends PassiveSkill {
         StringBuilder sb = new StringBuilder();
 
         for (TagKey<DamageType> tag : this.protectableDamageTypeTags.keySet()) {
-            String tagKey = String.format("tag.%s.%s.%s", tag.registry().location().getPath(), tag.location().getNamespace(), tag.location().getPath());
+            String tagKey = String.format("tag.%s.%s.%s", tag.registry().identifier().getPath(), tag.location().getNamespace(), tag.location().getPath());
             sb.append("- ").append(Component.translatable(tagKey).getString()).append("\n");
         }
 

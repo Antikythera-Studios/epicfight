@@ -1,6 +1,6 @@
 package yesman.epicfight.api.animation.types;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import yesman.epicfight.api.animation.AnimationClip;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -74,7 +74,7 @@ public class ConcurrentLinkAnimation extends DynamicAnimation implements Animati
 		Pose currentAnimPose = this.currentAnimation.get().getPoseByTime(entitypatch, currentElapsed, 1.0F);
 		Pose nextAnimPose = this.nextAnimation.get().getPoseByTime(entitypatch, nextElapsed, 1.0F);
 		float interpolate = Float.isFinite(time) && Float.isFinite(this.getTotalTime()) && this.getTotalTime() > 0.0F
-			? Mth.clamp(time / this.getTotalTime(), 0.0F, 1.0F) : 1.0F;
+			? Math.clamp(time / this.getTotalTime(), 0.0F, 1.0F) : 1.0F;
 		
 		Pose interpolatedPose = Pose.interpolatePose(currentAnimPose, nextAnimPose, interpolate);
 		JointMaskEntry maskEntry = this.nextAnimation.get().getJointMaskEntry(entitypatch, true).orElse(null);
@@ -150,7 +150,7 @@ public class ConcurrentLinkAnimation extends DynamicAnimation implements Animati
 	}
 
 	@Override
-	public ResourceLocation registryName() {
+	public Identifier registryName() {
 		return null;
 	}
 

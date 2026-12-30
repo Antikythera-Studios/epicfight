@@ -1,6 +1,6 @@
 package yesman.epicfight.skill.passive;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -12,6 +12,7 @@ import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.utils.math.ValueModifier;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.skill.SkillBuilder;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.world.capabilities.entitypatch.EntityDecorations.DecorationOverlay;
@@ -29,8 +30,8 @@ public class BerserkerSkill extends PassiveSkill {
     @Override
     public void loadDatapackParameters(CompoundTag parameters) {
         super.loadDatapackParameters(parameters);
-        this.speedBonus = parameters.getFloat("speed_bonus");
-        this.damageBonus = parameters.getFloat("damage_bonus");
+        this.speedBonus = parameters.getFloatOr("speed_bonus", 0);
+        this.damageBonus = parameters.getFloatOr("damage_bonus", 0);
     }
 
     @Override @ClientOnly
@@ -109,14 +110,14 @@ public class BerserkerSkill extends PassiveSkill {
     }
 
     @Override @ClientOnly
-    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
-        guiGraphics.blit(this.getSkillTexture(), (int)x, (int)y, 24, 24, 0, 0, 1, 1, 1, 1);
+    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
+        CombatHudGraphics.skillIcon(guiGraphics, this.getSkillTexture(), (int) x, (int) y, 24);
         Player player = container.getExecutor().getOriginal();
         float health = player.getHealth();
         float maxHealth = player.getMaxHealth();
         float lostHealthPercentage = (maxHealth - health) / maxHealth;
         lostHealthPercentage = (float)Math.floor(lostHealthPercentage * 100.0F);
-        guiGraphics.drawString(gui.getFont(), String.format("%.0f%%", lostHealthPercentage), (int)(x + 4), (int)(y + 6), 16777215, true);
+        guiGraphics.text(gui.getFont(), String.format("%.0f%%", lostHealthPercentage), (int)(x + 4), (int)(y + 6), 0xFFFFFFFF, true);
     }
 
     @Override @ClientOnly

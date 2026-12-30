@@ -4,7 +4,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.ApiStatus;
 import yesman.epicfight.EpicFight;
@@ -286,7 +286,7 @@ public class ClientAnimator extends Animator {
 		return this.baseLayer.compositeLayers.get(priority);
 	}
 	
-	public void renderDebuggingInfoForAllLayers(PoseStack poseStack, MultiBufferSource buffer, float partialTicks) {
+	public void renderDebuggingInfoForAllLayers(PoseStack poseStack, SubmitNodeCollector collector, float partialTicks) {
 		this.iterAllLayers((layer) -> {
 			if (layer.isOff()) {
 				return;
@@ -294,7 +294,7 @@ public class ClientAnimator extends Animator {
 			
 			AnimationPlayer animPlayer = layer.animationPlayer;
 			float playTime = Mth.lerp(partialTicks, animPlayer.getPrevElapsedTime(), animPlayer.getElapsedTime());
-			animPlayer.getAnimation().get().renderDebugging(poseStack, buffer, entitypatch, playTime, partialTicks);
+			animPlayer.getAnimation().get().renderDebugging(poseStack, collector, entitypatch, playTime, partialTicks);
 		});
 	}
 	
@@ -508,6 +508,25 @@ public class ClientAnimator extends Animator {
 			layer.off(this.entitypatch);
 		}
 	}
+
+    public void resetEquipmentMotions() {
+        this.resetMotion(false);
+        boolean releasingProjectile = false;
+        for (Layer layer : this.baseLayer.compositeLayers.values()) {
+            if (layer.animationPlayer.getRealAnimation().get().isReboundAnimation()) {
+                releasingProjectile = true;
+            } else {
+                layer.off(this.entitypatch);
+            }
+        }
+        if (releasingProjectile) {
+            // A thrown trident leaves the hand immediately, while the release animation is still playing.
+            this.currentCompositeMotion = LivingMotions.SHOT;
+            this.entitypatch.currentCompositeMotion = LivingMotions.SHOT;
+        } else {
+            this.resetCompositeMotion();
+        }
+    }
 	
 	public boolean isAiming() {
 		return this.currentCompositeMotion == LivingMotions.AIM;

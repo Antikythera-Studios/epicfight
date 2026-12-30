@@ -7,11 +7,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.DragonPhaseInstance;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
@@ -22,6 +23,7 @@ import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.gameasset.MobCombatBehaviors;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.entity.ai.goal.CombatBehaviors;
 
 import java.util.List;
@@ -31,13 +33,12 @@ public class DragonGroundBattlePhase extends PatchedDragonPhase {
 	private PathFinder pathFinder;
 	private int aggroCounter;
 	private int noPathWarningCounter;
-	CombatBehaviors<EnderDragonPatch> combatBehaviors;
+	private CombatBehaviors<EnderDragonPatch> combatBehaviors;
 	
 	public DragonGroundBattlePhase(EnderDragon dragon) {
 		super(dragon);
 		
 		if (!dragon.level().isClientSide()) {
-			this.combatBehaviors = MobCombatBehaviors.ENDER_DRAGON.build(this.dragonpatch);
 			NodeEvaluator nodeEvaluator = new WalkNodeEvaluator();
 			nodeEvaluator.setCanPassDoors(true);
 		    this.pathFinder = new PathFinder(nodeEvaluator, 100);
@@ -45,12 +46,15 @@ public class DragonGroundBattlePhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void begin() {
+	protected void onStart() {
+		if (!this.dragonpatch.isLogicalClient()) {
+			this.initializeCombatBehaviors(this.dragonpatch);
+		}
 		this.dragonpatch.setGroundPhase();
 	}
 	
 	@Override
-	public void doServerTick() {
+	protected void tickServer(ServerLevel level) {
 		LivingEntity target = this.dragon.getTarget();
 		
 		if (target != null) {
@@ -133,19 +137,28 @@ public class DragonGroundBattlePhase extends PatchedDragonPhase {
 	private boolean checkTargetPath(LivingEntity target) {
 		BlockPos blockpos = this.dragon.blockPosition();
 		
-		while (this.dragon.level().getBlockState(blockpos).blocksMotion()) {
-			blockpos = blockpos.above();
-		}
-		
-		while (!this.dragon.level().getBlockState(blockpos.below()).blocksMotion()) {
-			blockpos = blockpos.below();
-		}
-		
+        var level = this.dragon.level();
+        while (blockpos.getY() <= level.getMaxY() && this.blocksMovementAt(blockpos)) {
+            blockpos = blockpos.above();
+        }
+        if (blockpos.getY() > level.getMaxY()) {
+            return false;
+        }
+        while (blockpos.getY() > level.getMinY() && !this.blocksMovementAt(blockpos.below())) {
+            blockpos = blockpos.below();
+        }
+        if (blockpos.getY() <= level.getMinY()) {
+            return false;
+        }
         int sight = 60;
         PathNavigationRegion pathnavigationregion = new PathNavigationRegion(this.dragon.level(), blockpos.offset(-sight, -sight, -sight), blockpos.offset(sight, sight, sight));
         
         Path path = this.pathFinder.findPath(pathnavigationregion, this.dragon, ImmutableSet.of(target.blockPosition()), sight, 0, 1.0F);
         
+        if (path == null || path.getNodeCount() == 0) {
+            return false;
+        }
+
         BlockPos pathEnd = path.getNode(path.getNodeCount() - 1).asBlockPos();
         BlockPos targetPos = path.getTarget();
         double xd = Math.abs(pathEnd.getX() - targetPos.getX());
@@ -155,6 +168,11 @@ public class DragonGroundBattlePhase extends PatchedDragonPhase {
         return xd < this.dragon.getBbWidth() && yd < this.dragon.getBbHeight() && zd < this.dragon.getBbWidth();
 	}
 	
+    private boolean blocksMovementAt(BlockPos pos) {
+        var level = this.dragon.level();
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
 	private void searchNearestTarget() {
 		this.refreshNearbyPlayers(60.0F);
 		
@@ -182,12 +200,28 @@ public class DragonGroundBattlePhase extends PatchedDragonPhase {
 		this.dragonpatch.setAttakTargetSync(null);
 	}
 	
+	private void initializeCombatBehaviors(EnderDragonPatch patch) {
+		if (this.combatBehaviors == null) {
+			this.combatBehaviors = MobCombatBehaviors.ENDER_DRAGON.build(patch);
+		}
+	}
+
 	public void fly() {
+		if (this.combatBehaviors == null) {
+			// Recovery can request takeoff immediately after loading a neutralized dragon.
+			var patch = EpicFightCapabilities.getEntityPatch(this.dragon, EnderDragonPatch.class);
+			if (patch == null || patch.isLogicalClient()) {
+				return;
+			}
+			this.initializeCombatBehaviors(patch);
+		}
 		this.combatBehaviors.execute(6);
 	}
 	
 	public void resetFlyCooldown() {
-		this.combatBehaviors.resetCooldown(6, false);
+		if (this.combatBehaviors != null) {
+			this.combatBehaviors.resetCooldown(6, false);
+		}
 	}
 	
 	@Override

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:golden_dagger"
+        "recipes": "epicfight:golden_dagger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -1,141 +1,108 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
-import java.util.function.Function;
-
-import org.joml.Matrix4f;
-
 import com.mojang.blaze3d.vertex.PoseStack;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.layers.CapeLayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.PlayerModelPart;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import yesman.epicfight.api.client.model.Mesh;
-import yesman.epicfight.client.online.EpicSkins;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import yesman.epicfight.api.client.event.types.render.RenderLivingPreEvent;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulator;
-import yesman.epicfight.api.client.physics.cloth.ClothSimulator.ClothObject;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.QuaternionUtils;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.events.engine.RenderEngine;
-import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.client.online.EpicSkins;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
 import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.gameasset.Armatures;
 
-public class PatchedCapeLayer extends PatchedLayer<AbstractClientPlayer, AbstractClientPlayerPatch<AbstractClientPlayer>, PlayerModel<AbstractClientPlayer>, CapeLayer> {
-	@SuppressWarnings("unchecked")
-	@Override
-	protected void renderLayer(AbstractClientPlayerPatch<AbstractClientPlayer> entitypatch, AbstractClientPlayer entityliving, CapeLayer vanillaLayer, PoseStack poseStack, MultiBufferSource buffer, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTick) {
-		if (ClientConfig.enableCosmetics) {
-			// Prevent simulating cape in inventory screen
-			if (Minecraft.getInstance().screen instanceof EffectRenderingInventoryScreen && entityliving == Minecraft.getInstance().player && partialTick == 1.0F) {
-				return;
-			}
-			
-			entitypatch.getClothSimulator().getRunningObject(ClothSimulator.PLAYER_CLOAK).ifPresent(clothObj -> {
-				ResourceLocation capeTexture = entitypatch.isEpicSkinsLoaded() ? entitypatch.getEpicSkinsInformation().capeTexture().get() : entityliving.getSkin().capeTexture();
-				
-				if (capeTexture != null) {
-					Function<Float, OpenMatrix4f> partialColliderTransformProvider = (partialFrame) -> {
-						Vec3 pos = entitypatch.getOriginal().getPosition(partialFrame);
-						float yRotLerp = Mth.rotLerp(partialFrame, entitypatch.getYRotO(), entitypatch.getYRot());
-						
-						return OpenMatrix4f.createTranslation((float)pos.x, (float)pos.y, (float)pos.z).rotateDeg(180.0F - yRotLerp, Vec3f.Y_AXIS);
-			        };
-			        
-					clothObj.tick(entitypatch, partialColliderTransformProvider, partialTick, entitypatch.getArmature(), poses);
-					
-					double entityX = Mth.lerp((double)partialTick, entityliving.xOld, entityliving.getX());
-					double entityY = Mth.lerp((double)partialTick, entityliving.yOld, entityliving.getY());
-					double entityZ = Mth.lerp((double)partialTick, entityliving.zOld, entityliving.getZ());
-					
-					PoseStack posestack$2 = new PoseStack();
-					var renderer = RenderEngine.getInstance().getEntityRenderer(EntityType.PLAYER);
-					renderer.mulPoseStack(posestack$2, entitypatch.getArmature(), entitypatch.getOriginal(), entitypatch, partialTick);
-					Matrix4f renderLocalPose = posestack$2.last().pose();
+public class PatchedCapeLayer extends PatchedLayer<AbstractClientPlayer, AbstractClientPlayerPatch<AbstractClientPlayer>,
+    PlayerModel, CapeLayer> {
+    @Override
+    protected boolean submitLayer(AbstractClientPlayer player, AbstractClientPlayerPatch<AbstractClientPlayer> patch,
+                                  @Nullable CapeLayer original, RenderLivingPreEvent event, OpenMatrix4f[] poses) {
+        if (original == null || !(event.getState() instanceof AvatarRenderState avatar)
+            || avatar.isInvisible || !avatar.showCape || player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
+            return false;
+        }
 
-					float bodyYRot = Mth.rotLerp(partialTick, entitypatch.getYRotO(), entitypatch.getYRot());
-					
-					if (entitypatch.isEpicSkinsLoaded()) {
-						EpicSkins epicskinsInfo = entitypatch.getEpicSkinsInformation();
-						renderSimulatingCape(poseStack, buffer, RenderType.entityCutoutNoCull(capeTexture), Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, epicskinsInfo.r(), epicskinsInfo.g(), epicskinsInfo.b(), 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
-					} else {
-						renderSimulatingCape(poseStack, buffer, RenderType.entityCutoutNoCull(capeTexture), Mesh.DrawingFunction.NEW_ENTITY, clothObj, entityX, entityY, entityZ, 1.0F, 1.0F, 1.0F, 1.0F, entitypatch, poses, packedLight, renderLocalPose, bodyYRot);
-					}
-				}
-			});
-		} else {
-			if (entityliving.getSkin().capeTexture() != null && !entityliving.isInvisible() && entityliving.isModelPartShown(PlayerModelPart.CAPE)) {
-				ItemStack itemstack = entityliving.getItemBySlot(EquipmentSlot.CHEST);
-				
-				if (itemstack.getItem() != Items.ELYTRA) {
-					OpenMatrix4f modelMatrix = new OpenMatrix4f();
-					modelMatrix.scale(new Vec3f(-1.0F, -1.0F, 1.0F)).mulFront(poses[8]);
-					poseStack.pushPose();
-					MathUtils.mulStack(poseStack, modelMatrix);
-					poseStack.translate(0.0D, -0.4D, -0.025D);
-					vanillaLayer.render(poseStack, buffer, packedLight, entityliving, entityliving.walkAnimation.position(), entityliving.walkAnimation.speed(), partialTick, entityliving.tickCount, yRot, xRot);
-					poseStack.popPose();
-				}
-			}
-		}
-	}
-	
-	public static void renderSimulatingCape(
-		PoseStack poseStack,
-		MultiBufferSource buffers,
-		RenderType rendertype,
-		Mesh.DrawingFunction drawFunction,
-		ClothObject clothObj,
-		double x,
-		double y,
-		double z,
-		float r,
-		float g,
-		float b,
-		float a,
-		AbstractClientPlayerPatch<?> entitypatch,
-		OpenMatrix4f[] poses,
-		int packedLight,
-		Matrix4f renderLocalMatrix,
-		float yBodyRot
-	) {
-		poseStack.pushPose();
-		float scaler = entitypatch.getScale();
-		poseStack.scale(scaler, scaler, scaler);
-		
-		if (entitypatch.getOriginal().hasItemInSlot(EquipmentSlot.CHEST)) {
-			OpenMatrix4f poseMat = poses[Armatures.BIPED.get().chest.getId()];
-			poseStack.translate(poseMat.m30, poseMat.m31, poseMat.m32);
-			poseStack.scale(1.17F, 1.17F, 1.17F);
-			poseStack.translate(-poseMat.m30, -poseMat.m31, -poseMat.m32);
-		}
-		
-		clothObj.scaleFromPose(poseStack, poses);
-		poseStack.pushPose();
-		renderLocalMatrix = renderLocalMatrix.invert(new Matrix4f());
-		
-		poseStack.mulPose(renderLocalMatrix);
-		poseStack.translate(-renderLocalMatrix.m30() - x, -renderLocalMatrix.m31() - y, -renderLocalMatrix.m32() - z);
-		poseStack.last().normal().rotate(QuaternionUtils.YP.rotationDegrees(yBodyRot));
-		
-		clothObj.drawPosed(poseStack, buffers.getBuffer(EpicFightRenderTypes.getTriangulated(rendertype)), drawFunction, packedLight, r, g, b, a, OverlayTexture.NO_OVERLAY, entitypatch.getArmature(), poses);
-		
-		poseStack.popPose();
-		poseStack.popPose();
-	}
+        PoseStack pose = event.getPoseStack();
+        if (!ClientConfig.enableCosmetics) {
+            submitAttachedCape(original, event, avatar, poses);
+            return true;
+        }
+
+        if (event.isGuiPreview()) return false;
+        var skin = patch.isEpicSkinsLoaded() ? patch.getEpicSkinsInformation() : null;
+        Identifier texture = skin == null ? EpicSkins.vanillaCape(player.getSkin()) : skin.capeTexture().get();
+        var simulation = patch.getClothSimulator().getRunningObject(ClothSimulator.PLAYER_CLOAK);
+        if (texture == null || simulation.isEmpty()) {
+            if (EpicSkins.vanillaCape(player.getSkin()) == null) return false;
+            submitAttachedCape(original, event, avatar, poses);
+            return true;
+        }
+
+        float partialTick = event.getPartialTick();
+        var cloth = simulation.get();
+        cloth.tick(patch, frame -> {
+            Vec3 position = player.getPosition(frame);
+            float rotation = Mth.rotLerp(frame, patch.getYRotO(), patch.getYRot());
+            return OpenMatrix4f.createTranslation((float) position.x, (float) position.y, (float) position.z)
+                .rotateDeg(180 - rotation, Vec3f.Y_AXIS);
+        }, partialTick, patch.getArmature(), poses);
+
+        var local = new PoseStack();
+        var renderer = RenderEngine.getInstance().getEntityRenderer(EntityTypes.PLAYER);
+        renderer.mulPoseStack(local, patch.getArmature(), player, patch, partialTick);
+        Matrix4f inverse = local.last().pose().invert(new Matrix4f());
+        Vec3 origin = player.getPosition(partialTick);
+
+        pose.pushPose();
+        try {
+            float scale = patch.getScale();
+            pose.scale(scale, scale, scale);
+            if (player.hasItemInSlot(EquipmentSlot.CHEST)) {
+                OpenMatrix4f chest = poses[Armatures.BIPED.get().chest.getId()];
+                pose.translate(chest.m30, chest.m31, chest.m32);
+                pose.scale(1.17F, 1.17F, 1.17F);
+                pose.translate(-chest.m30, -chest.m31, -chest.m32);
+            }
+            cloth.scaleFromPose(pose, poses);
+            var modelPose = pose.last().copy();
+            pose.mulPose(inverse);
+            pose.translate(-inverse.m30() - origin.x, -inverse.m31() - origin.y, -inverse.m32() - origin.z);
+            pose.last().normal().rotate(QuaternionUtils.YP.rotationDegrees(Mth.rotLerp(partialTick, patch.getYRotO(), patch.getYRot())));
+            cloth.submitPosed(pose, modelPose, event.getCollector(), RenderTypes.entityCutout(texture),
+                event.getPackedLight(), skin == null ? 1 : skin.r(), skin == null ? 1 : skin.g(),
+                skin == null ? 1 : skin.b(), 1, OverlayTexture.NO_OVERLAY, patch.getArmature(), poses);
+        } finally {
+            pose.popPose();
+        }
+        return true;
+    }
+
+    private void submitAttachedCape(CapeLayer original, RenderLivingPreEvent event,
+                                    AvatarRenderState avatar, OpenMatrix4f[] poses) {
+        PoseStack pose = event.getPoseStack();
+        OpenMatrix4f chest = poses[Armatures.BIPED.get().chest.getId()];
+        pose.pushPose();
+        try {
+            MathUtils.mulStack(pose, new OpenMatrix4f().scale(new Vec3f(-1, -1, 1)).mulFront(chest));
+            pose.translate(0, -0.4, -0.025);
+            original.submit(pose, event.getCollector(), event.getPackedLight(), avatar, avatar.yRot, avatar.xRot);
+        } finally {
+            pose.popPose();
+        }
+    }
 }

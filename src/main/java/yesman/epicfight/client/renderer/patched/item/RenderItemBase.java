@@ -8,10 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -56,18 +53,6 @@ public class RenderItemBase {
 		)
 		.put("Root", new OpenMatrix4f().unmodifiable())
 		.build();
-	
-	protected static ItemRenderer itemRenderer;
-	protected static ItemInHandRenderer itemInHandRenderer;
-	
-	public static void initItemRenderers(Minecraft minecraft) {
-		if (itemRenderer != null || itemInHandRenderer != null) {
-			throw new IllegalStateException("Already initialized item renderers");
-		}
-		
-		itemRenderer = minecraft.getItemRenderer();
-		itemInHandRenderer = minecraft.gameRenderer.itemInHandRenderer;
-	}
 	
 	protected final Map<String, OpenMatrix4f> mainhandCorrectionTransforms;
 	protected final Map<String, OpenMatrix4f> offhandCorrectionTransforms;
@@ -157,27 +142,34 @@ public class RenderItemBase {
 		}
 	}
 
-	public void renderItemInHand(ItemStack stack, LivingEntityPatch<?> entitypatch, InteractionHand hand, OpenMatrix4f[] poses, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
+	public void renderItemInHand(ItemStack stack, LivingEntityPatch<?> entitypatch, InteractionHand hand, OpenMatrix4f[] poses, SubmitNodeCollector collector, PoseStack poseStack, int packedLight, float partialTicks) {
         CapabilityItem cap = entitypatch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
         if (cap instanceof WeaponCapability wCap) {
             Moveset set = wCap.getCurrentSet(entitypatch);
             if (set != null) {
                 RenderModifier modifier = set.getRenderModifier();
                 if (modifier != null && modifier.modify(
-                        this, stack, entitypatch, hand, poses, buffer,
-                        poseStack, packedLight, partialTicks,
-                        itemRenderer, itemInHandRenderer)) {
+                        this, stack, entitypatch, hand, poses, collector,
+                        poseStack, packedLight, partialTicks)) {
                     return;
                 }
             }
         }
 
-        OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
-		poseStack.pushPose();
-		MathUtils.mulStack(poseStack, modelMatrix);
 		ItemDisplayContext transformType = (hand == InteractionHand.MAIN_HAND) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
-		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, hand == InteractionHand.OFF_HAND, poseStack, buffer, packedLight);
-		poseStack.popPose();
+		this.submitOnJoint(stack, entitypatch, hand, poses, collector, poseStack, packedLight, transformType);
+	}
+
+	protected void submitOnJoint(ItemStack stack, LivingEntityPatch<?> entityPatch, InteractionHand jointHand,
+								 OpenMatrix4f[] poses, SubmitNodeCollector collector, PoseStack pose, int light,
+								 ItemDisplayContext display) {
+		pose.pushPose();
+		try {
+			MathUtils.mulStack(pose, this.getCorrectionMatrix(entityPatch, jointHand, poses));
+			HeldItemSubmission.submit(entityPatch.getOriginal(), stack, display, pose, collector, light);
+		} finally {
+			pose.popPose();
+		}
 	}
 	
 	public final OpenMatrix4f transformHolder = new OpenMatrix4f();
@@ -197,10 +189,13 @@ public class RenderItemBase {
 			parentJoint = entitypatch.getParentJointOfHand(hand);
 		}
 		
-		switch (hand) {
-		case MAIN_HAND -> this.transformHolder.load(this.mainhandCorrectionTransforms.getOrDefault(parentJoint.getName(), GLOBAL_MAINHAND_ITEM_TRANSFORMS.get(parentJoint.getName())));
-		case OFF_HAND -> this.transformHolder.load(this.offhandCorrectionTransforms.getOrDefault(parentJoint.getName(), GLOBAL_OFFHAND_ITEM_TRANSFORMS.get(parentJoint.getName())));
+		if (parentJoint == null) {
+			parentJoint = entitypatch.getArmature().rootJoint;
 		}
+		String jointName = parentJoint.getName();
+		Map<String, OpenMatrix4f> corrections = hand == InteractionHand.MAIN_HAND ? this.mainhandCorrectionTransforms : this.offhandCorrectionTransforms;
+		Map<String, OpenMatrix4f> defaults = hand == InteractionHand.MAIN_HAND ? GLOBAL_MAINHAND_ITEM_TRANSFORMS : GLOBAL_OFFHAND_ITEM_TRANSFORMS;
+		this.transformHolder.load(corrections.getOrDefault(jointName, defaults.getOrDefault(jointName, OpenMatrix4f.IDENTITY)));
 		
 		this.transformHolder.mulFront(poses[parentJoint.getId()]);
 		

@@ -1,6 +1,6 @@
 package yesman.epicfight.main;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.EpicFight;
@@ -59,13 +59,13 @@ public class EpicFightMod {
 
     /// @deprecated Use [yesman.epicfight.EpicFight#identifier(String)] instead
     @Deprecated(forRemoval = true)
-    public static @NotNull ResourceLocation identifier(@NotNull String path) {
+    public static @NotNull Identifier identifier(@NotNull String path) {
         return EpicFight.identifier(path);
     }
 
     /// @deprecated Use [#identifier(String)] instead.
     @Deprecated(forRemoval = true)
-    public static @NotNull ResourceLocation rl(@NotNull String path) {
+    public static @NotNull Identifier rl(@NotNull String path) {
         return identifier(path);
     }
 }

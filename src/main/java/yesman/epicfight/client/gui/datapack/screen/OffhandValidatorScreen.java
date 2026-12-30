@@ -7,17 +7,16 @@ import java.util.function.Supplier;
 import com.google.common.collect.Lists;
 
 import io.netty.util.internal.StringUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.Grid;
 import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButton;
@@ -40,8 +39,6 @@ public class OffhandValidatorScreen extends Screen {
 	public OffhandValidatorScreen(Screen parentScreen, CompoundTag rootTag) {
 		super(Component.translatable("datapack_edit.weapon_type.offhand_validator"));
 		
-		this.minecraft = Minecraft.getInstance();
-		this.font = Minecraft.getInstance().font;
 		this.rootTag = rootTag;
 		this.parentScreen = parentScreen;
 		
@@ -144,8 +141,8 @@ public class OffhandValidatorScreen extends Screen {
 													}).width(150))
 									.build();
 		
-		if (rootTag.contains("offhand_item_compatible_predicate", Tag.TAG_LIST)) {
-			ListTag conditionList = rootTag.getList("offhand_item_compatible_predicate", Tag.TAG_COMPOUND);
+		if (rootTag.get("offhand_item_compatible_predicate") instanceof ListTag) {
+			ListTag conditionList = ParseUtil.getTypedList(rootTag, "offhand_item_compatible_predicate", Tag.TAG_COMPOUND);
 			
 			Grid.PackImporter packImporter = new Grid.PackImporter();
 			
@@ -154,7 +151,7 @@ public class OffhandValidatorScreen extends Screen {
 				this.conditionList.add(compTag);
 				
 				packImporter.newRow();
-				packImporter.newValue("condition", EpicFightConditions.getConditionOrNull(ResourceLocation.parse(compTag.getString("predicate"))));
+				packImporter.newValue("condition", EpicFightConditions.getConditionOrNull(Identifier.parse(compTag.getStringOr("predicate", ""))));
 			}
 			
 			this.conditionGrid._setValue(packImporter);
@@ -181,8 +178,8 @@ public class OffhandValidatorScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save row " + idx + ": " + e.getMessage(), this, (button2) -> {
-						this.minecraft.setScreen(this);
+					this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Failed to save row " + idx + ": " + e.getMessage(), this, (button2) -> {
+						this.minecraft.gui.setScreen(this);
 					}, 180, 90).autoCalculateHeight());
 					return;
 				}
@@ -193,45 +190,39 @@ public class OffhandValidatorScreen extends Screen {
 		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 														(button2) -> {
 															this.onClose();
 														}, (button2) -> {
-															this.minecraft.setScreen(this);
+															this.minecraft.gui.setScreen(this);
 														}, 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
 	}
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
 	}
 	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
 		try {
-			Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(tag.getString("predicate")));
+			Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(Identifier.parse(tag.getStringOr("predicate", "")));
 			condition.get().read(tag);
 		} catch (Exception e) {
 			throw new IllegalStateException(e.getMessage());

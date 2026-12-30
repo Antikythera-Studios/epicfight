@@ -1,6 +1,8 @@
 package yesman.epicfight.client.renderer.shader.compute.loader;
 
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.server.packs.resources.ResourceProvider;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL33C;
 import org.lwjgl.opengl.GL43;
@@ -54,7 +56,7 @@ public class ComputeShaderProvider {
         return irisLoaded;
     }
     
-    public static void checkIfSupports() {
+    private static void checkIfSupports() {
     	String glVersion = GL33C.glGetString(GL33C.GL_VERSION);
         int major = GL33C.glGetInteger(GL33C.GL_MAJOR_VERSION);
         int minor = GL33C.glGetInteger(GL33C.GL_MINOR_VERSION);
@@ -69,33 +71,40 @@ public class ComputeShaderProvider {
         EpicFight.LOGGER.warn("[Computer Shader Acceleration] Compute Shader: {}", (supportComputeShader ? "Supported" : "Unsupported"));
     }
     
-    public static void epicfight$registerComputeShaders(yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent event) {
+    public static void reload(ResourceProvider resources) {
+        var device = RenderSystem.tryGetDevice();
+        if (device == null || !RenderSystem.isOnRenderThread()
+                || !"OpenGL".equalsIgnoreCase(device.getDeviceInfo().backendName())) {
+            return;
+        }
+        checkIfSupports();
         if (!supportComputeShader) return;
         
         clear();
         
         try {
-            meshComputeVanilla = ComputeShaderLoader.loadComputeShaderProgram(event.getResourceProvider(),
+            meshComputeVanilla = ComputeShaderLoader.loadComputeShaderProgram(resources,
                     EpicFight.identifier("shaders/compute/vanilla_mesh_transformer.comp"),
                     BarrierFlags.SHADER_STORAGE, BarrierFlags.VERTEX_ATTRIB_ARRAY);
             /*batchedMeshComputeVanilla =
-                    ComputeShaderLoader.loadComputeShaderProgram(event.getResourceProvider(),
+                    ComputeShaderLoader.loadComputeShaderProgram(resources,
                             EpicFight.identifier("shaders/compute/batched/vanilla_batched_mesh_transformer.comp"),
                             BarrierFlags.SHADER_STORAGE, BarrierFlags.VERTEX_ATTRIB_ARRAY);*/
             if (irisLoaded)
             {
-                meshComputeIris = ComputeShaderLoader.loadComputeShaderProgram(event.getResourceProvider(), EpicFight.identifier("shaders/compute/iris_mesh_transformer.comp"), BarrierFlags.SHADER_STORAGE, BarrierFlags.VERTEX_ATTRIB_ARRAY);
+                meshComputeIris = ComputeShaderLoader.loadComputeShaderProgram(resources, EpicFight.identifier("shaders/compute/iris_mesh_transformer.comp"), BarrierFlags.SHADER_STORAGE, BarrierFlags.VERTEX_ATTRIB_ARRAY);
             }
 
             maxSSBOLen = ComputeShaderLoader.getGLMaxSSBOSize();
             ssboAlignment = ComputeShaderLoader.getSSBOAlignment();
 
-            if(supportPersistentMapping) {
+            if (supportPersistentMapping && posesBufferPool == null) {
                 posesBufferPool = new BuffersPool(8, 256 * 1024 * 16 * 4);
                 hiddenFlagPool = new BuffersPool(8,  16 * 1024 * 4);
             }
 
         } catch (Exception e) {
+            clear();
             supportComputeShader = false;
             EpicFight.LOGGER.warn("[Computer Shader Acceleration] There were some errors while loading the compute shader, and this feature will be forcibly disabled.");
             EpicFight.LOGGER.warn("[Computer Shader Acceleration] Detail: {0}", e);
@@ -117,10 +126,12 @@ public class ComputeShaderProvider {
     public static void clear() {
         if (meshComputeVanilla != null) {
         	meshComputeVanilla.delete();
+            meshComputeVanilla = null;
         }
         
         if (meshComputeIris != null) {
         	meshComputeIris.delete();
+            meshComputeIris = null;
         }
     }
     

@@ -43,7 +43,7 @@ public class DeferredPreset<T extends CapabilityItem.Builder<?>> extends Deferre
      */
     @ApiStatus.Internal
     public DeferredPreset(ResourceKey<CapabilityItem.Builder<?>> key, java.util.function.Supplier<T> supplier) {
-        super(EpicFightRegistries.Keys.BUILDERS, key.location(), supplier);
+        super(EpicFightRegistries.Keys.BUILDERS, key.identifier(), supplier);
     }
 
     /**

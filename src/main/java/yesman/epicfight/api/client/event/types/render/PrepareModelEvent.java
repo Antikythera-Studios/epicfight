@@ -1,7 +1,7 @@
 package yesman.epicfight.api.client.event.types.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.event.CancelableEvent;
 import yesman.epicfight.api.event.Event;
@@ -11,17 +11,17 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 public class PrepareModelEvent extends Event implements CancelableEvent {
 	private final SkinnedMesh mesh;
 	private final LivingEntityPatch<?> entitypatch;
-	private final MultiBufferSource buffer;
+	private final SubmitNodeCollector collector;
 	private final PoseStack poseStack;
 	private final int packedLight;
 	private final float partialTicks;
 	private final PatchedEntityRenderer<?, ?, ?, ?> renderer;
 	
-	public PrepareModelEvent(PatchedEntityRenderer<?, ?, ?, ?> renderer, SkinnedMesh mesh, LivingEntityPatch<?> entitypatch, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
+	public PrepareModelEvent(PatchedEntityRenderer<?, ?, ?, ?> renderer, SkinnedMesh mesh, LivingEntityPatch<?> entitypatch, SubmitNodeCollector collector, PoseStack poseStack, int packedLight, float partialTicks) {
 		this.renderer = renderer;
 		this.mesh = mesh;
 		this.entitypatch = entitypatch;
-		this.buffer = buffer;
+		this.collector = collector;
 		this.poseStack = poseStack;
 		this.packedLight = packedLight;
 		this.partialTicks = partialTicks;
@@ -35,8 +35,8 @@ public class PrepareModelEvent extends Event implements CancelableEvent {
 		return this.entitypatch;
 	}
 
-	public MultiBufferSource getBuffer() {
-		return this.buffer;
+	public SubmitNodeCollector getCollector() {
+		return this.collector;
 	}
 
 	public PoseStack getPoseStack() {

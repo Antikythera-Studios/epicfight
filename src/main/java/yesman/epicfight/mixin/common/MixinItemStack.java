@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import yesman.epicfight.api.event.impl.VanillaItemEventHooks;
 
-import java.util.function.BiConsumer;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import org.apache.commons.lang3.function.TriConsumer;
 
 /// Mixin for [ItemStack] that intercepts [forEachModifier] to add Epic Fight's item attribute modifiers.
 ///
@@ -20,15 +21,15 @@ import java.util.function.BiConsumer;
 public abstract class MixinItemStack {
     @Inject(
         at = @At(value = "HEAD"),
-        method = "forEachModifier(Lnet/minecraft/world/entity/EquipmentSlotGroup;Ljava/util/function/BiConsumer;)V"
+        method = "forEachModifier(Lnet/minecraft/world/entity/EquipmentSlotGroup;Lorg/apache/commons/lang3/function/TriConsumer;)V"
     )
-    private void epicfight$forEachModifier(EquipmentSlotGroup slotGroup, BiConsumer<Holder<Attribute>, AttributeModifier> consumer, CallbackInfo info) {
+    private void epicfight$forEachModifier(EquipmentSlotGroup slotGroup, TriConsumer<Holder<Attribute>, AttributeModifier, ItemAttributeModifiers.Display> consumer, CallbackInfo info) {
         ItemStack self = (ItemStack)(Object)this;
         // Only add Epic Fight modifiers for the MAINHAND slot group
         if (slotGroup == EquipmentSlotGroup.MAINHAND) {
             VanillaItemEventHooks.onModifyItemAttribute(self, (attribute, modifier, slot) -> {
                 if (slot == EquipmentSlotGroup.MAINHAND) {
-                    consumer.accept(attribute, modifier);
+                    consumer.accept(attribute, modifier, ItemAttributeModifiers.Display.attributeModifiers());
                 }
             });
         }

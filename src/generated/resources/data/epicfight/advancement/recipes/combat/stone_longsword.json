@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:stone_longsword"
+        "recipes": "epicfight:stone_longsword"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

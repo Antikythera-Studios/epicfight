@@ -4,12 +4,14 @@ import dev.isxander.controlify.api.entrypoint.InitContext;
 import dev.isxander.controlify.api.bind.InputBinding;
 import dev.isxander.controlify.bindings.ControlifyBindings;
 import dev.isxander.controlify.controller.ControllerEntity;
+import java.util.Optional;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.api.client.input.InputMode;
 import yesman.epicfight.api.client.input.PlayerInputState;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.input.action.MinecraftInputAction;
+import yesman.epicfight.api.client.input.action.InputAction;
 import yesman.epicfight.api.client.input.controller.ControllerBinding;
 import yesman.epicfight.api.client.input.controller.IEpicFightControllerMod;
 
@@ -36,6 +38,15 @@ public class EpicFightControlifyControllerMod implements IEpicFightControllerMod
 
     public static @NotNull ControllerBinding getBinding(@NotNull MinecraftInputAction action) {
         return new ControlifyControllerBinding(EpicFightControlifyEntrypoint.getControlifyBinding(action));
+    }
+
+    @Override
+    public Optional<ControllerBinding> getBinding(InputAction action) {
+        return switch (action) {
+            case EpicFightInputAction epic -> Optional.of(getBinding(epic));
+            case MinecraftInputAction vanilla -> Optional.of(getBinding(vanilla));
+            default -> Optional.empty();
+        };
     }
 
     @Override

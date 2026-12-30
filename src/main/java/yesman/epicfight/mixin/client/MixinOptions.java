@@ -1,16 +1,30 @@
 package yesman.epicfight.mixin.client;
 
+import java.util.List;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.config.ClientConfig;
 
 @Mixin(Options.class)
 public class MixinOptions {
+
+    // Convert the old unbound code before Minecraft rebuilds its keyboard mapping table.
+    @Inject(method = "load", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;resetMapping()V"))
+    private void epicfight$normalizeUnboundShortcuts(CallbackInfo ci) {
+        for (KeyMapping mapping : List.of(EpicFightKeyMappings.OPEN_CONFIG_SCREEN,
+            EpicFightKeyMappings.SWITCH_VANILLA_MODEL_DEBUGGING)) {
+            if (mapping.saveString().equals("key.keyboard.-1")) {
+                mapping.setKey(mapping.getDefaultKey());
+            }
+        }
+    }
 
     // This mixin is used instead of a NeoForge/mod loader event to ensure that
     // any call to setCameraType(), from vanilla or other mods (e.g., Controlify),

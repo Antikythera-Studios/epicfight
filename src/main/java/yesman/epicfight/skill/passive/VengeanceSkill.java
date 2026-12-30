@@ -1,6 +1,6 @@
 package yesman.epicfight.skill.passive;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -11,6 +11,7 @@ import yesman.epicfight.api.event.IdentifierProvider;
 import yesman.epicfight.api.utils.math.ValueModifier;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.network.EntityPairingPacketTypes;
 import yesman.epicfight.network.EpicFightNetworkManager;
@@ -35,7 +36,7 @@ public class VengeanceSkill extends PassiveSkill {
     @Override
     public void loadDatapackParameters(CompoundTag parameters) {
         super.loadDatapackParameters(parameters);
-        this.damageBonus = parameters.getFloat("damage_bonus");
+        this.damageBonus = parameters.getFloatOr("damage_bonus", 0);
     }
 
     @Override
@@ -154,7 +155,7 @@ public class VengeanceSkill extends PassiveSkill {
     @Override @ClientOnly
     public void executeOnClient(SkillContainer container, CompoundTag args) {
         container.activate();
-        container.getExecutor().playLocalSound(EpicFightSounds.VENGEANCE);
+        container.getExecutor().playLocalSound(EpicFightSounds.VENGEANCE.asHolder());
     }
 
     public static boolean tickExceeded(SkillContainer container) {
@@ -172,7 +173,7 @@ public class VengeanceSkill extends PassiveSkill {
         container.getDataManager().setDataSync(EpicFightSkillDataKeys.TICK_RECORD, container.getExecutor().getOriginal().tickCount);
 
         container.runOnServer(serverplayerpatch -> {
-            EpicFightNetworkManager.sendToPlayer(new SPPlayUISound(EpicFightSounds.VENGEANCE), serverplayerpatch.getOriginal());
+            EpicFightNetworkManager.sendToPlayer(new SPPlayUISound(EpicFightSounds.VENGEANCE.asHolder()), serverplayerpatch.getOriginal());
             EpicFightNetworkManager.sendToPlayer(new SPEntityPairingPacket(target.getId(), EntityPairingPacketTypes.VENGEANCE_OVERLAY), serverplayerpatch.getOriginal());
         });
     }
@@ -195,15 +196,15 @@ public class VengeanceSkill extends PassiveSkill {
     }
 
     @Override @ClientOnly
-    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
-        guiGraphics.blit(this.getSkillTexture(), (int)x, (int)y, 24, 24, 0, 0, 1, 1, 1, 1);
+    public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
+        CombatHudGraphics.skillIcon(guiGraphics, this.getSkillTexture(), (int) x, (int) y, 24);
 
         if (container.isActivated()) {
             float f = Math.round(this.damageBonus * 100.0F * container.getDurationRatio(1.0F));
-            guiGraphics.drawString(gui.getFont(), ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(f) + "%", (int)(x + 6), (int)(y + 8), 16777215, true);
+            guiGraphics.text(gui.getFont(), ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(f) + "%", (int)(x + 6), (int)(y + 8), 0xFFFFFFFF, true);
         } else if (canResetTarget(container)) {
             int seconds = 4 - ((container.getExecutor().getOriginal().tickCount - container.getDataManager().getDataValue(EpicFightSkillDataKeys.TICK_RECORD)) - 80) / 20;
-            guiGraphics.drawString(gui.getFont(), String.valueOf(seconds), (int)(x + 6), (int)(y + 8), 16777215, true);
+            guiGraphics.text(gui.getFont(), String.valueOf(seconds), (int)(x + 6), (int)(y + 8), 0xFFFFFFFF, true);
         }
     }
 

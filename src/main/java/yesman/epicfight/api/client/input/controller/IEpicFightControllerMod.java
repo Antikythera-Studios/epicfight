@@ -1,10 +1,11 @@
 package yesman.epicfight.api.client.input.controller;
-import net.minecraft.client.Minecraft;
+import java.util.Optional;
 
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.api.client.input.InputMode;
 import yesman.epicfight.api.client.input.PlayerInputState;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
+import yesman.epicfight.api.client.input.action.InputAction;
 
 /// Represents an integration layer for third-party controller mods used by Epic Fight.
 ///
@@ -36,4 +37,8 @@ public interface IEpicFightControllerMod {
     /// @return a [PlayerInputState] representing the current input state.
     @NotNull
     PlayerInputState getInputState();
+
+    default Optional<ControllerBinding> getBinding(InputAction action) {
+        return Optional.empty();
+    }
 }

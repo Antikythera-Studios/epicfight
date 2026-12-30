@@ -35,12 +35,12 @@ public final class EpicFightProviderConditionals {
 
     public static final DeferredConditional LIECHTENAUER_CONDITION = REGISTRY.registerConditional(
             "liechtenauer_condition",
-            () -> ProviderConditional.createSkillCondition(CapabilityItem.Styles.OCHS, EpicFightSkills.LIECHTENAUER, SkillSlots.WEAPON_INNATE, true, false)
+            () -> ProviderConditional.createSkillCondition(CapabilityItem.Styles.OCHS, EpicFightSkills.LIECHTENAUER.asHolder(), SkillSlots.WEAPON_INNATE, true, false)
     );
 
     public static final DeferredConditional UCHIGATANA_SHEATHED = REGISTRY.registerConditional(
             "uchigatana_sheathed",
-            () -> ProviderConditional.createSkillDataKey(CapabilityItem.Styles.SHEATH, EpicFightSkills.BATTOJUTSU_PASSIVE, SkillSlots.WEAPON_PASSIVE, EpicFightSkillDataKeys.SHEATH, false)
+            () -> ProviderConditional.createSkillDataKey(CapabilityItem.Styles.SHEATH, EpicFightSkills.BATTOJUTSU_PASSIVE.asHolder(), SkillSlots.WEAPON_PASSIVE, EpicFightSkillDataKeys.SHEATH.asHolder(), false)
     );
 
     public static final DeferredConditional DUAL_DAGGERS = REGISTRY.registerConditional(

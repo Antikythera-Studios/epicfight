@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
@@ -22,7 +23,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.NotNull;
-import yesman.epicfight.main.EpicFightMod;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -35,8 +35,9 @@ public class FakeLevel extends ClientLevel {
 	private static final Map<GameProfile, FakeClientPlayer> FAKE_PLAYERS = new HashMap<> ();
 	
 	public static FakeLevel getFakeLevel(ClientLevel refLevel) {
-		if (instance == null || instance.registryAccess() != refLevel) {
+		if (instance == null || instance.refLevel != refLevel) {
 			instance = new FakeLevel(refLevel, Minecraft.getInstance());
+			FAKE_PLAYERS.clear();
 		}
 		
 		return instance;
@@ -44,6 +45,7 @@ public class FakeLevel extends ClientLevel {
 	
 	public static void unloadFakeLevel() {
 		instance = null;
+		FAKE_PLAYERS.clear();
 	}
 	
 	public static FakeClientPlayer getFakePlayer(GameProfile playerprofile) {
@@ -61,13 +63,11 @@ public class FakeLevel extends ClientLevel {
 			// new FakeClientPacketListener(refLevel, minecraft), << the original approach, making a fake connection
 			new ClientLevel.ClientLevelData(Difficulty.NORMAL, false, false),
 			Level.OVERWORLD,
-			refLevel.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).getHolderOrThrow(BuiltinDimensionTypes.OVERWORLD),
+			refLevel.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD),
 			0,
 			0,
-			minecraft::getProfiler,
-			minecraft.levelRenderer,
-			true,
-			0
+			minecraft.levelExtractor,
+			refLevel.getSeaLevel()
 		);
 		
 		this.refLevel = refLevel;
@@ -78,7 +78,7 @@ public class FakeLevel extends ClientLevel {
     ///
     /// Left only getter methods as is: [#enabledFeatures]. [#potionBrewing], [#getScoreboard], [#getRecipeManager]
     @Override
-    public void disconnect() {
+    public void disconnect(Component reason) {
     }
 
     @Override
@@ -110,36 +110,7 @@ public class FakeLevel extends ClientLevel {
 		return this.refLevel.getSkyDarken();
 	}
 
-    /**
-     * A workaround to a crash when some mods are installed such as BadOptimizations.
-     * <a href="https://github.com/imthosea/BadOptimizations/issues/108">Issue report</a>.
-     *
-     * @see FakeLevel#getBiomeManager()
-     *
-     */
-    private boolean appliedGetBiomeManagerWorkaround;
 
-    @Override
-    public @NotNull BiomeManager getBiomeManager() {
-        // The field "refLevel" could be null, which causes the game to freeze when
-        // joining the world (100% and stuck) when some mods are installed.
-        // For example: https://github.com/imthosea/BadOptimizations/issues/108
-        // We work around this issue by checking for null and then fallback to the super method.
-        final @Nullable ClientLevel level = this.refLevel;
-        if (level == null) {
-            if (!appliedGetBiomeManagerWorkaround) {
-                EpicFight.LOGGER.warn(
-                        """
-                                FakeLevel.refLevel is null, so Epic Fight can't override getBiomeManager().
-                                This issue may happens when some mods are installed, such as BadOptimizations.
-                                For more technical details, refer to: https://github.com/imthosea/BadOptimizations/issues/108"""
-                );
-            }
-            appliedGetBiomeManagerWorkaround = true;
-            return super.getBiomeManager();
-        }
-        return level.getBiomeManager();
-    }
 	
 	@Override
 	public boolean isClientSide() {

@@ -6,7 +6,6 @@ import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.api.client.input.controller.ControllerBinding;
 import yesman.epicfight.api.client.input.controller.EpicFightControllerModProvider;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
-import yesman.epicfight.compat.controlify.EpicFightControlifyControllerMod;
 
 import java.util.*;
 
@@ -71,9 +70,10 @@ public enum EpicFightInputAction implements InputAction {
 
     @Override
     public @NotNull Optional<@NotNull ControllerBinding> controllerBinding() {
-        if (EpicFightControllerModProvider.get() == null) {
+        var provider = EpicFightControllerModProvider.get();
+        if (provider == null) {
             throw new IllegalStateException("controllerBinding() must not be called when the controller mod is not installed");
         }
-        return Optional.of(EpicFightControlifyControllerMod.getBinding(this));
+        return provider.getBinding(this);
     }
 }

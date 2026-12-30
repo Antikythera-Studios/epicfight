@@ -128,7 +128,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 	@Override
 	public boolean overrideRender() {
 		// Disable rendering the player when animated first person model disabled
-		if (this.original.is(this.minecraft.player)) {
+		if ((this.original == this.minecraft.player)) {
 			if (this.minecraft.options.getCameraType().isFirstPerson() && !ClientConfig.enableAnimatedFirstPersonModel) {
 				return false;
 			}
@@ -282,7 +282,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 				float yCamera = Mth.wrapDegrees(this.original.getYRot());
 				float yBody = MathUtils.findNearestRotation(yCamera, this.getYRot());
 				float yRotDest = yCamera + (float)yRot * 0.15F;
-				float yRotClamped = Mth.clamp(yRotDest, yBody + viewLimit.yRotMin(), yBody + viewLimit.yRotMax());
+				float yRotClamped = Math.clamp(yRotDest, yBody + viewLimit.yRotMin(), yBody + viewLimit.yRotMax());
 				
 				if (yRotDest != yRotClamped) {
 					return 0.0D;
@@ -402,7 +402,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
                 return;
             }
 
-			Minecraft.getInstance().setScreen(new SkillBookScreen(this.original, skill.value(), hand, null));
+			Minecraft.getInstance().gui.setScreen(new SkillBookScreen(this.original, skill.value(), hand, null));
 		}
 	}
 	
@@ -433,8 +433,8 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
     @Override
     public void playLocalSound(Holder<SoundEvent> sound) {
         // Playing sound twice fixes volume issue...
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), 1.0F, 1.0F));
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.value(), 1.0F, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, 1.0F));
     }
 
 	/**
@@ -461,7 +461,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
         if (entityHitResult != null) {
             Entity hitEntity = entityHitResult.getEntity();
 
-            if (!(hitEntity instanceof LivingEntity) && !(hitEntity instanceof net.minecraft.world.entity.boss.EnderDragonPart) && !(hitEntity instanceof Interaction)) {
+            if (!(hitEntity instanceof LivingEntity) && !(hitEntity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart) && !(hitEntity instanceof Interaction)) {
                 return false;
             }
         }
@@ -490,7 +490,7 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
                 if (blockHitResult != null && this.minecraft.level != null) {
                     BlockPos bp = blockHitResult.getBlockPos();
                     BlockState bs = this.minecraft.level.getBlockState(bp);
-                    return !combatItem.getItem().canAttackBlock(bs, this.original.level(), bp, this.original) || !combatItem.isCorrectToolForDrops(bs);
+                    return !combatItem.canDestroyBlock(bs, this.original.level(), bp, this.original) || !combatItem.isCorrectToolForDrops(bs);
                 }
             } else {
                 return RenderEngine.hitResultNotEquals(this.minecraft.hitResult, HitResult.Type.BLOCK);

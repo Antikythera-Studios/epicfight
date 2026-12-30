@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.behavior.MeleeAttack;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.piglin.Piglin;
@@ -35,7 +36,7 @@ public class PiglinPatch extends HumanoidMobPatch<Piglin> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.PIGLIN, EpicFightAttributes.IMPACT, 1.0D);
+		event.add(EntityTypes.PIGLIN, EpicFightAttributes.IMPACT, 1.0D);
 	}
 	
 	@Override

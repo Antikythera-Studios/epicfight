@@ -1,8 +1,11 @@
 package yesman.epicfight.world.damagesource;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.damagesource.DamageType;
 import yesman.epicfight.EpicFight;
 
@@ -62,6 +65,15 @@ public interface EpicFightDamageTypeTags {
 	 */
 	TagKey<DamageType> IS_MAGIC = create("is_magic");
 	
+    static boolean canDodge(DamageSource source) {
+        return source.getEntity() != null
+            && !source.is(DamageTypeTags.IS_EXPLOSION)
+            && !source.is(DamageTypes.MAGIC)
+            && !source.is(DamageTypeTags.BYPASSES_ARMOR)
+            && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+            && !source.is(BYPASS_DODGE);
+    }
+
 	private static TagKey<DamageType> create(String tagName) {
 		return TagKey.create(Registries.DAMAGE_TYPE, EpicFight.identifier(tagName));
 	}

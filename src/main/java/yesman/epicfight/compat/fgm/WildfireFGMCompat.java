@@ -14,29 +14,31 @@ import com.wildfire.render.GenderLayer;
 import com.wildfire.render.WildfireModelRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.armortrim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.block.Blocks;
 
@@ -70,7 +72,7 @@ public class WildfireFGMCompat implements ICompatModule {
     @Override
 	public void onInitializeClient() {
         EpicFightClientEventHooks.Registry.MODIFY_PATCHED_ENTITY.registerEvent(event -> {
-            if (event.get(EntityType.PLAYER) instanceof PPlayerRenderer playerrenderer) {
+            if (event.get(EntityTypes.PLAYER) instanceof PPlayerRenderer playerrenderer) {
                 playerrenderer.addPatchedLayerAlways(GenderLayer.class, new EpicFightWildfireRenderLayer());
             }
         });
@@ -112,7 +114,7 @@ public class WildfireFGMCompat implements ICompatModule {
                         RenderType breastRenderType = null;
                         // NeoForge had GenderLayer.getBreastTexture(); Fabric does not.
                         // Get the player's skin texture directly instead.
-                        ResourceLocation entityTexture = entity.getSkin().texture();
+                        Identifier entityTexture = entity.getSkin().texture();
                         if (entityTexture != null) {
                             boolean bodyVisible = !entity.isInvisible();
                             Minecraft minecraft = Minecraft.getInstance();
@@ -120,9 +122,9 @@ public class WildfireFGMCompat implements ICompatModule {
                             if (translucent) {
                                 breastRenderType = RenderType.itemEntityTranslucentCull(entityTexture);
                             } else if (bodyVisible) {
-                                breastRenderType = RenderType.entityTranslucent(entityTexture);
+                                breastRenderType = RenderTypes.entityTranslucent(entityTexture);
                             } else if (minecraft.shouldEntityAppearGlowing(entity)) {
-                                breastRenderType = RenderType.outline(entityTexture);
+                                breastRenderType = RenderTypes.outline(entityTexture);
                             } else if (!isChestplateOccupied) {
                                 return;
                             }
@@ -307,8 +309,8 @@ public class WildfireFGMCompat implements ICompatModule {
                     int color = armorStack.is(ItemTags.DYEABLE) ? DyedItemColor.getOrDefault(armorStack, -6265536) : -1;
 
                     for(ArmorMaterial.Layer layer : material.value().layers()) {
-                        ResourceLocation armorTexture = yesman.epicfight.platform.neoforged.client.ClientHooks.getArmorTexture(entity.getOriginal(), armorStack, layer, false, EquipmentSlot.CHEST);
-                        RenderType armorType = RenderType.armorCutoutNoCull(armorTexture);
+                        Identifier armorTexture = yesman.epicfight.platform.neoforged.client.ClientHooks.getArmorTexture(entity.getOriginal(), armorStack, layer, false, EquipmentSlot.CHEST);
+                        RenderType armorType = RenderTypes.armorCutoutNoCull(armorTexture);
                         VertexConsumer armorVertexConsumer = bufferSource.getBuffer(armorType);
                         renderBox(armorBox, matrixStack, armorVertexConsumer, light, OverlayTexture.NO_OVERLAY, layer.dyeable() ? color : -1);
                     }

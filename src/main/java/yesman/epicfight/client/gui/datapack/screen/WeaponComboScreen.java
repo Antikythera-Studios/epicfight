@@ -8,11 +8,11 @@ import java.util.Set;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -52,8 +52,6 @@ public class WeaponComboScreen extends Screen {
 	public WeaponComboScreen(Screen parentScreen, CompoundTag rootTag) {
 		super(Component.translatable("datapack_edit.weapon_type.combos"));
 		
-		this.minecraft = Minecraft.getInstance();
-		this.font = Minecraft.getInstance().font;
 		this.parentScreen = parentScreen;
 		
 		this.inputComponentsList = new InputComponentList<>(this, 0, 0, 0, 20) {
@@ -74,19 +72,19 @@ public class WeaponComboScreen extends Screen {
 				
 				if (isMount) {
 					for (int i = 0; i < tagSize; i++) {
-						packImporter.newRow().newValue("combo_animation", DatapackEditScreen.animationByKey(tag.getString(i)));
+						packImporter.newRow().newValue("combo_animation", DatapackEditScreen.animationByKey(tag.getStringOr(i, "")));
 					}
 					
 					this.setDataBindingComponenets(new Object[] {packImporter});
 				} else {
 					for (int i = 0; i < tagSize - 2; i++) {
-						packImporter.newRow().newValue("combo_animation", DatapackEditScreen.animationByKey(tag.getString(i)));
+						packImporter.newRow().newValue("combo_animation", DatapackEditScreen.animationByKey(tag.getStringOr(i, "")));
 					}
 					
 					this.setDataBindingComponenets(new Object[] {
 						packImporter,
-						DatapackEditScreen.animationByKey(tag.getString(tagSize - 2)),
-						DatapackEditScreen.animationByKey(tag.getString(tagSize - 1))
+						DatapackEditScreen.animationByKey(tag.getStringOr(tagSize - 2, "")),
+						DatapackEditScreen.animationByKey(tag.getStringOr(tagSize - 1, ""))
 					});
 				}
 			}
@@ -94,7 +92,7 @@ public class WeaponComboScreen extends Screen {
 		
 		this.inputComponentsList.setX(parentScreen.width - 205);
 		
-		this.rootTag = ParseUtil.getOrDefaultTag(rootTag, "combos", new CompoundTag());
+		this.rootTag = rootTag;
 		
 		this.stylesGrid = Grid.builder(this, Minecraft.getInstance())
 								.xy1(12, 60)
@@ -186,7 +184,7 @@ public class WeaponComboScreen extends Screen {
 		
 		this.modelPreviewer = new ModelPreviewer(110, 200, 45, 49, HorizontalSizing.LEFT_RIGHT, VerticalSizing.TOP_BOTTOM, Armatures.BIPED, Meshes.BIPED);
 		
-		CompoundTag colliderTag = rootTag.getCompound("collider");
+		CompoundTag colliderTag = rootTag.getCompoundOrEmpty("collider");
 		
 		try {
 			Collider collider = ColliderPreset.deserializeSimpleCollider(colliderTag);
@@ -241,8 +239,9 @@ public class WeaponComboScreen extends Screen {
 		
 		Grid.PackImporter packImporter = new Grid.PackImporter();
 		
-		for (String style : this.rootTag.getAllKeys()) {
-			this.styles.add(PackEntry.of(style, () -> this.rootTag.getList(style, Tag.TAG_STRING)));
+		CompoundTag existing = this.rootTag.getCompoundOrEmpty("combos");
+		for (String style : existing.keySet()) {
+			this.styles.add(PackEntry.ofValue(style, ParseUtil.getTypedList(existing, style, Tag.TAG_STRING).copy()));
 			
 			packImporter.newRow();
 			packImporter.newValue("style", Style.ENUM_MANAGER.get(style));
@@ -266,8 +265,8 @@ public class WeaponComboScreen extends Screen {
 			
 			for (PackEntry<String, ListTag> entry : this.styles) {
 				if (styles.contains(entry.getKey())) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Unable to save because of duplicated style: " + entry.getKey(), this, (button2) -> {
-						this.minecraft.setScreen(this);
+					this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Unable to save because of duplicated style: " + entry.getKey(), this, (button2) -> {
+						this.minecraft.gui.setScreen(this);
 					}, 180, 90));
 					return;
 				}
@@ -281,8 +280,8 @@ public class WeaponComboScreen extends Screen {
 			exit:
 			for (PackEntry<String, ListTag> entry : this.styles) {
 				for (Tag tag : entry.getValue()) {
-					if (DatapackEditScreen.animationByKey(tag.getAsString()) == null) {
-						animation = tag.getAsString();
+					if (DatapackEditScreen.animationByKey(ParseUtil.tagText(tag)) == null) {
+						animation = ParseUtil.tagText(tag);
 						style = entry.getKey();
 						allTagsNormal = false;
 						break exit;
@@ -291,26 +290,27 @@ public class WeaponComboScreen extends Screen {
 			}
 			
 			if (!allTagsNormal) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "No animation named: " + animation + " in " + style, this, (button2) -> {
-					this.minecraft.setScreen(this);
+				this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "No animation named: " + animation + " in " + style, this, (button2) -> {
+					this.minecraft.gui.setScreen(this);
 				}, 180, 90));
 			} else {
-				this.rootTag.tags.clear();
+				var combos = new CompoundTag();
 				
 				for (PackEntry<String, ListTag> entry : this.styles) {
-					this.rootTag.put(entry.getKey(), entry.getValue());
+					combos.put(entry.getKey(), entry.getValue().copy());
 				}
+				this.rootTag.put("combos", combos);
 				
 				this.onClose();
 			}
 		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 														(button2) -> {
 															this.onClose();
 														}, (button2) -> {
-															this.minecraft.setScreen(this);
+															this.minecraft.gui.setScreen(this);
 														}, 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
 		
@@ -322,7 +322,7 @@ public class WeaponComboScreen extends Screen {
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 		this.modelPreviewer.onDestroy();
 	}
 	
@@ -332,40 +332,34 @@ public class WeaponComboScreen extends Screen {
 	}
 	
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		if (this.modelPreviewer.mouseDragged(mouseX, mouseY, button, dx, dy)) {
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (this.modelPreviewer.mouseDragged(event, dx, dy)) {
 			return true;
 		}
 		
-		if (this.inputComponentsList.mouseDragged(mouseX, mouseY, button, dx, dy)) {
+		if (this.inputComponentsList.mouseDragged(event, dx, dy)) {
 			return true;
 		}
 		
-		return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+		return super.mouseDragged(event, dx, dy);
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int x = graphics.mouseX(), y = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
 	}
-	
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int x = graphics.mouseX(), y = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
+	}
+
 	private void reloadAnimationPlayer() {
 		List<AssetAccessor<? extends StaticAnimation>> animations = Lists.newArrayList();
 		

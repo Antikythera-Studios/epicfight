@@ -2,8 +2,8 @@ package yesman.epicfight.api.collider;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -42,7 +42,7 @@ public abstract class Collider {
 	 *  hitbox so the rider's strike still reaches the ground tile under their vehicle. The scale is
 	 *  embedded in the transform matrix so it propagates through {@code transform()} and shows up
 	 *  in the F3+B debug render. */
-	private static final float MOUNTED_COLLIDER_SCALE = 1.75F;
+	protected static final float MOUNTED_COLLIDER_SCALE = 1.75F;
 
 	public List<Entity> updateAndSelectCollideEntity(LivingEntityPatch<?> entitypatch, AttackAnimation attackAnimation, float prevElapsedTime, float elapsedTime, Joint joint, float attackSpeed) {
 		OpenMatrix4f transformMatrix;
@@ -90,8 +90,8 @@ public abstract class Collider {
 	
 	public List<Entity> getCollideEntities(Entity entity) {
 		List<Entity> list = entity.level().getEntities(entity, this.getHitboxAABB(), (e) -> {
-			if (e instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
-				if (enderDragonPart.parentMob.is(entity)) {
+			if (e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart enderDragonPart) {
+				if ((enderDragonPart.parentMob == entity)) {
 					return false;
 				}
 			}
@@ -112,7 +112,7 @@ public abstract class Collider {
 	
 	/** Display on debug mode **/
     @ClientOnly
-	public void draw(PoseStack poseStack, MultiBufferSource buffer, LivingEntityPatch<?> entitypatch, AttackAnimation animation, Joint joint, float prevElapsedTime, float elapsedTime, float partialTicks, float attackSpeed) {
+	public void submitDebug(PoseStack poseStack, SubmitNodeCollector collector, LivingEntityPatch<?> entitypatch, AttackAnimation animation, Joint joint, float prevElapsedTime, float elapsedTime, float partialTicks, float attackSpeed) {
 		Armature armature = entitypatch.getArmature();
 		EntityState state = animation.getState(entitypatch, elapsedTime);
 		EntityState prevState = animation.getState(entitypatch, prevElapsedTime);
@@ -142,9 +142,45 @@ public abstract class Collider {
 			currentPose = animation.getPoseByTime(entitypatch, elapsedTime, 1.0F);
 		}
 
-		this.drawInternal(poseStack, buffer.getBuffer(this.getRenderType()), armature, drawJoint, prevPose, currentPose, partialTicks, attacking ? 0xFFFF0000 : -1);
+		poseStack.pushPose();
+        try {
+            float scale = entitypatch.getOriginal().isPassenger() ? MOUNTED_COLLIDER_SCALE : 1.0F;
+            this.submitDebugShape(poseStack, collector, armature, drawJoint, prevPose, currentPose,
+                partialTicks, scale, attacking ? 0xFFFF0000 : -1);
+        } finally {
+            poseStack.popPose();
+        }
 	}
 	
+	@ClientOnly
+    protected void submitDebugShape(PoseStack poseStack, SubmitNodeCollector collector, Armature armature,
+                                    Joint joint, Pose previous, Pose current, float partialTick, float scale, int color) {
+        RenderType layer = this.getRenderType();
+        if (layer == null) {
+            return;
+        }
+
+        Pose interpolated = Pose.interpolatePose(previous, current, partialTick);
+        collector.submitCustomGeometry(poseStack, layer, (framePose, output) -> {
+            PoseStack local = new PoseStack();
+            local.last().set(framePose);
+            local.scale(scale, scale, scale);
+            this.drawInternal(local, output, armature, joint, interpolated, interpolated, 0, color);
+        });
+    }
+
+    @ClientOnly
+    public void submitPreview(PoseStack poseStack, SubmitNodeCollector collector, Armature armature, Joint joint,
+                              Pose previous, Pose current, float partialTick, int color) {
+        this.submitDebugShape(poseStack, collector, armature, joint, previous, current, partialTick, 1, color);
+    }
+
+    protected static OpenMatrix4f boundTransform(Armature armature, Joint joint, Pose pose) {
+        return armature.rootJoint.equals(joint)
+            ? pose.orElseEmpty(joint.getName()).getAnimationBoundMatrix(joint, new OpenMatrix4f()).removeTranslation()
+            : armature.getBoundTransformFor(pose, joint);
+    }
+
 	public abstract Collider deepCopy();
 	
 	public abstract boolean isCollide(Entity opponent);

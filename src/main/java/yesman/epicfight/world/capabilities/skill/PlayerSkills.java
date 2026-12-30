@@ -2,7 +2,7 @@ package yesman.epicfight.world.capabilities.skill;
 
 import com.google.common.collect.HashMultimap;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.api.utils.ParseUtil;
@@ -195,35 +195,28 @@ public class PlayerSkills {
 	}
 	
 	public void read(CompoundTag compound) {
-		CompoundTag skillCompound = compound.getCompound("playerSkills");
+		CompoundTag skillCompound = compound.getCompoundOrEmpty("playerSkills");
 		
 		for (SkillContainer container : this.skillContainers) {
 			String key = ParseUtil.toLowerCase(container.getSlot().toString());
-			
-			if (skillCompound.contains(key)) {
-				EpicFightRegistries.SKILL.getHolder(ResourceLocation.parse(skillCompound.getString(key))).ifPresent(skill -> {
-					container.setSkill(skill.value());
-					this.addLearnedSkill(skill.value());
-				});
-			}
+			skillCompound.getString(key).map(Identifier::tryParse).flatMap(EpicFightRegistries.SKILL::get).ifPresent(skill -> {
+				container.setSkill(skill.value());
+				this.addLearnedSkill(skill.value());
+			});
 		}
 		
 		for (SkillCategory category : SkillCategory.ENUM_MANAGER.universalValues()) {
-			if (skillCompound.contains("learned:" + ParseUtil.toLowerCase(category.toString()))) {
-				CompoundTag learnedNBT = skillCompound.getCompound("learned:" + ParseUtil.toLowerCase(category.toString()));
-				
-				for (String key : learnedNBT.getAllKeys()) {
-					EpicFightRegistries.SKILL.getHolder(ResourceLocation.parse(learnedNBT.getString(key))).ifPresent(skill -> {
-						this.addLearnedSkill(skill.value());
-					});
+			skillCompound.getCompound("learned:" + ParseUtil.toLowerCase(category.toString())).ifPresent(learned -> {
+				for (String key : learned.keySet()) {
+					learned.getString(key).map(Identifier::tryParse).flatMap(EpicFightRegistries.SKILL::get)
+						.ifPresent(skill -> this.addLearnedSkill(skill.value()));
 				}
-			}
+			});
 		}
 		
-		if (skillCompound.contains("playerMode")) {
-			this.skillContainers[0].getExecutor().toMode(PlayerPatch.PlayerMode.valueOf(ParseUtil.toUpperCase(skillCompound.getString("playerMode"))), true);
-		} else {
-			this.skillContainers[0].getExecutor().toEpicFightMode(true);
-		}
+		String mode = skillCompound.getStringOr("playerMode", "");
+		PlayerPatch.PlayerMode savedMode = PlayerPatch.PlayerMode.VANILLA.name().equalsIgnoreCase(mode)
+			? PlayerPatch.PlayerMode.VANILLA : PlayerPatch.PlayerMode.EPICFIGHT;
+		this.skillContainers[0].getExecutor().toMode(savedMode, true);
 	}
 }

@@ -1,13 +1,12 @@
 package yesman.epicfight.client.events.engine;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import yesman.epicfight.EpicFight;
 import net.minecraft.core.BlockPos;
@@ -35,12 +34,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.event.types.control.MappedMovementInputUpdateEvent;
 import yesman.epicfight.api.client.input.InputManager;
+import yesman.epicfight.api.client.input.ItemCombatInput;
 import yesman.epicfight.api.client.input.PlayerInputState;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.input.action.InputAction;
@@ -72,6 +71,7 @@ import java.util.Set;
 
 public class ControlEngine implements IEventBasedEngine {
 	private static final ControlEngine INSTANCE = new ControlEngine();
+    private static final int HELD_ATTACK_REQUEST_INTERVAL = 4;
 
 	public static ControlEngine getInstance() {
 		return INSTANCE;
@@ -90,6 +90,8 @@ public class ControlEngine implements IEventBasedEngine {
 	private boolean sneakPressToggle = false;
 	private boolean moverPressToggle = false;
 	private boolean attackLightPressToggle = false;
+    private boolean repeatBasicAttack;
+    private int nextBasicAttackRequestTick;
 	private boolean hotbarLocked;
 	private boolean holdingFinished;
 	private int reserveCounter;
@@ -123,6 +125,8 @@ public class ControlEngine implements IEventBasedEngine {
 
 	private ControlEngine() {
 		this.minecraft = Minecraft.getInstance();
+        ItemCombatInput.setBattleMode(player -> this.player == player && this.playerpatch != null
+            && this.playerpatch.isEpicFightMode());
 
 		if (this.minecraft != null) {
 			this.options = this.minecraft.options;
@@ -135,6 +139,8 @@ public class ControlEngine implements IEventBasedEngine {
 		this.sneakPressCounter = 0;
 		this.sneakPressToggle = false;
 		this.attackLightPressToggle = false;
+        this.repeatBasicAttack = false;
+        this.nextBasicAttackRequestTick = 0;
 		this.player = playerpatch.getOriginal();
 		this.playerpatch = playerpatch;
 	}
@@ -204,6 +210,7 @@ public class ControlEngine implements IEventBasedEngine {
 
         // Pause here if player is not in battle mode
         if (!this.playerpatch.isEpicFightMode() || Minecraft.getInstance().isPaused()) {
+            this.repeatBasicAttack = false;
             return;
         }
 
@@ -237,15 +244,8 @@ public class ControlEngine implements IEventBasedEngine {
         }
 
         if (this.attackLightPressToggle) {
-            SkillCastEvent skillCastEvent = this.playerpatch.getSkill(SkillSlots.COMBO_ATTACKS).sendCastRequest(this.playerpatch, this);
-
-            if (skillCastEvent.isExecutable()) {
-                this.player.resetAttackStrengthTicker();
-                this.releaseAllServedKeys();
-            } else {
-                if (!this.player.isSpectator()) {
-                    this.reserveKey(SkillSlots.COMBO_ATTACKS, EpicFightInputAction.ATTACK);
-                }
+            if (!this.sendBasicAttack().isExecutable() && !this.player.isSpectator()) {
+                this.reserveKey(SkillSlots.COMBO_ATTACKS, EpicFightInputAction.ATTACK);
             }
 
             this.lockHotkeys();
@@ -287,22 +287,22 @@ public class ControlEngine implements IEventBasedEngine {
 
                     if (container.getSkill() instanceof ChargeableSkill chargingSkill) {
                         if (this.holdingFinished) {
-                            if (this.playerpatch.getSkillChargingTicks() > chargingSkill.getMinChargingTicks()) {
+                            if (this.playerpatch.getSkillChargingTicks() >= chargingSkill.getMinChargingTicks()) {
+                                if (container.getSlot() == SkillSlots.WEAPON_INNATE) {
+                                    // Let the weapon release reach the server before repeating a held attack.
+                                    this.nextBasicAttackRequestTick = this.player.tickCount + HELD_ATTACK_REQUEST_INTERVAL;
+                                }
                                 container.sendCastRequest(this.playerpatch, this);
                                 this.releaseAllServedKeys();
+                            } else if (this.reservedOrHoldingSkillSlot == SkillSlots.WEAPON_INNATE) {
+                                this.cancelHoldingSkill(container);
                             }
                         } else if (this.playerpatch.getSkillChargingTicks() >= chargingSkill.getAllowedMaxChargingTicks()) {
                             this.releaseAllServedKeys();
                         }
                     } else {
                         if (this.holdingFinished) {
-                            // Note: Holdable skills are canceled in client first
-                            this.playerpatch.resetHolding();
-                            CompoundTag arguments = new CompoundTag();
-                            container.getSkill().gatherArguments(container, this, arguments);
-                            container.getSkill().cancelOnClient(container, arguments);
-                            container.sendCancelRequest(this.playerpatch, this);
-                            this.releaseAllServedKeys();
+                            this.cancelHoldingSkill(container);
                         }
                     }
                 } else {
@@ -312,12 +312,19 @@ public class ControlEngine implements IEventBasedEngine {
         }
 
         if (this.reservedKey != null) {
-            if (this.reserveCounter > 0) {
+            if (this.reservedOrHoldingSkillSlot == SkillSlots.WEAPON_INNATE
+                    && this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).getSkill() instanceof ChargeableSkill
+                    && !InputManager.isActionActive(EpicFightInputAction.WEAPON_INNATE_SKILL)) {
+                this.releaseAllServedKeys();
+            } else if (this.reserveCounter > 0) {
                 SkillContainer skill = this.playerpatch.getSkill(this.reservedOrHoldingSkillSlot);
                 this.reserveCounter--;
 
                 if (skill.getSkill() != null) {
                     if (skill.sendCastRequest(this.playerpatch, this).isExecutable()) {
+                        if (this.reservedOrHoldingSkillSlot == SkillSlots.COMBO_ATTACKS) {
+                            this.nextBasicAttackRequestTick = this.player.tickCount + HELD_ATTACK_REQUEST_INTERVAL;
+                        }
                         this.releaseAllServedKeys();
                         this.lockHotkeys();
                     }
@@ -332,6 +339,7 @@ public class ControlEngine implements IEventBasedEngine {
 			consumeDropKeyClicks();
 		}
 
+        this.repeatBasicAttackIfHeld();
         maybeCorrectTPSPosition();
     }
 
@@ -340,23 +348,23 @@ public class ControlEngine implements IEventBasedEngine {
             return;
         }
 
-        if (!InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_LCONTROL)) {
+        if (!InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)) {
             return;
         }
 
-        if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_LEFT)) {
+        if (InputConstants.isKeyDown(InputConstants.KEY_LEFT)) {
             ClientConfig.cameraHorizontalLocation = Math.min(10, ClientConfig.cameraHorizontalLocation + 1);
         }
 
-        if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_RIGHT)) {
+        if (InputConstants.isKeyDown(InputConstants.KEY_RIGHT)) {
             ClientConfig.cameraHorizontalLocation = Math.max(-10, ClientConfig.cameraHorizontalLocation - 1);
         }
 
-        if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_UP)) {
+        if (InputConstants.isKeyDown(InputConstants.KEY_UP)) {
             ClientConfig.cameraVerticalLocation = Math.min(5, ClientConfig.cameraVerticalLocation + 1);
         }
 
-        if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_DOWN)) {
+        if (InputConstants.isKeyDown(InputConstants.KEY_DOWN)) {
             ClientConfig.cameraVerticalLocation = Math.max(-2, ClientConfig.cameraVerticalLocation - 1);
         }
 	}
@@ -367,26 +375,40 @@ public class ControlEngine implements IEventBasedEngine {
             return;
         }
 
-        this.minecraft.setScreen(new SkillEditScreen(this.player, playerSkills));
+        this.minecraft.gui.setScreen(new SkillEditScreen(this.player, playerSkills));
     }
 
     private void openConfig() {
-    	this.minecraft.setScreen(new EpicFightSettingScreen(null, null));
+        this.minecraft.gui.setScreen(new EpicFightSettingScreen(null, null));
     }
 
     private void mayOpenEmoteWheel() {
-        if (this.minecraft.screen == null) {
-            this.minecraft.setScreen(new EmoteWheelScreen(this.playerpatch));
+        if (this.minecraft.gui.screen() == null) {
+            this.minecraft.gui.setScreen(new EmoteWheelScreen(this.playerpatch));
         }
     }
 
     private void switchVanillaModelDebugging() {
         boolean flag = ClientEngine.getInstance().switchVanillaModelDebuggingMode();
-        this.minecraft.keyboardHandler.debugFeedbackTranslated(flag ? "debug.vanilla_model_debugging.on" : "debug.vanilla_model_debugging.off");
+        this.minecraft.showDebugChat(Component.translatable(flag ? "debug.vanilla_model_debugging.on" : "debug.vanilla_model_debugging.off"));
+    }
+
+    private void cancelHoldingSkill(SkillContainer container) {
+        this.playerpatch.resetHolding();
+        CompoundTag arguments = new CompoundTag();
+        container.getSkill().gatherArguments(container, this, arguments);
+        container.getSkill().cancelOnClient(container, arguments);
+        container.sendCancelRequest(this.playerpatch, this);
+        this.releaseAllServedKeys();
     }
 
     private void maybeAttack() {
         if (!this.playerpatch.isEpicFightMode() || isCurrentHoldingAction(EpicFightInputAction.ATTACK)) {
+            return;
+        }
+
+        if (this.weaponChargeBlocksCombo()) {
+            this.repeatBasicAttack = InputManager.isActionActive(EpicFightInputAction.ATTACK);
             return;
         }
 
@@ -396,6 +418,14 @@ public class ControlEngine implements IEventBasedEngine {
 
         final MinecraftInputAction vanillaAttack = MinecraftInputAction.ATTACK_DESTROY;
         final EpicFightInputAction epicFightAttack = EpicFightInputAction.ATTACK;
+
+        if (ItemCombatInput.interceptAttack(this.player, () ->
+                InputManager.isActionActive(epicFightAttack) || InputManager.isActionPhysicallyActive(epicFightAttack))) {
+            if (InputManager.isBoundToSamePhysicalInput(vanillaAttack, epicFightAttack)) {
+                consumeVanillaAttackKeyClicks();
+            }
+            return;
+        }
 
         boolean shouldPlayAttackAnimation = this.playerpatch.canPlayAttackAnimation();
         if (InputUtils.getKey(vanillaAttack.keyMapping()) == InputUtils.getKey(epicFightAttack.keyMapping()) &&
@@ -407,17 +437,11 @@ public class ControlEngine implements IEventBasedEngine {
         }
 
         if (shouldPlayAttackAnimation) {
-            if (!InputManager.isBoundToSamePhysicalInput(epicFightAttack, EpicFightInputAction.WEAPON_INNATE_SKILL)) {
-                SkillCastEvent skillCastEvent = this.playerpatch.getSkill(SkillSlots.COMBO_ATTACKS).sendCastRequest(this.playerpatch, this);
-
-                if (skillCastEvent.isExecutable()) {
-                    this.player.resetAttackStrengthTicker();
-                    this.attackLightPressToggle = false;
-                    this.releaseAllServedKeys();
-                } else {
-                    if (!this.player.isSpectator()) {
-                        this.reserveKey(SkillSlots.COMBO_ATTACKS, epicFightAttack);
-                    }
+            if (this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).isEmpty()
+                    || !InputManager.isBoundToSamePhysicalInput(epicFightAttack, EpicFightInputAction.WEAPON_INNATE_SKILL)) {
+                this.repeatBasicAttack = true;
+                if (!this.sendBasicAttack().isExecutable() && !this.player.isSpectator()) {
+                    this.reserveKey(SkillSlots.COMBO_ATTACKS, epicFightAttack);
                 }
 
                 this.lockHotkeys();
@@ -429,6 +453,44 @@ public class ControlEngine implements IEventBasedEngine {
                     this.weaponInnatePressToggle = true;
                 }
             }
+        }
+    }
+
+    private SkillCastEvent sendBasicAttack() {
+        this.nextBasicAttackRequestTick = this.player.tickCount + HELD_ATTACK_REQUEST_INTERVAL;
+        SkillCastEvent cast = this.playerpatch.getSkill(SkillSlots.COMBO_ATTACKS).sendCastRequest(this.playerpatch, this);
+        if (cast.isExecutable()) {
+            this.player.resetAttackStrengthTicker();
+            this.releaseAllServedKeys();
+        }
+        return cast;
+    }
+
+    private boolean weaponChargeBlocksCombo() {
+        if (!(this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).getSkill() instanceof ChargeableSkill charge)) {
+            return false;
+        }
+        return this.playerpatch.getHoldingSkill() == charge
+            || (!InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.ATTACK, EpicFightInputAction.WEAPON_INNATE_SKILL)
+                && InputManager.isActionActive(EpicFightInputAction.WEAPON_INNATE_SKILL));
+    }
+
+    private void repeatBasicAttackIfHeld() {
+        if (!this.repeatBasicAttack) return;
+        if (!InputManager.isActionActive(EpicFightInputAction.ATTACK) || this.minecraft.gui.screen() != null
+                || this.player.isUsingItem()) {
+            this.repeatBasicAttack = false;
+            return;
+        }
+
+        if (this.weaponChargeBlocksCombo()) return;
+
+        // Use the native combo window. Wait briefly for the server animation before another request.
+        if (this.reservedKey == null && this.currentHoldingKey == null
+                && this.player.tickCount >= this.nextBasicAttackRequestTick
+                && this.playerpatch.getEntityState().canBasicAttack() && this.playerpatch.canPlayAttackAnimation()
+                && this.sendBasicAttack().isExecutable()) {
+            this.lockHotkeys();
         }
     }
 
@@ -454,6 +516,10 @@ public class ControlEngine implements IEventBasedEngine {
 
     private void maybeGuard() {
         if (!this.playerpatch.isEpicFightMode() || isCurrentHoldingAction(EpicFightInputAction.GUARD)) {
+            return;
+        }
+        if (InputManager.isBoundToSamePhysicalInput(MinecraftInputAction.USE, EpicFightInputAction.GUARD)
+                && ItemCombatInput.keepsItemUse(this.player)) {
             return;
         }
         boolean shouldCancelGuard = false;
@@ -485,6 +551,11 @@ public class ControlEngine implements IEventBasedEngine {
             return;
         }
         if (!InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.ATTACK, EpicFightInputAction.WEAPON_INNATE_SKILL)) {
+            if (this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).getSkill() instanceof ChargeableSkill) {
+                if (this.reservedKey != null && this.reservedOrHoldingSkillSlot == SkillSlots.COMBO_ATTACKS) {
+                    this.releaseAllServedKeys();
+                }
+            }
             if (this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).sendCastRequest(this.playerpatch, this).shouldReserveKey()) {
                 if (!this.player.isSpectator()) {
                     this.reserveKey(SkillSlots.WEAPON_INNATE, EpicFightInputAction.WEAPON_INNATE_SKILL);
@@ -522,15 +593,16 @@ public class ControlEngine implements IEventBasedEngine {
     private void switchMode() {
         final boolean canSwitch = EpicFightGameRules.CAN_SWITCH_PLAYER_MODE.getRuleValue(this.playerpatch.getOriginal().level());
         if (!canSwitch) {
-            this.minecraft.gui.getChat().addMessage(Component.translatable("epicfight.messages.mode_switching_disabled").withStyle(ChatFormatting.RED));
+            this.minecraft.gui.chatListener().handleSystemMessage(
+                Component.translatable("epicfight.messages.mode_switching_disabled").withStyle(ChatFormatting.RED), false);
             return;
         }
         this.playerpatch.toggleMode();
     }
 
-    /// Called from [MixinLocalPlayerInput] after [Input#tick] during [LocalPlayer#aiStep].
+    /// Called from [MixinLocalPlayerInput] after [ClientInput#tick] during [LocalPlayer#aiStep].
     /// Replaces the NeoForge [MovementInputUpdateEvent] handler [epicfight$moveInputEvent].
-    public void handleMovementInput(Input input) {
+    public void handleMovementInput(ClientInput input) {
         if (this.playerpatch == null) {
             return;
         }
@@ -559,7 +631,7 @@ public class ControlEngine implements IEventBasedEngine {
         EpicFightCameraAPI.getInstance().setNextLockOnTarget(-1, true, true);
     }
 
-    private PlayerInputState inputTick(Input input) {
+    private PlayerInputState inputTick(ClientInput input) {
 		if (this.tickSinceLastJump > 0) this.tickSinceLastJump--;
 		PlayerInputState inputState = InputManager.getInputState(input);
 
@@ -661,18 +733,8 @@ public class ControlEngine implements IEventBasedEngine {
 	@SuppressWarnings({"JavadocReference", "DeprecatedIsStillUsed"})
     @Deprecated(forRemoval = true)
     public static boolean isKeyDown(KeyMapping key) {
-        if (!RenderSystem.isOnRenderThread()) {
-            return key.isDown();
-        }
-		InputConstants.Key inputKey = InputUtils.getKey(key);
-		if (inputKey.getType() == InputConstants.Type.KEYSYM) {
-			return key.isDown() || (inputKey.getValue() != GLFW.GLFW_KEY_UNKNOWN && GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), inputKey.getValue()) > 0);
-		} else if(inputKey.getType() == InputConstants.Type.MOUSE) {
-			return key.isDown() || GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), inputKey.getValue()) > 0;
-		} else {
-			return false;
-		}
-	}
+        return key.isDown() || InputUtils.isPhysicalKeyDown(key);
+    }
 
     /**
      * <b>DEPRECATED:</b> Use {@link InputManager#triggerOnPress} instead for controller support,
@@ -849,6 +911,9 @@ public class ControlEngine implements IEventBasedEngine {
         // Same for SkillBookItem: right-clicking it opens the skill book screen, and
         // cancelling use here would leave the book silently dead while in EpicFight mode.
         LocalPlayer player = playerpatch.getOriginal();
+        if (ItemCombatInput.keepsItemUse(player)) {
+            return false;
+        }
         if (ShieldItem.class.isAssignableFrom(player.getMainHandItem().getItem().getClass())
                 || ShieldItem.class.isAssignableFrom(player.getOffhandItem().getItem().getClass())
                 || player.getMainHandItem().getItem() instanceof SkillBookItem
@@ -875,16 +940,17 @@ public class ControlEngine implements IEventBasedEngine {
             try {
                 InteractionResult interactionResult;
                 if (mc.hitResult instanceof EntityHitResult entityHitResult) {
-                    interactionResult = entityHitResult.getEntity().interact(mc.player, InteractionHand.MAIN_HAND);
+                    var entity = entityHitResult.getEntity();
+                    interactionResult = entity.interact(mc.player, InteractionHand.MAIN_HAND,
+                        entityHitResult.getLocation().subtract(entity.position()));
                 } else if (mc.hitResult instanceof BlockHitResult blockHitResult) {
                     BlockPos blockpos = blockHitResult.getBlockPos();
                     BlockState blockstate = mc.level.getBlockState(blockpos);
                     FakeLevel fakeLevel = FakeLevel.getFakeLevel(mc.level);
                     FakeLevel.FakeClientPlayer fakePlayer = FakeLevel.getFakePlayer(mc.player.getGameProfile());
-                    InteractionResult useItemResult = blockstate.useItemOn(mc.player.getItemInHand(InteractionHand.MAIN_HAND), fakeLevel, fakePlayer, InteractionHand.MAIN_HAND, blockHitResult).result();
-                    if (useItemResult != InteractionResult.PASS) {
-                        interactionResult = useItemResult;
-                    } else {
+                    interactionResult = blockstate.useItemOn(mc.player.getMainHandItem().copy(), fakeLevel, fakePlayer,
+                        InteractionHand.MAIN_HAND, blockHitResult);
+                    if (interactionResult == InteractionResult.TRY_WITH_EMPTY_HAND) {
                         interactionResult = blockstate.useWithoutItem(fakeLevel, fakePlayer, blockHitResult);
                     }
                 } else {
@@ -926,7 +992,7 @@ public class ControlEngine implements IEventBasedEngine {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.hitResult instanceof EntityHitResult entityHitResult) {
-            return entityHitResult.getEntity() instanceof LivingEntity || entityHitResult.getEntity() instanceof net.minecraft.world.entity.boss.EnderDragonPart;
+            return entityHitResult.getEntity() instanceof LivingEntity || entityHitResult.getEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
         }
 
         return false;
@@ -967,7 +1033,8 @@ public class ControlEngine implements IEventBasedEngine {
         BlockPos bp = blockHitResult.getBlockPos();
         BlockState bs = mc.level.getBlockState(bp);
 
-        return !combatItemForSwing.getItem().canAttackBlock(bs, playerpatch.getOriginal().level(), bp, playerpatch.getOriginal()) || combatItemForSwing.getDestroySpeed(bs) <= 1.0F;
+        return !combatItemForSwing.canDestroyBlock(bs, playerpatch.getOriginal().level(), bp, playerpatch.getOriginal())
+            || combatItemForSwing.getDestroySpeed(bs) <= 1.0F;
     }
 
 
@@ -1123,7 +1190,8 @@ public class ControlEngine implements IEventBasedEngine {
     public static boolean isHotbarCyclingDisabled() {
         final Minecraft minecraft = Minecraft.getInstance();
         final LocalPlayerPatch localPlayerPatch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
-        return minecraft.player != null && localPlayerPatch != null && !localPlayerPatch.getEntityState().canSwitchHoldingItem() && minecraft.screen == null;
+        return minecraft.player != null && localPlayerPatch != null && !localPlayerPatch.getEntityState().canSwitchHoldingItem()
+            && minecraft.gui.screen() == null;
     }
 
      /// Checks whether the player is blocked from switching or dropping the held item.

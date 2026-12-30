@@ -74,6 +74,11 @@ public class SingleGroupVertexBuilder {
 	}
 	
 	public static SkinnedMesh loadVertexInformation(List<SingleGroupVertexBuilder> vertices, Map<MeshPartDefinition, IntList> indices) {
+        return loadVertexInformation(vertices, indices, null);
+    }
+
+    public static SkinnedMesh loadVertexInformation(List<SingleGroupVertexBuilder> vertices, Map<MeshPartDefinition, IntList> indices,
+                                                    Mesh.RenderProperties renderProperties) {
 		FloatList positions = new FloatArrayList();
 		FloatList normals = new FloatArrayList();
 		FloatList texCoords = new FloatArrayList();
@@ -142,7 +147,7 @@ public class SingleGroupVertexBuilder {
 			meshDefinitions.put(e.getKey(), VertexBuilder.create(e.getValue().toIntArray()));
 		}
 		
-		return new SkinnedMesh(arrayMap, meshDefinitions, null, null);
+		return new SkinnedMesh(arrayMap, meshDefinitions, null, renderProperties);
 	}
 	
 	public enum State {

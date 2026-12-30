@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:iron_tachi"
+        "recipes": "epicfight:iron_tachi"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

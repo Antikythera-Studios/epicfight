@@ -2,10 +2,12 @@ package yesman.epicfight.client.gui.datapack.widgets;
 import net.minecraft.client.Minecraft;
 
 import com.google.common.collect.Lists;
-import net.minecraft.client.gui.GuiGraphics;
+import javax.annotation.Nullable;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +19,6 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	private final Screen owner;
 	private final List<DataBindingComponent<?, ?>> dataBindingComponent = Lists.newArrayList();
 	private InputComponentList<T>.InputComponentEntry lastEntry;
-	private InputComponentList<T>.InputComponentEntry focusingEntry;
 	
 	public InputComponentList(Screen owner, int width, int height, int y, int itemHeight) {
 		super(Minecraft.getInstance(), width, height, y, itemHeight);
@@ -25,21 +26,21 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	}
 	
 	@Override
-    protected void renderListBackground(GuiGraphics guiGraphics) {
+    protected void extractListBackground(GuiGraphicsExtractor guiGraphics) {
     }
 
     @Override
-    protected void renderListSeparators(GuiGraphics guiGraphics) {
+    protected void extractListSeparators(GuiGraphicsExtractor guiGraphics) {
     }
 	
 	@Override
 	public int getRowWidth() {
-		return this.width;
+		return Math.max(0, this.width - (this.maxScrollAmount() > 0 ? this.scrollbarWidth() : 0));
 	}
 	
 	@Override
-	protected int getScrollbarPosition() {
-		return this.getRight() - 6;
+	protected int scrollBarX() {
+		return this.getRight() - this.scrollbarWidth();
 	}
 	
 	public int nextStart(int spacing) {
@@ -68,15 +69,15 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 		for (int i = 0; i < values.length; i++) {
 			DataBindingComponent<Object, Object> dataBinder = (DataBindingComponent<Object, Object>)this.dataBindingComponent.get(i);
 			
+			Consumer<Object> consumer = dataBinder._getResponder();
 			try {
-				Consumer<Object> consumer = dataBinder._getResponder();
 				dataBinder._setResponder(null);
 				dataBinder._setValue(values[i]);
-				dataBinder._setResponder(consumer);
-				
 			} catch (Exception e) {
 				e.printStackTrace();
-				throw new IllegalStateException(String.format("Error while binding %sst component [%s] because of %s", String.valueOf(i), dataBinder._getMessage(), e.getMessage()));
+				throw new IllegalStateException("Could not bind component " + i + " [" + dataBinder._getMessage().getString() + "]", e);
+			} finally {
+				dataBinder._setResponder(consumer);
 			}
 		}
 	}
@@ -87,9 +88,10 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	}
 	
 	public void clearComponents() {
-		this.children().clear();
-		
-		this.focusingEntry = null;
+		this.setFocused(null);
+		this.clearEntries();
+		this.setScrollAmount(0);
+		this.lastEntry = null;
 		this.dataBindingComponent.clear();
 	}
 	
@@ -113,8 +115,8 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	public abstract void importTag(T tag);
 	
 	@Override
-	public void updateSizeAndPosition(int width, int height, int y) {
-		super.updateSizeAndPosition(width, height, y);
+	public void updateSizeAndPosition(int width, int height, int x, int y) {
+		super.updateSizeAndPosition(width, height, x, y);
 		
 		for (InputComponentList<T>.InputComponentEntry entry : this.children()) {
 			for (ResizableComponent widget : entry.children()) {
@@ -126,6 +128,7 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	@Override
 	public void setX(int xPos) {
 		super.setX(xPos);
+		this.setScrollAmount(this.scrollAmount());
 		
 		for (InputComponentList<T>.InputComponentEntry entry : this.children()) {
 			for (ResizableComponent widget : entry.children()) {
@@ -145,102 +148,66 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 	}
 	
 	@Override
-	public boolean mouseClicked(double x, double y, int button) {
-		if (!this.isMouseOver(x, y)) {
+	public boolean isMouseOver(double x, double y) {
+		return super.isMouseOver(x, y) || this.visible && this.isRowVisible(this.getFocused())
+			&& this.getFocused().getChildAt(x, y).isPresent();
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!this.visible || !this.isActive()) {
 			return false;
 		}
-		
-		this.updateScrollingState(x, y, button);
-		
-		if (this.focusingEntry != null) {
-			int i = this.children().indexOf(this.focusingEntry);
-			int j1 = this.getRowTop(i);
-			int k1 = this.getRowBottom(i);
-			
-			if (k1 >= this.getY() && j1 <= this.getBottom()) {
-				boolean pressed = false;
-				
-				for (GuiEventListener guiEventListener : this.focusingEntry.children()) {
-					boolean mouseClicked = guiEventListener.mouseClicked(x, y, button);
-					pressed |= mouseClicked;
-					
-					if (mouseClicked) {
-						this.owner.setFocused(guiEventListener);
-					}
-				}
-				
-				if (pressed) {
-					return false;
-				}
+		var focused = this.getFocused();
+		if (this.isRowVisible(focused) && focused.mouseClicked(event, doubleClick)) {
+			return true;
+		}
+		if (!super.isMouseOver(event.x(), event.y())) {
+			return false;
+		}
+		if (this.updateScrolling(event)) {
+			return true;
+		}
+		for (var entry : this.children()) {
+			if (entry != focused && this.isRowVisible(entry) && entry.mouseClicked(event, doubleClick)) {
+				this.setFocused(entry);
+				return true;
 			}
 		}
-		
-		for (int i = 0; i < this.children().size(); i++) {
-			InputComponentEntry entry = this.children().get(i);
-			
-			if (entry == this.focusingEntry) {
-				continue;
-			}
-			
-			int j1 = this.getRowTop(i);
-			int k1 = this.getRowBottom(i);
-			
-			if (k1 >= this.getY() && j1 <= this.getBottom()) {
-				boolean pressed = false;
-				
-				for (GuiEventListener guiEventListener : entry.children()) {
-					boolean mouseClicked = guiEventListener.mouseClicked(x, y, button);
-					pressed |= mouseClicked;
-					
-					if (mouseClicked) {
-						this.owner.setFocused(guiEventListener);
-					}
-				}
-				
-				if (pressed) {
-					this.focusingEntry = entry;
-					return false;
-				}
-			}
-		}
-		
 		return false;
 	}
-	
+
 	@Override
-	public boolean mouseScrolled(double x, double y, double xScroll, double yScroll) {
-		for (int i = 0; i < this.children().size(); i++) {
-			InputComponentEntry entry = this.children().get(i);
-			int j1 = this.getRowTop(i);
-			int k1 = this.getRowBottom(i);
-			
-			if (k1 >= this.getY() && j1 <= this.getBottom()) {
-				if (entry.getChildAt(x, y).filter((component) -> component.mouseScrolled(x, y, xScroll, yScroll)).isPresent()) {
-					return true;
-				}
-			}
+	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+		if (!this.visible || !this.isActive()) {
+			return false;
 		}
-		
-		return super.mouseScrolled(x, y, xScroll, yScroll);
+		var focused = this.getFocused();
+		if (this.isRowVisible(focused) && focused.mouseScrolled(x, y, horizontal, vertical)) {
+			return true;
+		}
+		return super.isMouseOver(x, y) && super.mouseScrolled(x, y, horizontal, vertical);
 	}
-	
+
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		for (int i = 0; i < this.children().size(); i++) {
-			InputComponentEntry entry = this.children().get(i);
-			int j1 = this.getRowTop(i);
-			int k1 = this.getRowBottom(i);
-			
-			if (k1 >= this.getY() && j1 <= this.getBottom()) {
-				if (entry.getChildAt(mouseX, mouseY).filter((component) -> component.mouseDragged(mouseX, mouseY, button, dx, dy)).isPresent()) {
-					return true;
-				}
-			}
-		}
-		
-		return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		var focused = this.getFocused();
+		var child = this.isRowVisible(focused) ? focused.getFocused() : null;
+		return child != null && child.mouseDragged(event, dx, dy) || super.mouseDragged(event, dx, dy);
 	}
-	
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		var focused = this.getFocused();
+		var child = focused == null ? null : focused.getFocused();
+		boolean handled = child != null && child.mouseReleased(event);
+		return super.mouseReleased(event) || handled;
+	}
+
+	private boolean isRowVisible(@Nullable InputComponentEntry entry) {
+		return entry != null && entry.getY() < this.getBottom() && entry.getY() + entry.getHeight() > this.getY();
+	}
+
 	public class InputComponentEntry extends ContainerObjectSelectionList.Entry<InputComponentList<T>.InputComponentEntry> {
 		final List<ResizableComponent> children = Lists.newArrayList();
 		
@@ -256,9 +223,11 @@ public abstract class InputComponentList<T> extends ContainerObjectSelectionList
 		}
 		
 		@Override
-		public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+		    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+		    float partialTicks = guiGraphics.partialTicks();
 			for (ResizableComponent widget : this.children) {
-				widget.relocateY(InputComponentList.this.owner.getRectangle(), top + InputComponentList.this.itemHeight / 2 - widget._getHeight() / 2);
+				widget.relocateY(InputComponentList.this.owner.getRectangle(), this.getY() + (this.getHeight() - widget._getHeight()) / 2);
 				widget._renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
 			}
 		}

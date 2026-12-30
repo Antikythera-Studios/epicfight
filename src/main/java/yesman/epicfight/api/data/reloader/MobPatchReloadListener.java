@@ -3,10 +3,7 @@ package yesman.epicfight.api.data.reloader;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 import io.netty.util.internal.StringUtil;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
@@ -15,7 +12,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.sounds.SoundEvent;
@@ -35,13 +34,14 @@ import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.model.Armature;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.data.conditions.Condition;
 import yesman.epicfight.data.conditions.entity.HasCustomTag;
 import yesman.epicfight.gameasset.Armatures;
-import yesman.epicfight.main.EpicFightSharedConstants;
 import yesman.epicfight.model.armature.HumanoidArmature;
+import yesman.epicfight.main.EpicFightSharedConstants;
 import yesman.epicfight.network.server.SPDatapackSync;
 import yesman.epicfight.particle.HitParticleType;
 import yesman.epicfight.registry.entries.EpicFightAttributes;
@@ -63,64 +63,40 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
+public class MobPatchReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
 	public static final String DIRECTORY = "epicfight_mobpatch";
-	private static final Gson GSON = (new GsonBuilder()).create();
-	private static final Map<EntityType<?>, CompoundTag> TAGMAP = Maps.newHashMap();
-	private static final Map<EntityType<?>, AbstractMobPatchProvider> MOB_PATCH_PROVIDERS = Maps.newHashMap();
+
+	private static volatile Map<EntityType<?>, CompoundTag> TAGMAP = Map.of();
 	
 	public MobPatchReloadListener() {
-		super(GSON, DIRECTORY);
+		super(ExtraCodecs.JSON, FileToIdConverter.json(DIRECTORY));
 	}
 	
-	@Override
-	protected Map<ResourceLocation, JsonElement> prepare(ResourceManager resourceManager, ProfilerFiller profileIn) {
-		MOB_PATCH_PROVIDERS.clear();
-		TAGMAP.clear();
-		return super.prepare(resourceManager, profileIn);
-	}
-	
-	@Override
-	protected void apply(Map<ResourceLocation, JsonElement> objectIn, ResourceManager resourceManager, ProfilerFiller profilerIn) {
-		for (Map.Entry<ResourceLocation, JsonElement> entry : objectIn.entrySet()) {
-			ResourceLocation rl = entry.getKey();
-			String pathString = rl.getPath();
-			ResourceLocation registryName = ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), pathString);
-			
-			if (!BuiltInRegistries.ENTITY_TYPE.containsKey(registryName)) {
-                EpicFight.LOGGER.warn("Mob Patch Exception: No Entity named {}", registryName);
-				continue;
-			}
-			
-			EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(registryName);
-			CompoundTag tag = null;
-			
-			try {
-				tag = TagParser.parseTag(entry.getValue().toString());
-			} catch (CommandSyntaxException e) {
-                EpicFight.LOGGER.warn("Error while deserializing datapack for {} : {}", registryName, e.getLocalizedMessage());
-				continue;
-			}
-			
-			AbstractMobPatchProvider abstractMobpatchProvider = null;
-			
-			try {
-				abstractMobpatchProvider = deserialize(entityType, tag, false, resourceManager);
-			} catch (Exception e) {
-                EpicFight.LOGGER.warn("Can't deserialize mob capability: {}: {}", registryName, e.getLocalizedMessage());
-				continue;
-			}
-			
-			MOB_PATCH_PROVIDERS.put(entityType, abstractMobpatchProvider);
-			EpicFightCapabilities.ENTITY_PATCH_PROVIDER.putCustomEntityPatch(entityType, (entity) -> MOB_PATCH_PROVIDERS.get(entity.getType()).get(entity));
-			TAGMAP.put(entityType, filterClientData(tag));
-			
-			if (EpicFightSharedConstants.isPhysicalClient()) {
-				RenderEngine.getInstance().registerCustomEntityRenderer(entityType, tag.contains("preset") ? tag.getString("preset") : tag.getString("renderer"), tag);
-			}
-		}
-	}
-	
+
+    @Override
+    protected void apply(Map<Identifier, JsonElement> entries, ResourceManager resources, ProfilerFiller profiler) {
+        Map<EntityType<?>, CompoundTag> clientData = new LinkedHashMap<>();
+        Map<EntityType<?>, Function<Entity, EntityPatch<?>>> providers = new LinkedHashMap<>();
+        entries.forEach((id, value) -> {
+            EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+            if (entityType == null) {
+                EpicFight.LOGGER.warn("Mob patch names an unknown entity type {}", id);
+                return;
+            }
+            try {
+                CompoundTag tag = TagParser.parseCompoundFully(value.toString());
+                var payload = filterClientData(tag);
+                var provider = deserialize(entityType, tag, false, resources);
+                clientData.put(entityType, payload);
+                providers.put(entityType, provider::get);
+            } catch (Exception exception) {
+                EpicFight.LOGGER.warn("Cannot load mob patch {}: {}", id, exception.getMessage());
+            }
+        });
+        EpicFightCapabilities.ENTITY_PATCH_PROVIDER.replaceDatapackEntities(false, providers);
+        TAGMAP = Map.copyOf(clientData);
+    }
+
 	public static abstract class AbstractMobPatchProvider {
 		public abstract EntityPatch<?> get(Entity entity);
 	}
@@ -271,8 +247,8 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		}
 		
 		while (hasBranch) {
-			CompoundTag branchTag = tag.getCompound(String.format("branch_%d", i));
-			((BranchProvider)provider).providers.add(Pair.of(deserializeBranchPredicate(branchTag.getCompound("condition")), deserialize(entityType, branchTag, clientSide, resourceManager)));
+			CompoundTag branchTag = tag.getCompoundOrEmpty(String.format("branch_%d", i));
+			((BranchProvider)provider).providers.add(Pair.of(deserializeBranchPredicate(branchTag.getCompoundOrEmpty("condition")), deserialize(entityType, branchTag, clientSide, resourceManager)));
 			hasBranch = tag.contains(String.format("branch_%d", ++i));
 		}
 		
@@ -280,15 +256,15 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public static HasCustomTag deserializeBranchPredicate(CompoundTag tag) {
-		String predicateType = tag.getString("predicate");
+		String predicateType = tag.getStringOr("predicate", "");
 		HasCustomTag predicate = null;
 		
 		if ("has_tags".equals(predicateType)) {
-			if (!tag.contains("tags", 9)) {
+			if (tag.getList("tags").isEmpty()) {
                 EpicFight.LOGGER.info("Mob capability deserializing exception: Can't find a proper argument for %s. [identifier: %s, type: %s]".formatted("has_tags", "tags", "string list"));
 			}
 			
-			predicate = new HasCustomTag(tag.getList("tags", 8));
+			predicate = new HasCustomTag(ParseUtil.getTypedList(tag, "tags", Tag.TAG_STRING));
 		}
 		
 		if (predicate == null) {
@@ -305,76 +281,76 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
     /// @deprecated Use Non-datapack sensitive version. [#deserialize(EntityType, CompoundTag, boolean, ResourceManager)]
     /// @param extraEntryProvider Returns extra-entry created in runtime. (Datapack editor) Exists to access armatures and meshes
     public static AbstractMobPatchProvider deserializeMobPatchProvider(EntityType<?> entityType, CompoundTag tag, boolean clientSide, ResourceManager resourceManager, @Nullable ExtraEntryProvider extraEntryProvider) {
-		boolean disabled = tag.contains("disabled") && tag.getBoolean("disabled");
+		boolean disabled = tag.contains("disabled") && tag.getBooleanOr("disabled", false);
 		
 		if (disabled) {
 			return new NullPatchProvider();
 		} else if (tag.contains("preset")) {
-			String presetName = tag.getString("preset");
+			String presetName = tag.getStringOr("preset", "");
 			Function<Entity, EntityPatch<?>> preset = EpicFightCapabilities.ENTITY_PATCH_PROVIDER.get(presetName);
             if (extraEntryProvider == null) Armatures.registerEntityTypeArmatureByPreset(entityType, presetName); // Register armature when it's not loaded from datapack
             return new MobPatchPresetProvider(preset);
 		} else {
-			boolean humanoid = tag.getBoolean("isHumanoid");
+			boolean humanoid = tag.getBooleanOr("isHumanoid", false);
 			CustomMobPatchProvider provider = humanoid ? new CustomHumanoidMobPatchProvider() : new CustomMobPatchProvider();
-			provider.attributeValues = deserializeAttributes(tag.getCompound("attributes"));
-			ResourceLocation modelLocation = ResourceLocation.parse(tag.getString("model"));
-			ResourceLocation armatureId = ResourceLocation.parse(tag.getString("armature"));
+			provider.attributeValues = deserializeAttributes(tag.getCompoundOrEmpty("attributes"));
+			Identifier modelLocation = Identifier.parse(tag.getStringOr("model", ""));
+			Identifier armatureId = Identifier.parse(tag.getStringOr("armature", ""));
 			
 			if (EpicFightSharedConstants.isPhysicalClient()) {
-                if (extraEntryProvider == null) Meshes.getOrCreate(modelLocation, (jsonAssetLoader) -> jsonAssetLoader.loadSkinnedMesh(humanoid ? SkinnedMesh::new : HumanoidMesh::new)); // Register mesh when it's not loaded from datapack
+                if (extraEntryProvider == null) Meshes.getOrCreate(modelLocation, (jsonAssetLoader) -> jsonAssetLoader.loadSkinnedMesh(humanoid ? HumanoidMesh::new : SkinnedMesh::new)); // Register mesh when it's not loaded from datapack
 			}
 
-            if (extraEntryProvider == null) Armatures.registerEntityTypeArmature(entityType, Armatures.getOrCreate(armatureId, Armature::new)); // Register armature when it's not loaded from datapack
+            if (extraEntryProvider == null) Armatures.registerEntityTypeArmature(entityType, Armatures.getOrCreate(armatureId, humanoid ? HumanoidArmature::new : Armature::new)); // Register armature when it's not loaded from datapack
 			
-			provider.defaultAnimations = deserializeDefaultAnimations(tag.getCompound("default_livingmotions"));
-			provider.faction = Faction.ENUM_MANAGER.getOrThrow(tag.getString("faction"));
+			provider.defaultAnimations = deserializeDefaultAnimations(tag.getCompoundOrEmpty("default_livingmotions"));
+			provider.faction = Faction.ENUM_MANAGER.getOrThrow(tag.getStringOr("faction", ""));
 			
-			provider.scale = tag.getCompound("attributes").contains("scale") ? (float)tag.getCompound("attributes").getDouble("scale") : 1.0F;
+			provider.scale = (float)tag.getCompoundOrEmpty("attributes").getDoubleOr("scale", 1.0);
 
             if (tag.contains("swing_sound")) {
-                SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("swing_sound")));
+                SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.parse(tag.getStringOr("swing_sound", "")));
 
                 if (soundEvent == null) {
-                    EpicFight.LOGGER.warn("Can't find a swing sound {} for the next mot patch: {}", tag.getString("swing_sound"), entityType.toString());
+                    EpicFight.LOGGER.warn("Can't find a swing sound {} for the next mot patch: {}", tag.getStringOr("swing_sound", ""), entityType.toString());
                 } else {
                     provider.swingSound = soundEvent;
                 }
             }
 
             if (tag.contains("hit_sound")) {
-                SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(tag.getString("hit_sound")));
+                SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.parse(tag.getStringOr("hit_sound", "")));
 
                 if (soundEvent == null) {
-                    EpicFight.LOGGER.warn("Can't find a hit sound {} for the next mot patch: {}", tag.getString("hit_sound"), entityType.toString());
+                    EpicFight.LOGGER.warn("Can't find a hit sound {} for the next mot patch: {}", tag.getStringOr("hit_sound", ""), entityType.toString());
                 } else {
                     provider.hitSound = soundEvent;
                 }
             }
 
             if (tag.contains("hit_particle")) {
-                HitParticleType hitParticle = (HitParticleType)BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.parse(tag.getString("hit_particle")));
+                HitParticleType hitParticle = (HitParticleType)BuiltInRegistries.PARTICLE_TYPE.getValue(Identifier.parse(tag.getStringOr("hit_particle", "")));
 
                 if (hitParticle == null) {
-                    EpicFight.LOGGER.warn("Can't find a hit particle type {} for the next mot patch: {}", tag.getString("hit_particle"), entityType.toString());
+                    EpicFight.LOGGER.warn("Can't find a hit particle type {} for the next mot patch: {}", tag.getStringOr("hit_particle", ""), entityType.toString());
                 } else {
                     provider.hitParticle = hitParticle;
                 }
             }
 			
 			if (!clientSide) {
-				provider.stunAnimations = deserializeStunAnimations(tag.getCompound("stun_animations"));
+				provider.stunAnimations = deserializeStunAnimations(tag.getCompoundOrEmpty("stun_animations"));
 				
-				if (tag.getCompound("attributes").contains("chasing_speed")) {
-					provider.chasingSpeed = tag.getCompound("attributes").getDouble("chasing_speed");
+				if (tag.getCompoundOrEmpty("attributes").contains("chasing_speed")) {
+					provider.chasingSpeed = tag.getCompoundOrEmpty("attributes").getDoubleOr("chasing_speed", 0.0);
 				}
 				
 				if (humanoid) {
 					CustomHumanoidMobPatchProvider humanoidProvider = (CustomHumanoidMobPatchProvider)provider;
-					humanoidProvider.humanoidCombatBehaviors = deserializeHumanoidCombatBehaviors(tag.getList("combat_behavior", 10));
-					humanoidProvider.humanoidWeaponMotions = deserializeHumanoidWeaponMotions(tag.getList("humanoid_weapon_motions", 10));
+					humanoidProvider.humanoidCombatBehaviors = deserializeHumanoidCombatBehaviors(ParseUtil.getTypedList(tag, "combat_behavior", Tag.TAG_COMPOUND));
+					humanoidProvider.humanoidWeaponMotions = deserializeHumanoidWeaponMotions(ParseUtil.getTypedList(tag, "humanoid_weapon_motions", Tag.TAG_COMPOUND));
 				} else {
-					provider.combatBehaviorsBuilder = deserializeCombatBehaviorsBuilder(tag.getList("combat_behavior", 10));
+					provider.combatBehaviorsBuilder = deserializeCombatBehaviorsBuilder(ParseUtil.getTypedList(tag, "combat_behavior", Tag.TAG_COMPOUND));
 				}
 			}
 			
@@ -386,13 +362,13 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		Map<WeaponCategory, Map<Style, CombatBehaviors.Builder<HumanoidMobPatch<?>>>> combatBehaviorsMapBuilder = Maps.newHashMap();
 		
 		for (int i = 0; i < tag.size(); i++) {
-			CompoundTag combatBehavior = tag.getCompound(i);
-			ListTag categories = combatBehavior.getList("weapon_categories", 8);
-			Style style = Style.ENUM_MANAGER.getOrThrow(combatBehavior.getString("style"));
-			CombatBehaviors.Builder<HumanoidMobPatch<?>> builder = deserializeCombatBehaviorsBuilder(combatBehavior.getList("behavior_series", 10));
+			CompoundTag combatBehavior = tag.getCompoundOrEmpty(i);
+			ListTag categories = ParseUtil.getTypedList(combatBehavior, "weapon_categories", 8);
+			Style style = Style.ENUM_MANAGER.getOrThrow(combatBehavior.getStringOr("style", ""));
+			CombatBehaviors.Builder<HumanoidMobPatch<?>> builder = deserializeCombatBehaviorsBuilder(ParseUtil.getTypedList(combatBehavior, "behavior_series", Tag.TAG_COMPOUND));
 			
 			for (int j = 0; j < categories.size(); j++) {
-				WeaponCategory category = WeaponCategory.ENUM_MANAGER.getOrThrow(categories.getString(j));
+				WeaponCategory category = WeaponCategory.ENUM_MANAGER.getOrThrow(categories.getStringOr(j, ""));
 				combatBehaviorsMapBuilder.computeIfAbsent(category, (key) -> Maps.newHashMap());
 				combatBehaviorsMapBuilder.get(category).put(style, builder);
 			}
@@ -404,8 +380,8 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	public static List<Pair<LivingMotion, AnimationAccessor<? extends StaticAnimation>>> deserializeDefaultAnimations(CompoundTag defaultLivingmotions) {
 		List<Pair<LivingMotion, AnimationAccessor<? extends StaticAnimation>>> defaultAnimations = Lists.newArrayList();
 		
-		for (String key : defaultLivingmotions.getAllKeys()) {
-			String animation = defaultLivingmotions.getString(key);
+		for (String key : defaultLivingmotions.keySet()) {
+			String animation = defaultLivingmotions.getStringOr(key, "");
 			defaultAnimations.add(Pair.of(LivingMotion.ENUM_MANAGER.getOrThrow(key), AnimationManager.byKey(animation)));
 		}
 		
@@ -416,7 +392,7 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		Map<StunType, AnimationAccessor<? extends StaticAnimation>> stunAnimations = Maps.newHashMap();
 		
 		for (StunType stunType : StunType.values()) {
-			String lowerCaseName = tag.getString(stunType.name().toLowerCase(Locale.ROOT));
+			String lowerCaseName = tag.getStringOr(stunType.name().toLowerCase(Locale.ROOT), "");
 			
 			if (!StringUtil.isNullOrEmpty(lowerCaseName)) {
 				stunAnimations.put(stunType, AnimationManager.byKey(lowerCaseName));
@@ -428,14 +404,12 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	
 	public static Object2DoubleMap<Holder<Attribute>> deserializeAttributes(CompoundTag tag) {
 		Object2DoubleMap<Holder<Attribute>> attributes = new Object2DoubleOpenHashMap<>();
-		attributes.put(EpicFightAttributes.IMPACT, tag.contains("impact", Tag.TAG_DOUBLE) ? tag.getDouble("impact") : 0.5D);
-		attributes.put(EpicFightAttributes.ARMOR_NEGATION, tag.contains("armor_negation", Tag.TAG_DOUBLE) ? tag.getDouble("armor_negation") : 0.0D);
-		attributes.put(EpicFightAttributes.MAX_STRIKES, (double)(tag.contains("max_strikes", Tag.TAG_INT) ? tag.getInt("max_strikes") : 1));
-		attributes.put(EpicFightAttributes.STUN_ARMOR, (double)(tag.contains("stun_armor", Tag.TAG_DOUBLE) ? tag.getDouble("stun_armor") : 0.0D));
+		attributes.put(EpicFightAttributes.IMPACT.asHolder(), tag.getDoubleOr("impact", 0.5D));
+		attributes.put(EpicFightAttributes.ARMOR_NEGATION.asHolder(), tag.getDoubleOr("armor_negation", 0.0D));
+		attributes.put(EpicFightAttributes.MAX_STRIKES.asHolder(), (double)tag.getIntOr("max_strikes", 1));
+		attributes.put(EpicFightAttributes.STUN_ARMOR.asHolder(), tag.getDoubleOr("stun_armor", 0.0D));
 		
-		if (tag.contains("attack_damage", Tag.TAG_DOUBLE)) {
-			attributes.put(Attributes.ATTACK_DAMAGE, tag.getDouble("attack_damage"));
-		}
+		tag.getDouble("attack_damage").ifPresent(damage -> attributes.put(Attributes.ATTACK_DAMAGE, damage.doubleValue()));
 		
 		return attributes;
 	}
@@ -445,27 +419,27 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		
 		for (int i = 0; i < tag.size(); i++) {
 			ImmutableSet.Builder<Pair<LivingMotion, AnimationAccessor<? extends StaticAnimation>>> motions = ImmutableSet.builder();
-			CompoundTag weaponMotionTag = tag.getCompound(i);
-			Style style = Style.ENUM_MANAGER.getOrThrow(weaponMotionTag.getString("style"));
-			CompoundTag motionsTag = weaponMotionTag.getCompound("livingmotions");
+			CompoundTag weaponMotionTag = tag.getCompoundOrEmpty(i);
+			Style style = Style.ENUM_MANAGER.getOrThrow(weaponMotionTag.getStringOr("style", ""));
+			CompoundTag motionsTag = weaponMotionTag.getCompoundOrEmpty("livingmotions");
 			
-			for (String key : motionsTag.getAllKeys()) {
-				motions.add(Pair.of(LivingMotion.ENUM_MANAGER.getOrThrow(key), AnimationManager.byKey(motionsTag.getString(key))));
+			for (String key : motionsTag.keySet()) {
+				motions.add(Pair.of(LivingMotion.ENUM_MANAGER.getOrThrow(key), AnimationManager.byKey(motionsTag.getStringOr(key, ""))));
 			}
 			
-			Tag weponTypeTag = weaponMotionTag.get("weapon_categories");
+			Tag weaponTypeTag = weaponMotionTag.get("weapon_categories");
 			
-			if (weponTypeTag instanceof StringTag) {
-				WeaponCategory weaponCategory = WeaponCategory.ENUM_MANAGER.getOrThrow(weponTypeTag.getAsString());
+			if (weaponTypeTag instanceof StringTag weaponType) {
+				WeaponCategory weaponCategory = WeaponCategory.ENUM_MANAGER.getOrThrow(weaponType.value());
 				if (!map.containsKey(weaponCategory)) {
 					map.put(weaponCategory, Maps.newHashMap());
 				}
 				map.get(weaponCategory).put(style, motions.build());
 				
-			} else if (weponTypeTag instanceof ListTag weponTypesTag) {
+			} else if (weaponTypeTag instanceof ListTag weaponTypesTag) {
 
-				for (int j = 0; j < weponTypesTag.size(); j++) {
-					WeaponCategory weaponCategory = WeaponCategory.ENUM_MANAGER.getOrThrow(weponTypesTag.getString(j));
+				for (int j = 0; j < weaponTypesTag.size(); j++) {
+					WeaponCategory weaponCategory = WeaponCategory.ENUM_MANAGER.getOrThrow(weaponTypesTag.getStringOr(j, ""));
 					if (!map.containsKey(weaponCategory)) {
 						map.put(weaponCategory, Maps.newHashMap());
 					}
@@ -481,31 +455,31 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 		CombatBehaviors.Builder<T> builder = CombatBehaviors.builder();
 		
 		for (int i = 0; i < tag.size(); i++) {
-			CompoundTag behaviorSeries = tag.getCompound(i);
-			float weight = (float)behaviorSeries.getDouble("weight");
-			int cooldown = behaviorSeries.contains("cooldown") ? behaviorSeries.getInt("cooldown") : 0;
-			boolean canBeInterrupted = behaviorSeries.contains("canBeInterrupted") && behaviorSeries.getBoolean("canBeInterrupted");
-			boolean looping = behaviorSeries.contains("looping") && behaviorSeries.getBoolean("looping");
-			ListTag behaviorList = behaviorSeries.getList("behaviors", 10);
+			CompoundTag behaviorSeries = tag.getCompoundOrEmpty(i);
+			float weight = (float)behaviorSeries.getDoubleOr("weight", 0.0);
+			int cooldown = behaviorSeries.contains("cooldown") ? behaviorSeries.getIntOr("cooldown", 0) : 0;
+			boolean canBeInterrupted = behaviorSeries.contains("canBeInterrupted") && behaviorSeries.getBooleanOr("canBeInterrupted", false);
+			boolean looping = behaviorSeries.contains("looping") && behaviorSeries.getBooleanOr("looping", false);
+			ListTag behaviorList = ParseUtil.getTypedList(behaviorSeries, "behaviors", Tag.TAG_COMPOUND);
 			BehaviorSeries.Builder<T> behaviorSeriesBuilder = BehaviorSeries.builder();
 			behaviorSeriesBuilder.weight(weight).cooldown(cooldown).canBeInterrupted(canBeInterrupted).looping(looping);
 			
 			for (int j = 0; j < behaviorList.size(); j++) {
 				Behavior.Builder<T> behaviorBuilder = Behavior.builder();
-				CompoundTag behavior = behaviorList.getCompound(j);
-				String animationName = behavior.getString("animation");
+				CompoundTag behavior = behaviorList.getCompoundOrEmpty(j);
+				String animationName = behavior.getStringOr("animation", "");
 				AnimationAccessor<? extends StaticAnimation> animation = AnimationManager.byKey(animationName);
 				
 				if (animation == null) {
 					throw new NoSuchElementException("No animation named " + animationName);
 				}
 				
-				ListTag conditionList = behavior.getList("conditions", 10);
+				ListTag conditionList = ParseUtil.getTypedList(behavior, "conditions", Tag.TAG_COMPOUND);
 				behaviorBuilder.animationBehavior(animation);
 				
 				for (int k = 0; k < conditionList.size(); k++) {
-					CompoundTag condition = conditionList.getCompound(k);
-					Condition<T> predicate = deserializeBehaviorPredicate(condition.getString("predicate"), condition);
+					CompoundTag condition = conditionList.getCompoundOrEmpty(k);
+					Condition<T> predicate = deserializeBehaviorPredicate(condition.getStringOr("predicate", ""), condition);
 					behaviorBuilder.predicate(predicate);
 				}
 				
@@ -519,90 +493,61 @@ public class MobPatchReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public static <T extends MobPatch<?>> Condition<T> deserializeBehaviorPredicate(String type, CompoundTag args) {
-		ResourceLocation rl;
+		Identifier rl;
 		
 		if (type.contains(":")) {
-			rl = ResourceLocation.parse(type);
+			rl = Identifier.parse(type);
 		} else {
 			rl = EpicFight.identifier(type);
 		}
 		
 		Supplier<Condition<T>> predicateProvider = EpicFightConditions.getConditionOrNull(rl);
-		Condition<T> condition = predicateProvider.get();
-		condition.read(args);
-		
-		return condition;
+        if (predicateProvider == null) {
+            throw new IllegalArgumentException("Unknown mob behavior condition " + rl);
+        }
+        return predicateProvider.get().read(args);
 	}
 	
-	public static CompoundTag filterClientData(CompoundTag tag) {
-		CompoundTag clientTag = new CompoundTag();
-		int i = 0;
-		boolean hasBranch = tag.contains(String.format("branch_%d", i));
-		
-		while (hasBranch) {
-			CompoundTag branchTag = tag.getCompound(String.format("branch_%d", i));
-			CompoundTag copiedTag = new CompoundTag();
-			extractBranch(copiedTag, branchTag);
-			clientTag.put(String.format("branch_%d", i), copiedTag);
-			hasBranch = tag.contains(String.format("branch_%d", ++i));
-		}
-		
-		extractBranch(clientTag, tag);
-		
-		return clientTag;
-	}
-	
-	public static CompoundTag extractBranch(CompoundTag extract, CompoundTag original) {
-		if (original.contains("disabled") && original.getBoolean("disabled")) {
-			extract.put("disabled", original.get("disabled"));
-		} else if (original.contains("preset")) {
-			extract.put("preset", original.get("preset"));
-		} else {
-			extract.put("model", original.get("model"));
-			extract.put("armature", original.get("armature"));
-			extract.putBoolean("isHumanoid", original.contains("isHumanoid") ? original.getBoolean("isHumanoid") : false);
-			extract.put("renderer", original.get("renderer"));
-			extract.put("faction", original.get("faction"));
-			extract.put("default_livingmotions", original.get("default_livingmotions"));
-			if (original.contains("attributes", Tag.TAG_COMPOUND)) extract.put("attributes", original.get("attributes"));
-		}
-		
-		return extract;
-	}
-	
-	public static Stream<CompoundTag> getDataStream() {
-		Stream<CompoundTag> tagStream = TAGMAP.entrySet().stream().map((entry) -> {
-			entry.getValue().putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entry.getKey()).toString());
-			return entry.getValue();
-		});
-		
-		return tagStream;
-	}
-	
-	public static void processServerPacket(SPDatapackSync packet) {
-		for (CompoundTag tag : packet.tags()) {
-			boolean disabled = false;
-			
-			if (tag.contains("disabled")) {
-				disabled = tag.getBoolean("disabled");
-			}
-			
-			EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(tag.getString("id")));
-			MOB_PATCH_PROVIDERS.put(entityType, deserialize(entityType, tag, true, Minecraft.getInstance().getResourceManager()));
-			EpicFightCapabilities.ENTITY_PATCH_PROVIDER.putCustomEntityPatch(entityType, (entity) -> MOB_PATCH_PROVIDERS.get(entity.getType()).get(entity));
-			
-			if (!disabled) {
-				if (tag.contains("preset")) {
-					Armatures.registerEntityTypeArmatureByPreset(entityType, tag.getString("preset"));
-				} else {
-					ResourceLocation armatureLocation = ResourceLocation.parse(tag.getString("armature"));
-					boolean humanoid = tag.getBoolean("isHumanoid");
-					AssetAccessor<? extends Armature> armature = Armatures.getOrCreate(armatureLocation, humanoid ? Armature::new : HumanoidArmature::new);
-					Armatures.registerEntityTypeArmature(entityType, armature);
-				}
-				
-				RenderEngine.getInstance().registerCustomEntityRenderer(entityType, tag.contains("preset") ? tag.getString("preset") : tag.getString("renderer"), tag);
-			}
-		}
-	}
+
+    public static CompoundTag filterClientData(CompoundTag tag) {
+        return MobPatchClientData.snapshot(tag);
+    }
+
+    public static CompoundTag extractBranch(CompoundTag extract, CompoundTag original) {
+        return MobPatchClientData.extractBranch(extract, original);
+    }
+
+    public static Stream<CompoundTag> getDataStream() {
+        return TAGMAP.entrySet().stream().map(entry -> {
+            CompoundTag payload = entry.getValue().copy();
+            payload.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entry.getKey()).toString());
+            return payload;
+        });
+    }
+
+    public static void processServerPacket(SPDatapackSync packet) {
+        Map<EntityType<?>, Function<Entity, EntityPatch<?>>> providers = new LinkedHashMap<>();
+        var renderer = RenderEngine.getInstance();
+        renderer.clearCustomEntityRenderers();
+        ResourceManager resources = Minecraft.getInstance().getResourceManager();
+        for (CompoundTag tag : packet.tags()) {
+            Identifier id = Identifier.tryParse(tag.getStringOr("id", ""));
+            EntityType<?> entityType = id == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+            if (entityType == null) {
+                EpicFight.LOGGER.warn("Skipping mob patch with unknown entity ID {}", id);
+                continue;
+            }
+            try {
+                var provider = deserialize(entityType, tag, true, resources);
+                providers.put(entityType, provider::get);
+                if (!tag.getBooleanOr("disabled", false)) {
+                    String rendererId = tag.getString("preset").orElseGet(() -> tag.getStringOr("renderer", ""));
+                    renderer.registerCustomEntityRenderer(entityType, rendererId, tag);
+                }
+            } catch (Exception exception) {
+                EpicFight.LOGGER.warn("Cannot load synced mob patch {}: {}", id, exception.getMessage());
+            }
+        }
+        EpicFightCapabilities.ENTITY_PATCH_PROVIDER.replaceDatapackEntities(true, providers);
+    }
 }

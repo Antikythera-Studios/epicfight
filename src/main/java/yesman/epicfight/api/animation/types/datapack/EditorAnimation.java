@@ -5,8 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.api.animation.AnimationClip;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.AnimationPlayer;
@@ -20,6 +19,7 @@ import yesman.epicfight.api.collider.MultiOBBCollider;
 import yesman.epicfight.api.collider.OBBCollider;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.ParseUtil;
+import yesman.epicfight.gameasset.ColliderPreset;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 import java.lang.reflect.Constructor;
@@ -36,7 +36,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 	private JsonObject properties = new JsonObject();
 	
 	public EditorAnimation(String path, AssetAccessor<? extends Armature> armature, AnimationClip clip, JsonAssetLoader.TransformFormat transformFormat, JsonArray rawAnimation) {
-		super(ResourceLocation.withDefaultNamespace(""), 0.0F, false, "", armature);
+		super(Identifier.withDefaultNamespace(""), 0.0F, false, "", armature);
 		
 		this.animationClip = clip;
         this.transformFormat = transformFormat;
@@ -98,8 +98,8 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 	}
 	
 	@Override
-	public ResourceLocation getRegistryName() {
-		return ResourceLocation.parse((String)this.constructorParams.get("path"));
+	public Identifier getRegistryName() {
+		return Identifier.parse((String)this.constructorParams.get("path"));
 	}
 	
 	@Override
@@ -129,34 +129,35 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 			
 			
 			for (int i = 0; i < phasesTag.size(); i++) {
-				CompoundTag phaseCompound = phasesTag.getCompound(i);
-				float antic = phaseCompound.getFloat("antic");
-				float preDelay = phaseCompound.getFloat("preDelay");
-				float contact = phaseCompound.getFloat("contact");
-				float recovery = phaseCompound.getFloat("recovery");
+				CompoundTag phaseCompound = phasesTag.getCompound(i).orElseThrow();
+				float antic = phaseCompound.getFloat("antic").orElseThrow();
+				float preDelay = phaseCompound.getFloat("preDelay").orElseThrow();
+				float contact = phaseCompound.getFloat("contact").orElseThrow();
+				float recovery = phaseCompound.getFloat("recovery").orElseThrow();
 				float end;
 				
 				if (i < phasesTag.size() - 1) {
-					CompoundTag nextTag = phasesTag.getCompound(i + 1);
-					end = nextTag.getFloat("antic");
+					CompoundTag nextTag = phasesTag.getCompound(i + 1).orElseThrow();
+					end = nextTag.getFloat("antic").orElseThrow();
 				} else {
 					end = recovery;
 				}
 				
-				String hand = phaseCompound.getString("hand");
-				String joint = phaseCompound.getString("joint");
+				String hand = phaseCompound.getString("hand").orElseThrow();
+				String joint = phaseCompound.getString("joint").orElseThrow();
 				String colliderInvokeCommand;
 				
 				if (phaseCompound.contains("collider")) {
-					CompoundTag colliderTag = phaseCompound.getCompound("collider");
-					int colliderCount = colliderTag.getInt("number");
-					ListTag center = colliderTag.getList("center", Tag.TAG_DOUBLE);
-					ListTag size = colliderTag.getList("size", Tag.TAG_DOUBLE);
+					CompoundTag colliderTag = phaseCompound.getCompound("collider").orElseThrow();
+					ColliderPreset.deserializeSimpleCollider(colliderTag);
+					int colliderCount = colliderTag.getInt("number").orElseThrow();
+					ListTag center = colliderTag.getList("center").orElseThrow();
+					ListTag size = colliderTag.getList("size").orElseThrow();
 					
 					if (colliderCount == 1) {
-						colliderInvokeCommand = String.format("(%s#D,%s#D,%s#D,%s#D,%s#D,%s#D)#%s", size.get(0), size.get(1), size.get(2), center.get(0), center.get(1), center.get(2), OBBCollider.class.getTypeName());
+						colliderInvokeCommand = String.format("(%s#D,%s#D,%s#D,%s#D,%s#D,%s#D)#%s", size.getDouble(0).orElseThrow(), size.getDouble(1).orElseThrow(), size.getDouble(2).orElseThrow(), center.getDouble(0).orElseThrow(), center.getDouble(1).orElseThrow(), center.getDouble(2).orElseThrow(), OBBCollider.class.getTypeName());
 					} else {
-						colliderInvokeCommand = String.format("(%d#I,%s#D,%s#D,%s#D,%s#D,%s#D,%s#D)#%s", colliderCount, size.get(0), size.get(1), size.get(2), center.get(0), center.get(1), center.get(2), MultiOBBCollider.class.getTypeName());
+						colliderInvokeCommand = String.format("(%d#I,%s#D,%s#D,%s#D,%s#D,%s#D,%s#D)#%s", colliderCount, size.getDouble(0).orElseThrow(), size.getDouble(1).orElseThrow(), size.getDouble(2).orElseThrow(), center.getDouble(0).orElseThrow(), center.getDouble(1).orElseThrow(), center.getDouble(2).orElseThrow(), MultiOBBCollider.class.getTypeName());
 					}
 				} else {
 					colliderInvokeCommand = "null#" + Collider.class.getTypeName();
@@ -326,7 +327,7 @@ public class EditorAnimation extends StaticAnimation implements AnimationAccesso
 	}
 
 	@Override
-	public ResourceLocation registryName() {
+	public Identifier registryName() {
 		return this.getRegistryName();
 	}
 

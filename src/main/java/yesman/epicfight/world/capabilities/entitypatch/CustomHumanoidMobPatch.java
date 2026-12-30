@@ -8,7 +8,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
 import yesman.epicfight.api.animation.LivingMotion;
@@ -68,10 +68,10 @@ public class CustomHumanoidMobPatch<T extends PathfinderMob> extends HumanoidMob
 	}
 	
 	public void initAttributes() {
-		this.original.getAttribute(EpicFightAttributes.MAX_STRIKES).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.MAX_STRIKES));
-		this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.ARMOR_NEGATION));
-		this.original.getAttribute(EpicFightAttributes.IMPACT).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.IMPACT));
-		this.original.getAttribute(EpicFightAttributes.STUN_ARMOR).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.STUN_ARMOR));
+		this.original.getAttribute(EpicFightAttributes.MAX_STRIKES.asHolder()).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.MAX_STRIKES.asHolder()));
+		this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION.asHolder()).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.ARMOR_NEGATION.asHolder()));
+		this.original.getAttribute(EpicFightAttributes.IMPACT.asHolder()).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.IMPACT.asHolder()));
+		this.original.getAttribute(EpicFightAttributes.STUN_ARMOR.asHolder()).setBaseValue(this.provider.getAttributeValues().getDouble(EpicFightAttributes.STUN_ARMOR.asHolder()));
 		
 		if (this.provider.getAttributeValues().containsKey(Attributes.ATTACK_DAMAGE)) {
 			this.original.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(this.provider.getAttributeValues().getDouble(Attributes.ATTACK_DAMAGE));
@@ -93,17 +93,17 @@ public class CustomHumanoidMobPatch<T extends PathfinderMob> extends HumanoidMob
 		
 		if (this.original.isUsingItem()) {
 			CapabilityItem activeItem = this.getHoldingItemCapability(this.original.getUsedItemHand());
-			UseAnim useAnim = this.original.getItemInHand(this.original.getUsedItemHand()).getUseAnimation();
-			UseAnim secondUseAnim = activeItem.getUseAnimation(this);
+			ItemUseAnimation useAnim = this.original.getItemInHand(this.original.getUsedItemHand()).getUseAnimation();
+			ItemUseAnimation secondUseAnim = activeItem.getUseAnimation(this);
 			
-			if (useAnim == UseAnim.BLOCK || secondUseAnim == UseAnim.BLOCK)
+			if (useAnim == ItemUseAnimation.BLOCK || secondUseAnim == ItemUseAnimation.BLOCK)
 				if (activeItem.getWeaponCategory() == WeaponCategories.SHIELD)
 					currentCompositeMotion = LivingMotions.BLOCK_SHIELD;
 				else
 					currentCompositeMotion = LivingMotions.BLOCK;
-			else if (useAnim == UseAnim.BOW || useAnim == UseAnim.SPEAR)
+			else if (useAnim == ItemUseAnimation.BOW || useAnim == ItemUseAnimation.SPEAR || useAnim == ItemUseAnimation.TRIDENT)
 				currentCompositeMotion = LivingMotions.AIM;
-			else if (useAnim == UseAnim.CROSSBOW)
+			else if (useAnim == ItemUseAnimation.CROSSBOW)
 				currentCompositeMotion = LivingMotions.RELOAD;
 			else
 				currentCompositeMotion = currentLivingMotion;
@@ -112,7 +112,7 @@ public class CustomHumanoidMobPatch<T extends PathfinderMob> extends HumanoidMob
 				currentCompositeMotion = LivingMotions.AIM;
 			else if (this.getClientAnimator().getCompositeLayer(Layer.Priority.MIDDLE).animationPlayer.getAnimation().get().isReboundAnimation())
 				currentCompositeMotion = LivingMotions.NONE;
-			else if (this.original.swinging && this.original.getSleepingPos().isEmpty())
+			else if (this.original.isSwinging() && this.original.getSleepingPos().isEmpty())
 				currentCompositeMotion = LivingMotions.DIGGING;
 			else
 				currentCompositeMotion = currentLivingMotion;

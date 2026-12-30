@@ -5,6 +5,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.Vec3i;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +28,7 @@ public class DragonFlyingPhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void doServerTick() {
+	protected void tickServer(ServerLevel level) {
 		double d0 = this.targetLocation == null ? 0.0D : this.targetLocation.distanceToSqr(this.dragon.getX(), this.dragon.getY(), this.dragon.getZ());
 		
 		if (d0 < 100.0D || d0 > 22500.0D || this.dragon.horizontalCollision || this.dragon.verticalCollision && this.dragon.getDragonFight() != null) {
@@ -36,14 +37,14 @@ public class DragonFlyingPhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void begin() {
+	protected void onStart() {
 		this.currentPath = null;
 		this.targetLocation = null;
 	}
 	
 	@Nullable@Override
 	public Vec3 getFlyTargetLocation() {
-		return this.dragonpatch.getEntityState().inaction() ? null : this.targetLocation;
+		return this.dragonpatch == null || this.dragonpatch.getEntityState().inaction() ? null : this.targetLocation;
 	}
 	
 	public void enableAirstrike() {

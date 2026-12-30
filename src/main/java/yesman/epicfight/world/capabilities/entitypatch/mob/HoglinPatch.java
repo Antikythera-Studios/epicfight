@@ -6,6 +6,7 @@ import java.util.Optional;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
@@ -44,8 +45,8 @@ public class HoglinPatch extends MobPatch<Hoglin> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.HOGLIN, EpicFightAttributes.MAX_STRIKES, 4.0D);
-		event.add(EntityType.HOGLIN, EpicFightAttributes.IMPACT, 5.0D);
+		event.add(EntityTypes.HOGLIN, EpicFightAttributes.MAX_STRIKES, 4.0D);
+		event.add(EntityTypes.HOGLIN, EpicFightAttributes.IMPACT, 5.0D);
 	}
 	
 	@Override

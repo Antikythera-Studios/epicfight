@@ -4,8 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import yesman.epicfight.api.animation.AnimationClip;
 import yesman.epicfight.api.animation.AnimationPlayer;
@@ -25,77 +24,58 @@ import java.util.NoSuchElementException;
 
 public class DatapackAttackAnimation extends AttackAnimation implements DatapackAnimation<DatapackAttackAnimation> {
 	private static Phase[] convertListTagToPhases(ListTag listTag, Armature armature) {
-		float start = 0.0F;
-		Phase[] phases = new Phase[listTag.size()];
-		
-		int i = 0;
-		
-		for (Tag phaseTag : listTag) {
-			CompoundTag phaseCompTag = (CompoundTag)phaseTag;
-			
-			if (!phaseCompTag.contains("antic")) {
-				throw new NoSuchElementException("Phase" + i + ": Antic not specified");
-			}
-			
-			if (!phaseCompTag.contains("preDelay")) {
-				throw new NoSuchElementException("Phase" + i + ": Pre-Delay not specified");
-			}
-			
-			if (!phaseCompTag.contains("contact")) {
-				throw new NoSuchElementException("Phase" + i + ": Contact not specified");
-			}
-			
-			if (!phaseCompTag.contains("recovery")) {
-				throw new NoSuchElementException("Phase" + i + ": Recovery not specified");
-			}
-			
-			if (!phaseCompTag.contains("hand")) {
-				throw new NoSuchElementException("Phase" + i + ": Hand not specified");
-			}
-			
-			if (!phaseCompTag.contains("joint")) {
-				throw new NoSuchElementException("Phase" + i + ": Joint not specified");
-			}
-			
-			float antic = phaseCompTag.getFloat("antic");
-			float preDelay = phaseCompTag.getFloat("preDelay");
-			float contact = phaseCompTag.getFloat("contact");
-			float recovery = phaseCompTag.getFloat("recovery");
-			InteractionHand hand = InteractionHand.valueOf(phaseCompTag.getString("hand").toUpperCase(Locale.ROOT));
-			
-			String armature$joint = phaseCompTag.getString("joint");
-			String joinName = armature$joint.substring(armature$joint.lastIndexOf('.') + 1);
-			Joint joint =  armature.searchJointByName(joinName);
-			Collider collider = null;
-			
-			try {
-				collider = ColliderPreset.deserializeSimpleCollider(phaseCompTag.getCompound("collider"));
-			} catch (Exception e) {
-			}
-			
-			phases[i] = new Phase(start, antic, preDelay, contact, recovery, recovery, hand, joint, collider);
-			start = recovery;
-			i++;
-		}
-		
-		return phases;
-	}
-	
+        float start = 0.0F;
+        Phase[] phases = new Phase[listTag.size()];
+
+        for (int i = 0; i < phases.length; i++) {
+            String phaseName = "Phase " + i;
+            CompoundTag phase = listTag.getCompound(i).orElseThrow(
+                () -> new NoSuchElementException(phaseName + ": Expected a compound"));
+            float antic = phase.getFloat("antic").orElseThrow(() -> new NoSuchElementException(phaseName + ": Antic not specified"));
+            float preDelay = phase.getFloat("preDelay").orElseThrow(() -> new NoSuchElementException(phaseName + ": Pre-Delay not specified"));
+            float contact = phase.getFloat("contact").orElseThrow(() -> new NoSuchElementException(phaseName + ": Contact not specified"));
+            float recovery = phase.getFloat("recovery").orElseThrow(() -> new NoSuchElementException(phaseName + ": Recovery not specified"));
+            String handName = phase.getString("hand").orElseThrow(() -> new NoSuchElementException(phaseName + ": Hand not specified"));
+            String jointAddress = phase.getString("joint").orElseThrow(() -> new NoSuchElementException(phaseName + ": Joint not specified"));
+
+            InteractionHand hand = InteractionHand.valueOf(handName.toUpperCase(Locale.ROOT));
+            String jointName = jointAddress.substring(jointAddress.lastIndexOf('.') + 1);
+            Joint joint = armature.searchJointByName(jointName);
+            if (joint == null) {
+                throw new NoSuchElementException(phaseName + ": Unknown joint " + jointAddress);
+            }
+
+            Collider collider = null;
+            var colliderTag = phase.getCompound("collider");
+            if (colliderTag.isPresent()) {
+                try {
+                    collider = ColliderPreset.deserializeSimpleCollider(colliderTag.get());
+                } catch (IllegalArgumentException ignored) {
+                    // Preserve the weapon collider fallback for older malformed custom collider tags.
+                }
+            }
+
+            phases[i] = new Phase(start, antic, preDelay, contact, recovery, recovery, hand, joint, collider);
+            start = recovery;
+        }
+        return phases;
+    }
+
 	protected AnimationClip clip;
 	protected EditorAnimation fakeAnimation;
-	protected ResourceLocation registryName;
+	protected Identifier registryName;
 	
 	public DatapackAttackAnimation(float convertTime, String path, AssetAccessor<? extends Armature> armature, ListTag phases) {
 		super(convertTime, path, armature, convertListTagToPhases(phases, armature.get()));
 		
-		((DatapackAnimation<DatapackAttackAnimation>)this).setRegistryName(ResourceLocation.parse(path));
+		((DatapackAnimation<DatapackAttackAnimation>)this).setRegistryName(Identifier.parse(path));
 		this.accessor = this;
 	}
 	
 	public DatapackAttackAnimation(float convertTime, String path, AssetAccessor<? extends Armature> armature, Phase... phases) {
 		super(convertTime, path, armature, phases);
 		
-		((DatapackAnimation<DatapackAttackAnimation>)this).setRegistryName(ResourceLocation.parse(path));
+		((DatapackAnimation<DatapackAttackAnimation>)this).setRegistryName(Identifier.parse(path));
 		this.accessor = this;
 	}
 	
@@ -184,12 +164,12 @@ public class DatapackAttackAnimation extends AttackAnimation implements Datapack
 	}
 	
 	@Override
-	public void setRegistryName(ResourceLocation registryName) {
+	public void setRegistryName(Identifier registryName) {
 		this.registryName = registryName;
 	}
 	
 	@Override
-	public ResourceLocation registryName() {
+	public Identifier registryName() {
 		return this.registryName;
 	}
 

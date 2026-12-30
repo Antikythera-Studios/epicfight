@@ -4,7 +4,7 @@ import yesman.epicfight.EpicFight;
 import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.registry.deferred_shim.DeferredHolderShim;
 import yesman.epicfight.registry.deferred_shim.DeferredRegisterShim;
 import yesman.epicfight.data.conditions.Condition;
@@ -25,7 +25,7 @@ public final class EpicFightConditions {
 	
 	public static final DeferredRegisterShim<Supplier<Condition<?>>> REGISTRY = new DeferredRegisterShim<>(EpicFightRegistries.Keys.CONDITION, EpicFight.MODID);
 	
-	public static <T extends Condition<?>> Supplier<T> getConditionOrThrow(ResourceLocation key) throws NoSuchElementException, ClassCastException {
+	public static <T extends Condition<?>> Supplier<T> getConditionOrThrow(Identifier key) throws NoSuchElementException, ClassCastException {
 		if (!EpicFightRegistries.CONDITION.containsKey(key)) {
 			throw new NoSuchElementException("No condition named " + key);
 		}
@@ -34,8 +34,8 @@ public final class EpicFightConditions {
 	}
 	
 	@SuppressWarnings("unchecked")
-	public static <T extends Condition<?>> Supplier<T> getConditionOrNull(ResourceLocation key) throws ClassCastException {
-		return (Supplier<T>) EpicFightRegistries.CONDITION.get(key);
+	public static <T extends Condition<?>> Supplier<T> getConditionOrNull(Identifier key) throws ClassCastException {
+		return (Supplier<T>) EpicFightRegistries.CONDITION.getValue(key);
 	}
 	
 	//EntityPatch conditions

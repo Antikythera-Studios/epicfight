@@ -95,7 +95,7 @@ public class ActionAnimation extends MainFrameAnimation {
 		if (entitypatch.getTarget() != null) {
 			Vec3 targetTracePosition = entitypatch.getTarget().position();
 			Vec3 toDestWorld = targetTracePosition.subtract(start);
-			float dot = Mth.clamp((float)toDestWorld.normalize().dot(MathUtils.getVectorForRotation(0.0F, entitypatch.getYRot())), 0.0F, 1.0F);
+			float dot = Math.clamp((float)toDestWorld.normalize().dot(MathUtils.getVectorForRotation(0.0F, entitypatch.getYRot())), 0.0F, 1.0F);
 			entitypatch.getAnimator().getVariables().put(INITIAL_LOOK_VEC_DOT, this.getAccessor(), dot);
 		}
 		

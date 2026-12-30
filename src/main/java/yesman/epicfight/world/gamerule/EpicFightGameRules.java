@@ -1,115 +1,116 @@
 package yesman.epicfight.world.gamerule;
 
-import com.google.common.base.Function;
+import com.google.common.base.CaseFormat;
 import com.google.common.collect.ImmutableMap;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameRules;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.Level;
 import yesman.epicfight.platform.neoforged.common.ModConfigSpec;
-import yesman.epicfight.network.EpicFightNetworkManager;
-import yesman.epicfight.network.server.SPChangeGamerule;
 import yesman.epicfight.skill.SkillSlots;
 
 import java.util.Map;
 import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 public class EpicFightGameRules {
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> GLOBAL_STUN = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> GLOBAL_STUN = create(
 			  "globalStun"
-			, GameRules.Category.MOBS
+			, GameRuleCategory.MOBS
 			, configBuilder -> configBuilder.define("default_gamerule.globalStun", true)
 			, RuleType.BOOLEAN
 			, false
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> KEEP_SKILLS = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> KEEP_SKILLS = create(
 			  "keepSkills"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.define("default_gamerule.keepSkills", true)
 			, RuleType.BOOLEAN
 			, false
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> HAS_FALL_ANIMATION = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> HAS_FALL_ANIMATION = create(
 			  "hasFallAnimation"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.define("default_gamerule.hasFallAnimation", true)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> DISABLE_ENTITY_UI = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> DISABLE_ENTITY_UI = create(
 			  "disableEntityUI"
-			, GameRules.Category.MISC
+			, GameRuleCategory.MISC
 			, configBuilder -> configBuilder.define("default_gamerule.disapleEntityUI", false)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> CAN_SWITCH_PLAYER_MODE = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> CAN_SWITCH_PLAYER_MODE = create(
 			  "canSwitchPlayerMode"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.define("default_gamerule.canSwitchPlayerMode", true)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> STIFF_COMBO_ATTACKS = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> STIFF_COMBO_ATTACKS = create(
 			  "stiffComboAttacks"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.define("default_gamerule.stiffComboAttacks", true)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> NO_MOBS_IN_BOSSFIGHT = create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> NO_MOBS_IN_BOSSFIGHT = create(
 			  "noMobsInBossfight"
-			, GameRules.Category.SPAWNING
+			, GameRuleCategory.SPAWNING
 			, configBuilder -> configBuilder.define("default_gamerule.noMobsInBossfight", true)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue, GameRules.IntegerValue> INITIAL_PLAYER_MODE = create(
+	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue> INITIAL_PLAYER_MODE = create(
 			  "initialMode"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.comment("0 = vanilla, 1 = epicfight").defineInRange("default_gamerule.initialMode", 1, 0, 1)
-			, RuleType.INTEGER
+			, RuleType.integer(0, 1)
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue, GameRules.IntegerValue> WEIGHT_PENALTY = EpicFightGameRules.create(
+	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue> WEIGHT_PENALTY = EpicFightGameRules.create(
 			  "weightPenalty"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.defineInRange("default_gamerule.weightPenalty", 100, 0, 100)
-			, RuleType.INTEGER
+			, RuleType.integer(0, 100)
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> EPIC_DROP = EpicFightGameRules.create(
+	public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> EPIC_DROP = EpicFightGameRules.create(
 			  "epicDrop"
-			, GameRules.Category.DROPS
+			, GameRuleCategory.DROPS
 			, configBuilder -> configBuilder.define("default_gamerule.epicDrop", false)
 			, RuleType.BOOLEAN
 			, true
 	);
 	
-	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue, GameRules.IntegerValue> SKILL_REPLACE_COOLDOWN = EpicFightGameRules.create(
+	public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue> SKILL_REPLACE_COOLDOWN = EpicFightGameRules.create(
 			  "skillReplaceCooldown"
-			, GameRules.Category.PLAYER
+			, GameRuleCategory.PLAYER
 			, configBuilder -> configBuilder.defineInRange("default_gamerule.skillReplaceCooldown", 6000, 0, Integer.MAX_VALUE)
-			, RuleType.INTEGER
+			, RuleType.integer(0, Integer.MAX_VALUE)
 			, true
 	);
 
-    public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue, GameRules.BooleanValue> ALLOW_VANILLA_MELEE = EpicFightGameRules.create(
+    public static final ConfigurableGameRule<Boolean, ModConfigSpec.BooleanValue> ALLOW_VANILLA_MELEE = EpicFightGameRules.create(
         "allowVanillaMelee"
-        , GameRules.Category.PLAYER
+        , GameRuleCategory.PLAYER
         , configBuilder -> configBuilder.define("default_gamerule.allow_vanilla_melee", true)
         , RuleType.BOOLEAN
         , true
@@ -119,15 +120,15 @@ public class EpicFightGameRules {
     /// the legacy hard cap. Upper bound is [SkillSlots#CORE_PASSIVE_SLOT_COUNT] because that's how
     /// many passive `SkillSlots` enum constants this mod actually declares; raising past that has
     /// no effect.
-    public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue, GameRules.IntegerValue> MAX_PASSIVE_SKILLS = EpicFightGameRules.create(
+    public static final ConfigurableGameRule<Integer, ModConfigSpec.IntValue> MAX_PASSIVE_SKILLS = EpicFightGameRules.create(
           "maxPassiveSkills"
-        , GameRules.Category.PLAYER
+        , GameRuleCategory.PLAYER
         , configBuilder -> configBuilder.defineInRange("default_gamerule.maxPassiveSkills", 3, 0, SkillSlots.CORE_PASSIVE_SLOT_COUNT)
-        , RuleType.INTEGER
+        , RuleType.integer(0, SkillSlots.CORE_PASSIVE_SLOT_COUNT)
         , true
     );
 
-	public static final Map<String, ConfigurableGameRule<?, ?, ?>> GAME_RULES = ImmutableMap.<String, ConfigurableGameRule<?, ?, ?>>builder()
+	public static final Map<String, ConfigurableGameRule<?, ?>> GAME_RULES = ImmutableMap.<String, ConfigurableGameRule<?, ?>>builder()
 			.put("globalStun", GLOBAL_STUN)
 			.put("keepSkills", KEEP_SKILLS)
 			.put("hasFallAnimation", HAS_FALL_ANIMATION)
@@ -143,126 +144,97 @@ public class EpicFightGameRules {
             .put("maxPassiveSkills", MAX_PASSIVE_SKILLS)
 			.build();
 	
-	public static void registerGameRules() {
-		GAME_RULES.values().forEach(gamerule -> gamerule.registerGameRule());
-	}
-	
-	public static <Type, Config extends ModConfigSpec.ConfigValue<Type>, RuleValue extends GameRules.Value<RuleValue>> ConfigurableGameRule<Type, Config, RuleValue> create(
-		  String ruleName
-		, GameRules.Category ruleCategory
-		, Function<ModConfigSpec.Builder, Config> configDefinition
-		, RuleType<Type, RuleValue> ruleType
-		, boolean synchronize
-	) {
-		return new ConfigurableGameRule<> (ruleName, ruleCategory, configDefinition, ruleType, synchronize);
-	}
-	
-	public static class ConfigurableGameRule<Type, Config extends ModConfigSpec.ConfigValue<Type>, RuleValue extends GameRules.Value<RuleValue>> {
-		final String ruleName;
-		final GameRules.Category ruleCategory;
-		final Function<ModConfigSpec.Builder, Config> configDefinition;
-		final RuleType<Type, RuleValue> ruleType; 
-		final boolean synchronize;
-		
-		Config configValueHolder;
-		GameRules.Key<RuleValue> gameRuleKey;
-		
-		private ConfigurableGameRule(
-			  String ruleName
-			, GameRules.Category ruleCategory
-			, Function<ModConfigSpec.Builder, Config> configDefinition
-			, RuleType<Type, RuleValue> ruleType
-			, boolean synchronize
-		) {
-			this.ruleName = ruleName;
-			this.ruleCategory = ruleCategory;
-			this.configDefinition = configDefinition;
-			this.ruleType = ruleType;
-			this.synchronize = synchronize;
-		}
-		
-		@SuppressWarnings("unchecked")
-		public void registerGameRule() {
-			if (this.synchronize) {
-				this.gameRuleKey = GameRules.register(
-						  this.ruleName
-						, this.ruleCategory
-						, this.ruleType.valueCreator.apply(
-							    this.configValueHolder.get()
-							  , (server, value) -> EpicFightNetworkManager.sendToAll(server, new SPChangeGamerule(new EpicFightGameRules.KeyValuePair((ConfigurableGameRule<Object, ?, ?>)this, this.ruleType.getRule.apply(value))))
-						  )
-				);
-			} else {
-				this.gameRuleKey = GameRules.register(
-						  this.ruleName
-						, this.ruleCategory
-						, this.ruleType.valueCreatorUnsynchronized.apply(this.configValueHolder.get())
-				);
-			}
-		}
-		
-		public boolean shouldSync() {
-			return this.synchronize;
-		}
-		
-		@SuppressWarnings("unchecked")
-		public SPChangeGamerule getSyncPacket(ServerPlayer player) {
-			return new SPChangeGamerule(new EpicFightGameRules.KeyValuePair((ConfigurableGameRule<Object, ?, ?>)this, this.getRuleValue(player.level())));
-		}
-		
-		public void defineConfig(ModConfigSpec.Builder configBuilder) {
-			this.configValueHolder = this.configDefinition.apply(configBuilder);
-		}
-		
-		public String getRuleName() {
-			return this.ruleName;
-		}
-		
-		public RuleType<Type, RuleValue> getRuleType() {
-			return this.ruleType;
-		}
-		
-		public GameRules.Key<RuleValue> getRuleKey() {
-			return this.gameRuleKey;
-		}
-		
-		public Config getConfigHolder() {
-			return this.configValueHolder;
-		}
-		
-		public Type getRuleValue(Level level) {
-			return this.ruleType.getRule.apply(level.getGameRules().getRule(this.gameRuleKey));
-		}
-		
-		public void setRuleValue(Level level, Type value) {
-			this.ruleType.setRule.accept(level.getGameRules().getRule(this.gameRuleKey), value);
-		}
-	}
-	
-	public static record RuleType<Type, RuleValue extends GameRules.Value<RuleValue>> (
-		  BiFunction<Type, BiConsumer<MinecraftServer, RuleValue>, GameRules.Type<RuleValue>> valueCreator
-		, Function<Type, GameRules.Type<RuleValue>> valueCreatorUnsynchronized
-		, Function<RuleValue, Type> getRule
-		, BiConsumer<RuleValue, Type> setRule
-		, StreamCodec<ByteBuf, Type> codec
-	) {
-		private static final RuleType<Boolean, GameRules.BooleanValue> BOOLEAN = new RuleType<> (
-			 GameRules.BooleanValue::create
-		   , GameRules.BooleanValue::create
-		   , GameRules.BooleanValue::get
-		   , (ruleValue, value) -> ruleValue.set(value, null)
-		   , ByteBufCodecs.BOOL
-		);
 
-		private static final RuleType<Integer, GameRules.IntegerValue> INTEGER = new RuleType<> (
-			 GameRules.IntegerValue::create
-		   , GameRules.IntegerValue::create
-		   , GameRules.IntegerValue::get
-		   , (ruleValue, value) -> ruleValue.tryDeserialize(value.toString())
-		   , ByteBufCodecs.INT
-		);
-	}
-	
-	public static record KeyValuePair(ConfigurableGameRule<Object, ?, ?> gamerule, Object value) {
-	}
+    public static void registerGameRules(BiConsumer<MinecraftServer, KeyValuePair<?>> sync) {
+        GAME_RULES.values().forEach(rule -> rule.registerGameRule(sync));
+    }
+
+    public static <Type, Config extends ModConfigSpec.ConfigValue<Type>> ConfigurableGameRule<Type, Config> create(
+        String ruleName, GameRuleCategory ruleCategory, Function<ModConfigSpec.Builder, Config> configDefinition,
+        RuleType<Type> ruleType, boolean synchronize
+    ) {
+        return new ConfigurableGameRule<>(ruleName, ruleCategory, configDefinition, ruleType, synchronize);
+    }
+
+    public static final class ConfigurableGameRule<Type, Config extends ModConfigSpec.ConfigValue<Type>> {
+        private final String ruleName;
+        private final GameRuleCategory ruleCategory;
+        private final Function<ModConfigSpec.Builder, Config> configDefinition;
+        private final RuleType<Type> ruleType;
+        private final boolean synchronize;
+        private Config configValueHolder;
+        private FabricGameRule<Type> rule;
+
+        private ConfigurableGameRule(
+            String ruleName, GameRuleCategory ruleCategory, Function<ModConfigSpec.Builder, Config> configDefinition,
+            RuleType<Type> ruleType, boolean synchronize
+        ) {
+            this.ruleName = ruleName;
+            this.ruleCategory = ruleCategory;
+            this.configDefinition = configDefinition;
+            this.ruleType = ruleType;
+            this.synchronize = synchronize;
+        }
+
+        private void registerGameRule(BiConsumer<MinecraftServer, KeyValuePair<?>> sync) {
+            var id = Identifier.fromNamespaceAndPath("epicfight", CaseFormat.LOWER_CAMEL.to(CaseFormat.LOWER_UNDERSCORE, ruleName));
+            rule = new FabricGameRule<>(id, ruleCategory, ruleType.builder().apply(configValueHolder.get()),
+                synchronize ? (server, value) -> sync.accept(server, new KeyValuePair<>(this, value)) : null);
+        }
+
+        public boolean shouldSync() {
+            return synchronize;
+        }
+
+        public KeyValuePair<Type> syncValue(Level level) {
+            return new KeyValuePair<>(this, getRuleValue(level));
+        }
+
+        public void defineConfig(ModConfigSpec.Builder builder) {
+            configValueHolder = configDefinition.apply(builder);
+        }
+
+        public String getRuleName() {
+            return ruleName;
+        }
+
+        public GameRule<Type> getRuleKey() {
+            return rule.key();
+        }
+
+        public Config getConfigHolder() {
+            return configValueHolder;
+        }
+
+        public Type getRuleValue(Level level) {
+            return rule.get(level);
+        }
+
+        public void copyClientValue(Level previous, Level current) {
+            rule.applyFromServer(current, rule.get(previous));
+        }
+
+        public KeyValuePair<Type> readValue(ByteBuf buffer) {
+            return new KeyValuePair<>(this, ruleType.codec().decode(buffer));
+        }
+    }
+
+    public record RuleType<T>(Function<T, GameRuleBuilder<T>> builder, StreamCodec<ByteBuf, T> codec) {
+        private static final RuleType<Boolean> BOOLEAN = new RuleType<>(GameRuleBuilder::forBoolean, ByteBufCodecs.BOOL);
+
+        private static RuleType<Integer> integer(int min, int max) {
+            return new RuleType<>(value -> GameRuleBuilder.forInteger(Math.clamp(value, min, max)).range(min, max),
+                ByteBufCodecs.INT);
+        }
+    }
+
+    public record KeyValuePair<T>(ConfigurableGameRule<T, ?> gamerule, T value) {
+        public void writeValue(ByteBuf buffer) {
+            gamerule.ruleType.codec().encode(buffer, value);
+        }
+
+        public void applyClient(Level level) {
+            gamerule.rule.applyFromServer(level, value);
+        }
+    }
 }

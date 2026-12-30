@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:diamond_greatsword"
+        "recipes": "epicfight:diamond_greatsword"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

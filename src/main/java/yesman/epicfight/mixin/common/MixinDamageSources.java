@@ -12,8 +12,8 @@ import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.MobPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
@@ -42,7 +42,7 @@ public abstract class MixinDamageSources {
 		}
 	}
 	
-	@Inject(at = @At(value = "HEAD"), method = "arrow(Lnet/minecraft/world/entity/projectile/AbstractArrow;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;", cancellable = true)
+	@Inject(at = @At(value = "HEAD"), method = "arrow(Lnet/minecraft/world/entity/projectile/arrow/AbstractArrow;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;", cancellable = true)
 	public void epicfight$arrow(AbstractArrow arrow, Entity shooter, CallbackInfoReturnable<DamageSource> callback) {
 		ProjectilePatch<?> projectilePatch = EpicFightCapabilities.getEntityPatch(arrow, ProjectilePatch.class);
 		
@@ -56,7 +56,7 @@ public abstract class MixinDamageSources {
 		}
 	}
 	
-	@Inject(at = @At(value = "HEAD"), method = "witherSkull(Lnet/minecraft/world/entity/projectile/WitherSkull;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;", cancellable = true)
+	@Inject(at = @At(value = "HEAD"), method = "witherSkull(Lnet/minecraft/world/entity/projectile/hurtingprojectile/WitherSkull;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;", cancellable = true)
 	public void epicfight$witherSkull(WitherSkull witherSkull, Entity shooter, CallbackInfoReturnable<DamageSource> callback) {
 		ProjectilePatch<?> projectilePatch = EpicFightCapabilities.getEntityPatch(witherSkull, ProjectilePatch.class);
 		

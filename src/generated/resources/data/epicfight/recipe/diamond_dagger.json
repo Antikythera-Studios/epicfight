@@ -2,19 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "#": {
-      "item": "minecraft:stick"
-    },
-    "X": {
-      "item": "minecraft:diamond"
-    }
+    "#": "minecraft:stick",
+    "X": "minecraft:diamond"
   },
   "pattern": [
     " X",
     "# "
   ],
   "result": {
-    "count": 1,
     "id": "epicfight:diamond_dagger"
   }
 }

@@ -1,5 +1,4 @@
 package yesman.epicfight.mixin.common;
-import yesman.epicfight.platform.neoforged.event.EventHooks;
 
 import java.util.List;
 
@@ -10,23 +9,25 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.PowerableMob;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -34,10 +35,12 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.boss.WitherPatch;
 
 @Mixin(value = WitherBoss.class)
-public abstract class MixinWitherBoss extends Monster implements PowerableMob, RangedAttackMob, MixinWitherBossAccessor {
-	@Shadow private int[] nextHeadUpdate = new int[2];
-	@Shadow private int[] idleHeadUpdates = new int[2];
+public abstract class MixinWitherBoss extends Monster implements RangedAttackMob, MixinWitherBossAccessor {
+	@Shadow @Final private static TargetingConditions TARGETING_CONDITIONS;
+	@Shadow @Final private int[] nextHeadUpdate;
+	@Shadow @Final private int[] idleHeadUpdates;
 	@Shadow private int destroyBlocksTick;
+	@Shadow public abstract boolean isPowered();
 	@Shadow @Final private ServerBossEvent bossEvent;
 	@Unique private WitherPatch epicFight$witherPatch;
 	
@@ -106,7 +109,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 						0.0D
 					);
 					
-					if (powered && this.level().random.nextInt(4) == 0) {
+					if (powered && this.random.nextInt(4) == 0) {
 						this.level().addParticle(
 							ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0.7F, 0.7F, 0.5F),
 							subHeadX + this.random.nextGaussian() * (double) 0.3F,
@@ -152,8 +155,8 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 		self.getYRotHeads()[head] = this.rotlerp(self.getYRotHeads()[head], f, lerpY);
 	}
 	
-	@Inject(at = @At(value = "HEAD"), method = "customServerAiStep()V", cancellable = true)
-	private void epicfight$customServerAiStep(CallbackInfo info) {
+	@Inject(at = @At(value = "HEAD"), method = "customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V", cancellable = true)
+	private void epicfight$customServerAiStep(ServerLevel level, CallbackInfo info) {
 		if (this.epicFight$witherPatch != null) {
 			info.cancel();
 			WitherBoss self = this.epicFight$witherPatch.getOriginal();
@@ -164,8 +167,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 				this.bossEvent.setProgress(1.0F - (float) k1 / 220.0F);
 
 				if (k1 <= 0) {
-					Level.ExplosionInteraction explosion$blockinteraction = EventHooks.canEntityGrief(self.level(), this) ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.NONE;
-					self.level().explode(this, self.getX(), self.getEyeY(), self.getZ(), 7.0F, false, explosion$blockinteraction);
+					level.explode(this, self.getX(), self.getEyeY(), self.getZ(), 7.0F, false, Level.ExplosionInteraction.MOB);
 
 					if (!self.isSilent()) {
 						self.level().globalLevelEvent(1023, self.blockPosition(), 0);
@@ -177,7 +179,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 					self.heal(10.0F);
 				}
 			} else {
-				super.customServerAiStep();
+				super.customServerAiStep(level);
 
 				for (int i = 1; i < 3; ++i) {
 					if (self.tickCount >= this.nextHeadUpdate[i - 1]) {
@@ -204,9 +206,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 						}
 
 						if (l1 > 0) {
-							LivingEntity livingentity = (LivingEntity) self.level().getEntity(l1);
-
-							if (livingentity != null && self.canAttack(livingentity) && !(self.distanceToSqr(livingentity) > 900.0D) && self.hasLineOfSight(livingentity)) {
+							if (level.getEntity(l1) instanceof LivingEntity livingentity && self.canAttack(livingentity) && !(self.distanceToSqr(livingentity) > 900.0D) && self.hasLineOfSight(livingentity)) {
 								if (!this.epicFight$witherPatch.getEntityState().inaction()) {
 									self$Accessor.invoke_performRangedAttack(i + 1, livingentity);
 									this.nextHeadUpdate[i - 1] = self.tickCount + 40 + self.getRandom().nextInt(20);
@@ -216,7 +216,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 								self.setAlternativeTarget(i, 0);
 							}
 						} else {
-							List<LivingEntity> list = self.level().getNearbyEntities(LivingEntity.class, WitherBoss.TARGETING_CONDITIONS, self, self.getBoundingBox().inflate(20.0D, 8.0D, 20.0D));
+							List<LivingEntity> list = level.getNearbyEntities(LivingEntity.class, TARGETING_CONDITIONS, self, self.getBoundingBox().inflate(20.0D, 8.0D, 20.0D));
 							
 							if (!list.isEmpty()) {
 								LivingEntity livingentity1 = list.get(self.getRandom().nextInt(list.size()));
@@ -235,7 +235,7 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 				if (this.destroyBlocksTick > 0) {
 					--this.destroyBlocksTick;
 					
-					if (this.destroyBlocksTick == 0 && EventHooks.canEntityGrief(self.level(), this)) {
+					if (this.destroyBlocksTick == 0 && level.getGameRules().get(GameRules.MOB_GRIEFING)) {
 						int j1 = Mth.floor(self.getY());
 						int i2 = Mth.floor(self.getX());
 						int j2 = Mth.floor(self.getZ());
@@ -250,8 +250,8 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 									BlockPos blockpos = new BlockPos(l2, l, i1);
 									BlockState blockstate = self.level().getBlockState(blockpos);
 
-									if (EventHooks.onEntityDestroyBlock(this, blockpos, blockstate)) {
-										flag = self.level().destroyBlock(blockpos, true, this) || flag;
+									if (WitherBoss.canDestroy(blockstate)) {
+										flag = level.destroyBlock(blockpos, true, this) || flag;
 									}
 								}
 							}
@@ -273,9 +273,11 @@ public abstract class MixinWitherBoss extends Monster implements PowerableMob, R
 		return (this.epicFight$witherPatch != null) ? this.epicFight$witherPatch.isGhost() : super.isSpectator();
 	}
 	
-	@Unique
-	protected SoundEvent getAmbientSound() {
-		return (this.epicFight$witherPatch != null) ? (this.epicFight$witherPatch.isGhost() ? null : SoundEvents.WITHER_AMBIENT) : null;
+	@Inject(method = "getAmbientSound", at = @At("HEAD"), cancellable = true)
+	private void epicfight$suppressGhostAmbientSound(CallbackInfoReturnable<SoundEvent> callback) {
+		if (this.epicFight$witherPatch != null && this.epicFight$witherPatch.isGhost()) {
+			callback.setReturnValue(null);
+		}
 	}
 	
 	@Shadow

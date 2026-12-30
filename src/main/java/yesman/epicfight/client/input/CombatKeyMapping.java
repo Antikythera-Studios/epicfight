@@ -45,17 +45,17 @@ public class CombatKeyMapping extends KeyMapping {
         return COMBAT_KEY_MAPPINGS;
     }
 
-    public CombatKeyMapping(String description, int code, String category) {
-        this(description, InputConstants.Type.KEYSYM, code, category);
+    public CombatKeyMapping(String description, int code, Category category) {
+        this(description, InputConstants.Type.KEYBOARD, code, category);
     }
 
     /// This key mapping only applies [KeyConflictContext#IN_GAME] since it represents player moves.
-    public CombatKeyMapping(String description, InputConstants.Type type, int code, String category) {
+    public CombatKeyMapping(String description, InputConstants.Type type, int code, Category category) {
         super(description, type, code, category);
         COMBAT_KEY_MAPPINGS.add(this);
     }
 
-        public boolean isActiveAndMatches(@NotNull InputConstants.Key keyCode) {
-        return super.matches(keyCode.getValue(), 0) && ClientEngine.getInstance().isEpicFightMode();
+    public boolean isActiveAndMatches(@NotNull InputConstants.Key keyCode) {
+        return super.matches(keyCode) && ClientEngine.getInstance().isEpicFightMode();
     }
 }

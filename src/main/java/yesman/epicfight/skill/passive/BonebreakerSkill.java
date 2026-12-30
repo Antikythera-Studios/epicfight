@@ -1,6 +1,6 @@
 package yesman.epicfight.skill.passive;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -10,6 +10,7 @@ import yesman.epicfight.api.event.IdentifierProvider;
 import yesman.epicfight.api.utils.math.ValueModifier;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.network.EntityPairingPacketTypes;
 import yesman.epicfight.network.EpicFightNetworkManager;
@@ -33,8 +34,8 @@ public class BonebreakerSkill extends PassiveSkill {
 	@Override
 	public void loadDatapackParameters(CompoundTag parameters) {
 		super.loadDatapackParameters(parameters);
-		this.damageBonus = parameters.getFloat("damage_bonus");
-		this.maxDamageBonusStacks = parameters.getInt("max_damage_bonus_stacks");
+		this.damageBonus = parameters.getFloatOr("damage_bonus", 0);
+		this.maxDamageBonusStacks = parameters.getIntOr("max_damage_bonus_stacks", 0);
 	}
 
     @Override
@@ -133,9 +134,9 @@ public class BonebreakerSkill extends PassiveSkill {
 	}
 	
 	@Override @ClientOnly
-	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
-		guiGraphics.blit(this.getSkillTexture(), (int)x, (int)y, 24, 24, 0, 0, 1, 1, 1, 1);
-		guiGraphics.drawString(gui.getFont(), String.valueOf(container.getDataManager().getDataValue(EpicFightSkillDataKeys.STACKS)), (int)(x + 10), (int)(y + 10), 16777215, true);
+	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
+		CombatHudGraphics.skillIcon(guiGraphics, this.getSkillTexture(), (int) x, (int) y, 24);
+		guiGraphics.text(gui.getFont(), String.valueOf(container.getDataManager().getDataValue(EpicFightSkillDataKeys.STACKS)), (int)(x + 10), (int)(y + 10), 0xFFFFFFFF, true);
 	}
 	
 	@Override @ClientOnly

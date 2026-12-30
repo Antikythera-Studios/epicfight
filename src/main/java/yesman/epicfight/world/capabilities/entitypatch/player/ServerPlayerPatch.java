@@ -20,6 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import yesman.epicfight.api.combat.DodgeEvents;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
@@ -36,21 +37,26 @@ import yesman.epicfight.network.server.SPChangeLivingMotion;
 import yesman.epicfight.network.server.SPInitSkills;
 import yesman.epicfight.network.server.SPModifyPlayerData;
 import yesman.epicfight.network.server.SPSkillFeedback;
+import yesman.epicfight.registry.entries.EpicFightSkills;
 import yesman.epicfight.registry.entries.EpicFightAttributes;
+import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.skill.modules.HoldableSkill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.item.ArmorCapability;
 import yesman.epicfight.world.capabilities.item.CapabilityItem;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 	private LivingEntity attackTarget;
 	private boolean updatedMotionCurrentTick;
 	private ItemStack prevHeldItem = ItemStack.EMPTY;
 	private ItemStack prevHeldItemOffHand = ItemStack.EMPTY;
+    private Function<ItemStack, CapabilityItem> equippedProfiles = stack -> CapabilityItem.EMPTY;
 
 	public ServerPlayerPatch(ServerPlayer entity) {
 		super(entity);
@@ -82,28 +88,57 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 	public void onJoinWorld(ServerPlayer player, Level level, boolean worldgenSpawn) {
 		super.onJoinWorld(player, level, worldgenSpawn);
 
-        PayloadBundleBuilder payloadBundleBuilder = PayloadBundleBuilder.beginWith(new SPInitSkills(this.getPlayerSkills()));
+        var skills = this.getPlayerSkills();
+        var dodge = this.getSkill(SkillSlots.DODGE);
+        if (DodgeEvents.grantsStarterRoll(dodge.isEmpty(), skills.hasCategory(SkillCategories.DODGE))) {
+            var roll = EpicFightSkills.ROLL.get();
+            if (dodge.setSkill(roll)) skills.addLearnedSkill(roll);
+        }
+
+        PayloadBundleBuilder payloadBundleBuilder = PayloadBundleBuilder.beginWith(new SPInitSkills(skills));
         payloadBundleBuilder.and(new BiDirectionalSyncEmoteSlots(this));
         payloadBundleBuilder.send((first, others) -> EpicFightNetworkManager.sendToPlayer(first, player, others));
 
-        // Initialize weapon innate skill for the player's current weapon.
-        // On Fabric, the LivingEntity#onEquipItem mixin may not fire on the first tick
-        // because lastEquipmentItemStacks is initialized with the player's loaded equipment
-        // before detectEquipmentUpdates runs. This ensures the WEAPON_INNATE skill slot
-        // is populated immediately on join, matching NeoForge's behavior where the
-        // LivingEquipmentChangeEvent fires during the first baseTick after join.
-        CapabilityItem mainhandCap = this.getHoldingItemCapability(InteractionHand.MAIN_HAND);
-        CapabilityItem offhandCap = this.getHoldingItemCapability(InteractionHand.OFF_HAND);
-        boolean mainBare = mainhandCap.isEmpty() || mainhandCap.getWeaponCategory() == CapabilityItem.WeaponCategories.FIST;
-        boolean offhandReal = !offhandCap.isEmpty()
-                && offhandCap.getWeaponCategory() != CapabilityItem.WeaponCategories.FIST
-                && offhandCap.getWeaponCategory() != CapabilityItem.WeaponCategories.SHIELD;
-        CapabilityItem innateCap = (mainBare && offhandReal) ? offhandCap : mainhandCap;
-        ItemStack innateItem = (mainBare && offhandReal) ? this.original.getOffhandItem() : this.original.getMainHandItem();
-        if (!innateCap.isEmpty()) {
-            innateCap.changeWeaponInnateSkill(this, innateItem);
-        }
+        // Loaded equipment may already be in its slots before vanilla starts detecting changes.
+        this.refreshEquipmentProfiles();
 	}
+
+    public void refreshEquipmentProfiles() {
+        var previousProfiles = this.equippedProfiles;
+        var currentProfiles = EpicFightCapabilities.ITEM_CAPABILITY_PROVIDER.snapshot();
+        this.equippedProfiles = currentProfiles;
+
+        float previousStunArmor = this.getStunArmor();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR) continue;
+            ItemStack stack = this.original.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            CapabilityItem previous = previousProfiles.apply(stack);
+            CapabilityItem current = currentProfiles.apply(stack);
+            this.refreshEquipmentAttributes(previous, current);
+            this.updateArmor(previous instanceof ArmorCapability armor ? armor : null,
+                current instanceof ArmorCapability armor ? armor : null, slot);
+        }
+        this.updateStunReductionDefault(previousStunArmor, this.getStunArmor());
+
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack stack = this.original.getItemInHand(hand);
+            if (stack.isEmpty()) continue;
+            CapabilityItem previous = previousProfiles.apply(stack);
+            CapabilityItem current = currentProfiles.apply(stack);
+            if (previous == current) continue;
+            if (hand == InteractionHand.MAIN_HAND) {
+                this.refreshEquipmentAttributes(previous, current);
+            }
+            this.updateHeldItem(previous, current, stack, stack, hand);
+        }
+    }
+
+    private void refreshEquipmentAttributes(CapabilityItem previous, CapabilityItem current) {
+        var attributes = this.original.getAttributes();
+        attributes.removeAttributeModifiers(previous.getAllAttributeModifiers());
+        attributes.addTransientAttributeModifiers(current.getAttributeModifiers(this));
+    }
 	
 	@Override
 	public void onStartTracking(ServerPlayer trackingPlayer) {
@@ -140,6 +175,9 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 			CapabilityItem toCap = this.getHoldingItemCapability(InteractionHand.MAIN_HAND);
 			ItemStack previous = this.prevHeldItem;
 			this.prevHeldItem = currentMain.copy();
+            if (fromCap != toCap) {
+                this.refreshEquipmentAttributes(fromCap, toCap);
+            }
 			this.updateHeldItem(fromCap, toCap, previous, currentMain, InteractionHand.MAIN_HAND);
 		}
 
@@ -193,33 +231,33 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 			if (!from.isEmpty()) {
 				from.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).forEach(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
 					if (Attributes.ATTACK_SPEED.equals(attribute)) {
-						this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED).removeModifier(modifier);
+						this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder()).removeModifier(modifier);
 					}
 				});
 			}
 			
 			if (!fromCap.isEmpty()) {
 				Multimap<Holder<Attribute>, AttributeModifier> modifiers = fromCap.getAllAttributeModifiers();
-				modifiers.get(EpicFightAttributes.ARMOR_NEGATION).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION)::removeModifier);
-				modifiers.get(EpicFightAttributes.IMPACT).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT)::removeModifier);
-				modifiers.get(EpicFightAttributes.MAX_STRIKES).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES)::removeModifier);
-				modifiers.get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED)::removeModifier);
+				modifiers.get(EpicFightAttributes.ARMOR_NEGATION.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder())::removeModifier);
+				modifiers.get(EpicFightAttributes.IMPACT.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT.asHolder())::removeModifier);
+				modifiers.get(EpicFightAttributes.MAX_STRIKES.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder())::removeModifier);
+				modifiers.get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder())::removeModifier);
 			}
 			
 			if (!to.isEmpty()) {
 				to.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).forEach(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
 					if (Attributes.ATTACK_SPEED.equals(attribute)) {
-						this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED, modifier);
+						this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder(), modifier);
 					}
 				});
 			}
 			
 			if (!toCap.isEmpty()) {
 				Multimap<Holder<Attribute>, AttributeModifier> modifiers = toCap.getAttributeModifiers(this);
-				modifiers.get(EpicFightAttributes.ARMOR_NEGATION).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ARMOR_NEGATION, modifier));
-				modifiers.get(EpicFightAttributes.IMPACT).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_IMPACT, modifier));
-				modifiers.get(EpicFightAttributes.MAX_STRIKES).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_MAX_STRIKES, modifier));
-				modifiers.get(Attributes.ATTACK_SPEED).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED, modifier));
+				modifiers.get(EpicFightAttributes.ARMOR_NEGATION.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder(), modifier));
+				modifiers.get(EpicFightAttributes.IMPACT.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_IMPACT.asHolder(), modifier));
+				modifiers.get(EpicFightAttributes.MAX_STRIKES.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder(), modifier));
+				modifiers.get(Attributes.ATTACK_SPEED).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder(), modifier));
 			}
 		}
 		
@@ -361,7 +399,7 @@ public class ServerPlayerPatch extends PlayerPatch<ServerPlayer> {
 	
 	@Override
 	public boolean isTargetInvulnerable(Entity target) {
-		if (target instanceof Player && !this.getOriginal().server.isPvpAllowed()) {
+		if (target instanceof Player player && !this.getOriginal().canHarmPlayer(player)) {
 			return true;
 		}
 		

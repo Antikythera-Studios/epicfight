@@ -89,6 +89,6 @@ public abstract class MixinDefaultAttributes {
         if (key == null) {
             return holder;
         }
-        return BuiltInRegistries.ATTRIBUTE.getHolder(key).map(reference -> (Holder<Attribute>)reference).orElse(holder);
+        return BuiltInRegistries.ATTRIBUTE.get(key).map(reference -> (Holder<Attribute>)reference).orElse(holder);
     }
 }

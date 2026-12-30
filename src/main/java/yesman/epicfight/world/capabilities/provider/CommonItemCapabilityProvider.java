@@ -3,142 +3,163 @@ package yesman.epicfight.world.capabilities.provider;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
-
-import org.jetbrains.annotations.Nullable;
-
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
-import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.ShovelItem;
-import net.minecraft.world.item.SwordItem;
-
+import net.minecraft.world.item.TridentItem;
+import org.jetbrains.annotations.Nullable;
+import yesman.epicfight.world.capabilities.item.ItemKeywordReloadListener;
+import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.registry.deferred.holders.DeferredPreset;
 import yesman.epicfight.registry.entries.EpicFightItemCapabilityPresets;
-import yesman.epicfight.world.capabilities.item.*;
+import yesman.epicfight.registry.entries.EpicFightItems;
+import yesman.epicfight.world.capabilities.item.ArmorCapability;
+import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.RuntimeCapability;
+import yesman.epicfight.world.capabilities.item.WeaponCapability;
+import yesman.epicfight.world.capabilities.item.WeaponCapabilityPresets;
+import yesman.epicfight.world.item.DaggerItem;
+import yesman.epicfight.world.item.GearTraits;
+import yesman.epicfight.world.item.GloveItem;
+import yesman.epicfight.world.item.GreatswordItem;
+import yesman.epicfight.world.item.LongswordItem;
+import yesman.epicfight.world.item.SpearItem;
+import yesman.epicfight.world.item.TachiItem;
+import yesman.epicfight.world.item.UchigatanaItem;
 
 public final class CommonItemCapabilityProvider {
-	public static final CommonItemCapabilityProvider INSTANCE = new CommonItemCapabilityProvider();
-	
-	private CommonItemCapabilityProvider() {}
-	
-	private final Map<Class<? extends Item>, DeferredPreset<? extends CapabilityItem.Builder<?>>> typedCapabilities = new HashMap<> ();
-	private final Map<Item, CapabilityItem> capabilities = new HashMap<> ();
-	
-	public void registerWeaponTypesByClass() {
-		this.typedCapabilities.put(ArmorItem.class, EpicFightItemCapabilityPresets.ARMOR);
-		this.typedCapabilities.put(ShieldItem.class, EpicFightItemCapabilityPresets.SHIELD);
-        this.typedCapabilities.put(SwordItem.class, EpicFightItemCapabilityPresets.BOKKEN);
-        this.typedCapabilities.put(PickaxeItem.class, EpicFightItemCapabilityPresets.PICKAXE);
-        this.typedCapabilities.put(AxeItem.class, EpicFightItemCapabilityPresets.AXE);
-        this.typedCapabilities.put(ShovelItem.class, EpicFightItemCapabilityPresets.SHOVEL);
-        this.typedCapabilities.put(HoeItem.class, EpicFightItemCapabilityPresets.HOE);
-        this.typedCapabilities.put(BowItem.class, EpicFightItemCapabilityPresets.BOW);
-        this.typedCapabilities.put(CrossbowItem.class, EpicFightItemCapabilityPresets.CROSSBOW);
-		this.typedCapabilities.put(MapItem.class, EpicFightItemCapabilityPresets.MAP);
-	}
-	
-	public void put(Item item, CapabilityItem cap) {
-		this.capabilities.put(item, cap);
-	}
-	
-	public CapabilityItem get(Item item) {
-		CapabilityItem capability = capabilities.get(item);
-		if (capability != null) {
-			return capability;
-		}
-		for (Class<?> clazz = item.getClass(); clazz != null; clazz = clazz.getSuperclass()) {
-			if (this.typedCapabilities.containsKey(clazz)) {
-				return getDefault(item, clazz);
-			}
-		}
-		return null;
-	}
+    public static final CommonItemCapabilityProvider INSTANCE = new CommonItemCapabilityProvider();
+    private volatile Map<Item, CapabilityItem> capabilities = Map.of();
 
-	private CapabilityItem getDefault(Item item, Class<?> clazz)
-	{
-		DeferredPreset<? extends CapabilityItem.Builder<?>> builderEntry = this.typedCapabilities.getOrDefault(clazz, null);
-		CapabilityItem.Builder<?> result = null;
-		if (builderEntry != null)
-		{
-			if (builderEntry.value() instanceof WeaponCapability.Builder)
-			{
-				result = WeaponCapabilityPresets.registerPreset(builderEntry.value(), item);
-			}
-			else if (builderEntry.value() instanceof ArmorCapability.Builder builder)
-			{
-				result = builder.byItem(item);
-			}
-			else
-			{
-				result = builderEntry.value();
-			}
-		}
+    private CommonItemCapabilityProvider() {}
 
-		return result != null ? result.build() : null;
-	}
-	
-	public void clear() {
-		this.capabilities.clear();
-	}
-	
-	public void addDefaultItems() {
-		BuiltInRegistries.ITEM.entrySet().stream().filter(entry -> !this.capabilities.containsKey(entry.getValue())).forEach(entry -> {
-			Function<Item, ? extends CapabilityItem.Builder<?>> type = null;
-			Item item = entry.getValue();
+    public void put(Item item, CapabilityItem capability) {
+        var updated = new HashMap<>(this.capabilities);
+        updated.put(item, capability);
+        this.capabilities = Map.copyOf(updated);
+    }
 
-			if (item instanceof BlockItem) {
-				return;
-			}
+    public @Nullable CapabilityItem get(Item item) {
+        return get(this.capabilities, item);
+    }
 
-			for (Map.Entry<ResourceLocation, ItemKeywordReloadListener.ItemRegex> regexEntry : ItemKeywordReloadListener.getRegexes().entrySet()) {
-				if (regexEntry.getValue().matchesAny(entry.getKey().location().toString())) {
-					type = WeaponTypeReloadListener.get(regexEntry.getKey());
+    private static @Nullable CapabilityItem get(Map<Item, CapabilityItem> profiles, Item item) {
+        CapabilityItem capability = profiles.get(item);
+        return capability == null ? defaultCapability(item) : capability;
+    }
 
-					if (type != null) {
-						this.capabilities.put(item, type.apply(item).build());
-						break;
-					}
-				}
-			}
+    /// Stable lookup for removing modifiers applied with the previous datapack.
+    public Function<ItemStack, CapabilityItem> snapshot() {
+        var profiles = this.capabilities;
+        return stack -> {
+            CapabilityItem capability = resolve(get(profiles, stack.getItem()), stack);
+            return capability == null ? CapabilityItem.EMPTY : capability;
+        };
+    }
 
-			if (type == null) {
-				Class<?> clazz = item.getClass();
-				CapabilityItem capability = null;
+    private static @Nullable CapabilityItem defaultCapability(Item item) {
+        var preset = getPreset(item);
+        if (preset == null || !preset.isPresent()) {
+            return null;
+        }
+        var template = preset.value();
+        if (template instanceof WeaponCapability.Builder) {
+            return WeaponCapabilityPresets.registerPreset(template, item).build();
+        }
+        if (template instanceof ArmorCapability.Builder) {
+            return ArmorCapability.builder().identifier(preset.getId()).byItem(item).build();
+        }
+        return template.build();
+    }
 
-				for (; clazz != null && capability == null; clazz = clazz.getSuperclass()) {
-					if (this.typedCapabilities.containsKey(clazz)) {
-						capability = getDefault(item, clazz);
-					}
-				}
+    private static @Nullable DeferredPreset<? extends CapabilityItem.Builder<?>> getPreset(Item item) {
+        var preset = switch (item) {
+            case UchigatanaItem unused -> EpicFightItemCapabilityPresets.UCHIGATANA;
+            case GreatswordItem unused -> EpicFightItemCapabilityPresets.GREATSWORD;
+            case LongswordItem unused -> EpicFightItemCapabilityPresets.LONGSWORD;
+            case TachiItem unused -> EpicFightItemCapabilityPresets.TACHI;
+            case SpearItem unused -> EpicFightItemCapabilityPresets.SPEAR;
+            case DaggerItem unused -> EpicFightItemCapabilityPresets.DAGGER;
+            case GloveItem unused -> EpicFightItemCapabilityPresets.FIST;
+            case ShieldItem unused -> EpicFightItemCapabilityPresets.SHIELD;
+            case BowItem unused -> EpicFightItemCapabilityPresets.BOW;
+            case CrossbowItem unused -> EpicFightItemCapabilityPresets.CROSSBOW;
+            case TridentItem unused -> EpicFightItemCapabilityPresets.TRIDENT;
+            case MapItem unused -> EpicFightItemCapabilityPresets.MAP;
+            default -> null;
+        };
+        if (preset != null) {
+            return preset;
+        }
 
-				if (capability != null) {
-					this.capabilities.put(item, capability);
-				}
-			}
-		});
-	}
-	
-	public @Nullable CapabilityItem getCapability(ItemStack itemstack, Void context) {
-		if (this.capabilities.containsKey(itemstack.getItem())) {
-			CapabilityItem itemCapability = this.capabilities.get(itemstack.getItem());
-			
-			if (itemCapability instanceof RuntimeCapability) {
-				return itemCapability.findRecursive(itemstack);
-			}
-			
-			return itemCapability;
-		}
-		
-		return null;
-	}
+        var holder = item.builtInRegistryHolder();
+        if (holder.is(ItemTags.SWORDS) || (EpicFightItems.BOKKEN.isPresent() && item == EpicFightItems.BOKKEN.get())) {
+            return EpicFightItemCapabilityPresets.BOKKEN;
+        }
+        if (holder.is(ItemTags.PICKAXES)) {
+            return EpicFightItemCapabilityPresets.PICKAXE;
+        }
+        if (holder.is(ItemTags.AXES)) {
+            return EpicFightItemCapabilityPresets.AXE;
+        }
+        if (holder.is(ItemTags.SHOVELS)) {
+            return EpicFightItemCapabilityPresets.SHOVEL;
+        }
+        if (holder.is(ItemTags.HOES)) {
+            return EpicFightItemCapabilityPresets.HOE;
+        }
+        var slot = GearTraits.armorSlot(item);
+        return slot != null && GearTraits.hasArmorDefense(item, slot) ? EpicFightItemCapabilityPresets.ARMOR : null;
+    }
+
+    public void clear() {
+        this.capabilities = Map.of();
+    }
+
+    public void addDefaultItems() {
+        this.replaceDatapackItems(this.capabilities);
+    }
+
+    public void replaceDatapackItems(Map<Item, CapabilityItem> profiles) {
+        var complete = new HashMap<>(profiles);
+        var keywords = ItemKeywordReloadListener.getRegexes();
+        BuiltInRegistries.ITEM.entrySet().forEach(entry -> {
+            Item item = entry.getValue();
+            if (!(item instanceof BlockItem) && !complete.containsKey(item)) {
+                var configured = keywordCapability(entry.getKey().identifier(), item, keywords);
+                var capability = configured == null ? defaultCapability(item) : configured;
+                if (capability != null) {
+                    complete.put(item, capability);
+                }
+            }
+        });
+        this.capabilities = Map.copyOf(complete);
+    }
+
+    private static @Nullable CapabilityItem keywordCapability(Identifier itemId, Item item, Map<Identifier, ItemKeywordReloadListener.ItemRegex> keywords) {
+        for (var entry : keywords.entrySet()) {
+            if (entry.getValue().matchesAny(itemId.toString())) {
+                var builder = WeaponTypeReloadListener.get(entry.getKey());
+                if (builder != null) {
+                    return builder.apply(item).build();
+                }
+            }
+        }
+        return null;
+    }
+
+    public @Nullable CapabilityItem getCapability(ItemStack stack, Void context) {
+        return resolve(this.get(stack.getItem()), stack);
+    }
+
+    private static @Nullable CapabilityItem resolve(@Nullable CapabilityItem capability, ItemStack stack) {
+        return capability instanceof RuntimeCapability ? capability.findRecursive(stack) : capability;
+    }
 }

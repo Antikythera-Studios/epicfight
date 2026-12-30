@@ -1,14 +1,16 @@
 package yesman.epicfight.client.gui.screen.config;
 import yesman.epicfight.EpicFight;
 
-import net.minecraft.Util;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
-import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.components.tabs.MenuTabBar;
+import net.minecraft.client.gui.layouts.FrameLayout;
+import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -39,7 +41,7 @@ public class EpicFightSettingScreen extends Screen {
     private final Screen parentScreen;
     private final TabManager tabManager = new TabManager(this::addRenderableWidget, this::removeWidget);
     @Nullable
-    private TabNavigationBar tabNavigationBar;
+    private MenuTabBar tabNavigationBar;
 
     private final SideNavigationBarOpener sideBarOpener;
     private final AnchoredButton saveButton;
@@ -48,8 +50,6 @@ public class EpicFightSettingScreen extends Screen {
     public EpicFightSettingScreen(@Nullable final Object mod, @Nullable Screen parentScreen) {
         super(Component.translatable(GUI_TITLE_SETTINGS));
 
-        this.minecraft = parentScreen == null ? Minecraft.getInstance() : Minecraft.getInstance();
-        this.font = this.minecraft.font;
         this.parentScreen = parentScreen;
 
         this.saveButton = AnchoredButton.buttonBuilder(
@@ -63,7 +63,7 @@ public class EpicFightSettingScreen extends Screen {
                     runnable.run();
                 }
 
-                this.minecraft.setScreen(this.parentScreen);
+                this.minecraft.gui.setScreen(this.parentScreen);
             }
         )
         .xParams(115, 80)
@@ -71,7 +71,7 @@ public class EpicFightSettingScreen extends Screen {
         .horizontalAnchorType(AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH)
         .verticalAnchorType(AnchoredWidget.VerticalAnchorType.BOTTOM_HEGIHT)
         .theme(AnchoredButton.BuiltInTheme.BLACK)
-        .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+        .highlihgtFontWhen(AbstractWidget::isHighlighted)
         .alpha(0.6F)
         .build();
 
@@ -83,22 +83,22 @@ public class EpicFightSettingScreen extends Screen {
                 ClientConfig.checkUnsaved(toSave, toDiscard);
 
                 if (!toSave.isEmpty() && !toDiscard.isEmpty()) {
-                    this.minecraft.setScreen(new MessageScreen<> (
+                    this.minecraft.gui.setScreen(new MessageScreen<> (
                         "",
                         Component.translatable(GUI_MESSAGE_SETTINGS_DISCARD_CHANGES_NOTIFICATION),
                         this,
                         button$2 -> {
                             toDiscard.forEach(Runnable::run);
-                            this.minecraft.setScreen(this.parentScreen);
+                            this.minecraft.gui.setScreen(this.parentScreen);
                         },
                         button$2 -> {
-                            this.minecraft.setScreen(this);
+                            this.minecraft.gui.setScreen(this);
                         },
                         180,
                         0
                     ).autoCalculateHeight());
                 } else {
-                    this.minecraft.setScreen(this.parentScreen);
+                    this.minecraft.gui.setScreen(this.parentScreen);
                 }
             }
         )
@@ -107,7 +107,7 @@ public class EpicFightSettingScreen extends Screen {
         .horizontalAnchorType(AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH)
         .verticalAnchorType(AnchoredWidget.VerticalAnchorType.BOTTOM_HEGIHT)
         .theme(AnchoredButton.BuiltInTheme.BLACK)
-        .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+        .highlihgtFontWhen(AbstractWidget::isHighlighted)
         .alpha(0.6F)
         .build();
 
@@ -121,28 +121,33 @@ public class EpicFightSettingScreen extends Screen {
         ClientConfig.checkUnsaved(toSave, toDiscard);
 
         if (!toSave.isEmpty() && !toDiscard.isEmpty()) {
-            this.minecraft.setScreen(new MessageScreen<> (
+            this.minecraft.gui.setScreen(new MessageScreen<> (
                 "",
                 Component.translatable(GUI_MESSAGE_SETTINGS_UNSAVED_CHANGES_NOTIFICATION),
                 this,
                 button -> {
                     toDiscard.forEach(Runnable::run);
-                    this.minecraft.setScreen(this.parentScreen);
+                    this.minecraft.gui.setScreen(this.parentScreen);
                 },
                 button -> {
-                    this.minecraft.setScreen(this);
+                    this.minecraft.gui.setScreen(this);
                 },
                 180,
                 0
             ).autoCalculateHeight());
         } else {
-            this.minecraft.setScreen(this.parentScreen);
+            this.minecraft.gui.setScreen(this.parentScreen);
         }
     }
 
     @Override
     protected void init() {
-        this.tabNavigationBar = TabNavigationBar.builder(this.tabManager, this.width).addTabs(new EpicFightSettingScreen.UiTab(), new EpicFightSettingScreen.GraphicsTab(), new EpicFightSettingScreen.ModelTab(), new EpicFightSettingScreen.ControlsTab(), new EpicFightSettingScreen.CameraTab()).build();
+        this.tabNavigationBar = MenuTabBar.builder(this.tabManager, this.width)
+            .addTab(UiTab.TITLE, new UiTab())
+            .addTab(GraphicsTab.TITLE, new GraphicsTab())
+            .addTab(ModelTab.TITLE, new ModelTab())
+            .addTab(ControlsTab.TITLE, new ControlsTab())
+            .addTab(CameraTab.TITLE, new CameraTab()).build();
         this.addRenderableWidget(this.tabNavigationBar);
         this.addRenderableWidget(this.saveButton);
         this.addRenderableWidget(this.discardButton);
@@ -152,16 +157,17 @@ public class EpicFightSettingScreen extends Screen {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawString(this.font, "EpicFight " + FabricLoader.getInstance().getModContainer(EpicFight.MODID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("0.0.0.0"), 4, this.height - 16, 0xFF9F9F9F);
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        super.extractRenderState(guiGraphics);
+        guiGraphics.text(this.font, "EpicFight " + FabricLoader.getInstance().getModContainer(EpicFight.MODID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("0.0.0.0"), 4, this.height - 16, 0xFF9F9F9F);
     }
 
     @Override
     public void repositionElements() {
         if (this.tabNavigationBar != null) {
-            this.tabNavigationBar.setWidth(this.width);
-            this.tabNavigationBar.arrangeElements();
+            this.tabNavigationBar.arrangeElements(this.width);
             int i = this.tabNavigationBar.getRectangle().bottom();
             ScreenRectangle screenrectangle = new ScreenRectangle(0, i, this.width, this.height - 36 - i);
             this.tabManager.setTabArea(screenrectangle);
@@ -195,18 +201,27 @@ public class EpicFightSettingScreen extends Screen {
         protected final TextBox textBox = new TextBox(minecraft.font, 10, 0, 5, 10, AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH, AnchoredWidget.VerticalAnchorType.TOP_BOTTOM, Component.empty());
         @Nullable
         protected SettingTitle hoveringSettingTitle = null;
+        private final FrameLayout layout = new FrameLayout();
 
         public SettingTabPage(Component title) {
             this.title = title;
+            this.layout.addChild(this.widgetTable);
+            this.layout.addChild(this.textBox);
         }
 
-        @Override
         public @NotNull Component getTabTitle() {
             return this.title;
         }
 
         @Override
+        public Component getTabExtraNarration() {
+            return Component.empty();
+        }
+
+        @Override
         public void doLayout(ScreenRectangle rectangle) {
+            this.layout.setPosition(rectangle.left(), rectangle.top());
+            this.layout.setMinDimensions(rectangle.width(), rectangle.height());
             this.widgetTable.setX2(Math.round((rectangle.right() - rectangle.left()) * 0.3F));
             this.widgetTable.relocate(rectangle);
 
@@ -216,8 +231,12 @@ public class EpicFightSettingScreen extends Screen {
 
         @Override
         public void visitChildren(Consumer<AbstractWidget> consumer) {
-            consumer.accept(this.widgetTable);
-            consumer.accept(this.textBox);
+            this.layout.visitWidgets(consumer);
+        }
+
+        @Override
+        public Layout getLayout() {
+            return this.layout;
         }
 
         @Nullable
@@ -489,38 +508,6 @@ public class EpicFightSettingScreen extends Screen {
                         15,
                         AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
                         AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
-                        GUI_WIDGET_SETTINGS_GRAPHICS_COMPUTE_SHADER,
-                        this.textBox::setMessage,
-                        this::getHoveringSettingTitle,
-                        this::setHoveringSettingTitle,
-                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
-                    )
-                )
-                .addWidget(
-                    new CheckBox(
-                        minecraft.font,
-                        9,
-                        12,
-                        0,
-                        12,
-                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
-                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
-                        () -> ClientConfig.activateComputeShader,
-                        value -> ClientConfig.activateComputeShader = value,
-                        Component.translatable(GUI_WIDGET_SETTINGS_GRAPHICS_COMPUTE_SHADER),
-                        false
-                    )
-                )
-                .newRow()
-                .addWidget(
-                    new SettingTitle(
-                        minecraft.font,
-                        this.widgetTable.nextX(4),
-                        125,
-                        0,
-                        15,
-                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
-                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
                         GUI_WIDGET_SETTINGS_GRAPHICS_BLOOD_PARTICLES,
                         this.textBox::setMessage,
                         this::getHoveringSettingTitle,
@@ -779,7 +766,7 @@ public class EpicFightSettingScreen extends Screen {
                                 File resourcePackDirectory = Minecraft.getInstance().getResourcePackDirectory().toFile();
                                 try {
                                     HumanoidModelBaker.exportModels(resourcePackDirectory);
-                                    Util.getPlatform().openFile(resourcePackDirectory);
+                                    Blaze3D.openPath(resourcePackDirectory.toPath());
                                 } catch (IOException e) {
                                     EpicFight.LOGGER.info("Failed to export custom armor models.", e);
                                 }

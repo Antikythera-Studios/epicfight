@@ -1,14 +1,15 @@
 package yesman.epicfight.client.gui.datapack.widgets;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.GuiGraphicsExtractor.HoveredTextEffects;
 import net.minecraft.network.chat.Component;
 
 /// We're refactoring UI codes, use [yesman.epicfight.client.gui.widgets.common.AnchoredWidget] instead
 @Deprecated
 public class ResizableButton extends Button implements ResizableComponent {
 	public ResizableButton(ResizableButton.Builder builder) {
-		super(builder.x, builder.y, builder.width, builder.height, builder.message, builder.onPress, Button.DEFAULT_NARRATION);
+		super(builder.positionX, builder.positionY, builder.initialWidth, builder.initialHeight, builder.title, builder.action, Button.DEFAULT_NARRATION);
 		
 		this.x1 = builder.x1;
 		this.x2 = builder.x2;
@@ -18,14 +19,18 @@ public class ResizableButton extends Button implements ResizableComponent {
 		this.verticalSizingOption = builder.verticalSizing;
 	}
 	
+    @Override
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        this.extractDefaultSprite(graphics);
+        this.extractDefaultLabel(graphics.textRendererForWidget(this, HoveredTextEffects.NONE));
+    }
+
 	public static ResizableButton.Builder builder(Component title, Button.OnPress onPress) {
 		return new ResizableButton.Builder(title, onPress);
 	}
 	
-	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
-	}
 	
 	/*******************************************************************
 	 * @ResizableComponent variables                                   *
@@ -138,6 +143,12 @@ public class ResizableButton extends Button implements ResizableComponent {
 	}
 
 	public static class Builder extends Button.Builder {
+		private final Component title;
+		private final Button.OnPress action;
+		private int positionX;
+		private int positionY;
+		private int initialWidth = Button.DEFAULT_WIDTH;
+		private int initialHeight = Button.DEFAULT_HEIGHT;
 		private int x1;
 		private int x2;
 		private int y1;
@@ -147,6 +158,8 @@ public class ResizableButton extends Button implements ResizableComponent {
 		
 		public Builder(Component title, Button.OnPress onPress) {
 			super(title, onPress);
+			this.title = title;
+			this.action = onPress;
 		}
 
 		public Builder x1(int x1) {
@@ -182,6 +195,8 @@ public class ResizableButton extends Button implements ResizableComponent {
 		@Override
 		public ResizableButton.Builder pos(int x, int y) {
 			super.pos(x, y);
+			this.positionX = x;
+			this.positionY = y;
 			this.x1 = x;
 			this.y1 = y;
 			
@@ -191,6 +206,7 @@ public class ResizableButton extends Button implements ResizableComponent {
 		@Override
 		public ResizableButton.Builder width(int width) {
 			super.width(width);
+			this.initialWidth = width;
 			this.x2 = width;
 			
 			return this;
@@ -199,6 +215,8 @@ public class ResizableButton extends Button implements ResizableComponent {
 		@Override
 		public ResizableButton.Builder size(int width, int height) {
 			super.size(width, height);
+			this.initialWidth = width;
+			this.initialHeight = height;
 			this.x2 = width;
 			this.y2 = height;
 			

@@ -7,7 +7,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
 import yesman.epicfight.network.EpicFightPayloadContext;
 import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.client.animation.ClientAnimator;
@@ -25,6 +24,7 @@ import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
 import yesman.epicfight.network.common.AbstractAnimatorControl;
 import yesman.epicfight.network.common.BiDirectionalAnimationVariable;
+import yesman.epicfight.network.common.AnimationPositionSync;
 import yesman.epicfight.network.common.BiDirectionalSyncAnimationPositionPacket;
 import yesman.epicfight.network.common.BiDirectionalSyncEmoteSlots;
 import yesman.epicfight.network.server.*;
@@ -36,11 +36,8 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
-import yesman.epicfight.world.capabilities.item.ItemKeywordReloadListener;
-import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 
-import java.util.function.BiConsumer;
 
 public interface EpicFightClientBoundPayloadHandler {
 	static void handleAbsorption(final SPAbsorption data, final yesman.epicfight.network.EpicFightPayloadContext context) {
@@ -99,10 +96,8 @@ public interface EpicFightClientBoundPayloadHandler {
 		});
 	}
 	
-	@SuppressWarnings("unchecked")
 	static void handleChangeGameRule(final SPChangeGamerule data, final yesman.epicfight.network.EpicFightPayloadContext context) {
-		GameRules.Value<?> ruleValue = context.player().level().getGameRules().getRule(data.keyValuePair().gamerule().getRuleKey());
-		((BiConsumer<GameRules.Value<?>, Object>)data.keyValuePair().gamerule().getRuleType().setRule()).accept(ruleValue, data.keyValuePair().value());
+		data.keyValuePair().applyClient(context.player().level());
 	}
 	
 	static void handleChangeLivingMotion(final SPChangeLivingMotion data, final yesman.epicfight.network.EpicFightPayloadContext context) {
@@ -111,9 +106,7 @@ public interface EpicFightClientBoundPayloadHandler {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(entity, LivingEntityPatch.class).ifPresent(entitypatch -> {
 			ClientAnimator animator = entitypatch.getClientAnimator();
 			animator.resetLivingAnimations();
-			animator.offAllLayers();
-			animator.resetMotion(false);
-			animator.resetCompositeMotion();
+			animator.resetEquipmentMotions();
 
 			for (int i = 0; i < data.livingMotions().size(); i++) {
 				entitypatch.getClientAnimator().addLivingAnimation(data.livingMotions().get(i), data.animations().get(i));
@@ -155,18 +148,22 @@ public interface EpicFightClientBoundPayloadHandler {
 	}
 	
 	static void handleDataPack(final SPDatapackSync data, final yesman.epicfight.network.EpicFightPayloadContext context) {
+        boolean remote = context.player() instanceof net.minecraft.client.player.LocalPlayer player
+            && !player.connection.getConnection().isMemoryConnection();
 		try {
 			switch (data.packetType()) {
                 case MOB -> MobPatchReloadListener.processServerPacket(data);
                 case SKILL_PARAMS -> SkillReloadListener.processServerPacket(data);
-                case WEAPON -> ItemCapabilityReloadListener.processServerPacket(data);
-                case ITEM_PRESET ->  ItemPresetReloadListener.processServerPacket(data);
-                case PROVIDER_CONDITIONAL -> ConditionalReloadListener.processServerPacket(data);
-                case MOVESET -> MovesetReloadListener.processServerPacket(data);
-				case MODIFIER -> WeaponModifierReloadListener.processServerPacket(data);
-                case ARMOR -> ItemCapabilityReloadListener.processServerPacket(data);
-                case WEAPON_TYPE -> WeaponTypeReloadListener.processServerPacket(data);
-                case ITEM_KEYWORD -> ItemKeywordReloadListener.handleClientBoundSyncPacket(data);
+                case WEAPON, ARMOR, WEAPON_TYPE, ITEM_KEYWORD -> {
+                    // The integrated client already uses the server's item registry.
+                    if (remote) {
+                        ItemCapabilityReloadListener.processServerPacket(data);
+                    }
+                }
+                case ITEM_PRESET -> { if (remote) ItemPresetReloadListener.processServerPacket(data); }
+                case PROVIDER_CONDITIONAL -> { if (remote) ConditionalReloadListener.processServerPacket(data); }
+                case MOVESET -> { if (remote) MovesetReloadListener.processServerPacket(data); }
+                case MODIFIER -> { if (remote) WeaponModifierReloadListener.processServerPacket(data); }
                 case MANDATORY_RESOURCE_PACK_ANIMATION, RESOURCE_PACK_ANIMATION -> AnimationManager.getInstance().processServerPacket(data, data.packetType() == SPDatapackSync.PacketType.MANDATORY_RESOURCE_PACK_ANIMATION);
 			}
 		} catch (Exception e) {
@@ -328,17 +325,13 @@ public interface EpicFightClientBoundPayloadHandler {
 		});
 	}
 	
-	static void handleSyncAnimationPosition(final BiDirectionalSyncAnimationPositionPacket data, final yesman.epicfight.network.EpicFightPayloadContext context) {
-		Entity entity = context.player().level().getEntity(data.entityId());
-		
-		if (entity instanceof LivingEntity livingentity) {
-			livingentity.lerpX = data.position().x;
-			livingentity.lerpY = data.position().y;
-			livingentity.lerpZ = data.position().z;
-			livingentity.lerpSteps = data.lerpSteps();
-		}
-	}
-	
+    static void handleSyncAnimationPosition(BiDirectionalSyncAnimationPositionPacket data, EpicFightPayloadContext context) {
+        Entity entity = context.player().level().getEntity(data.entityId());
+        if (entity instanceof LivingEntity living && entity != context.player()) {
+            AnimationPositionSync.interpolate(living, data.position(), data.elapsedTime(), data.lerpSteps());
+        }
+    }
+
 	static void handleInitSkills(final SPInitSkills data, final yesman.epicfight.network.EpicFightPayloadContext context) {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), PlayerPatch.class).ifPresent(playerpatch -> playerpatch.getPlayerSkills().read(data.serializedSkill()));
 	}

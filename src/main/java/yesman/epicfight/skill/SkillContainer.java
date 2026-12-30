@@ -7,7 +7,6 @@ import net.minecraft.util.Mth;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.player.SkillCastEvent;
-import yesman.epicfight.api.event.types.player.SkillConsumeEvent;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.network.client.CPSkillRequest;
@@ -206,7 +205,7 @@ public class SkillContainer {
                 this.isActivated = true;
             }
 
-            this.duration = Mth.clamp(value, 0, this.maxDuration);
+            this.duration = Math.clamp(value, 0, this.maxDuration);
         } else {
             this.duration = 0;
         }
@@ -214,7 +213,7 @@ public class SkillContainer {
 
     public void setStack(int stack) {
         if (this.skill != null) {
-            this.stack = Mth.clamp(stack, 0, this.skill.maxStackSize);
+            this.stack = Math.clamp(stack, 0, this.skill.maxStackSize);
 
             if (this.stack <= 0 && this.skill.shouldDeactivateAutomatically(this.executor)) {
                 this.deactivate();
@@ -230,7 +229,7 @@ public class SkillContainer {
     }
 
     public void setReplaceCooldown(int replaceCooldown) {
-        this.replaceCooldown = Mth.clamp(replaceCooldown, 0, EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.executor.getOriginal().level()));
+        this.replaceCooldown = Math.clamp(replaceCooldown, 0, EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.executor.getOriginal().level()));
     }
 
     @ClientOnly
@@ -259,9 +258,9 @@ public class SkillContainer {
                     return event;
                 }
 
-                CPSkillRequest castpacket = new CPSkillRequest(this.getSlot(), CPSkillRequest.WorkType.HOLD_START);
-                holdableSkill.gatherHoldArguments(this, controlEngine, castpacket.arguments());
-                packet = castpacket;
+                CompoundTag holdArguments = new CompoundTag();
+                holdableSkill.gatherHoldArguments(this, controlEngine, holdArguments);
+                packet = new CPSkillRequest(this.getSlot(), CPSkillRequest.WorkType.HOLD_START, holdArguments);
             }
         } else {
             if (!this.canUse(executor, event)) {
@@ -286,6 +285,7 @@ public class SkillContainer {
     }
 
     public boolean requestCasting(ServerPlayerPatch executor, CompoundTag args) {
+        if (this.isEmpty() || !this.skill.acceptsCastArguments(args)) return false;
         SkillCastEvent event = new SkillCastEvent(executor, this, args);
 
         if (this.canUse(executor, event)) {
@@ -293,11 +293,17 @@ public class SkillContainer {
             return true;
         }
 
+        if (this.skill instanceof ChargeableSkill && executor.isHoldingSkill(this.skill)) {
+            this.requestCancel(executor, event.getArguments());
+        }
         return false;
     }
 
     public boolean requestCancel(ServerPlayerPatch executor, CompoundTag args) {
         if (this.skill != null) {
+            if (this.skill instanceof ChargeableSkill && executor.isHoldingSkill(this.skill)) {
+                executor.resetHolding();
+            }
             this.skill.cancelOnServer(this, args);
             return true;
         }
@@ -306,24 +312,16 @@ public class SkillContainer {
     }
 
     public boolean requestHold(ServerPlayerPatch executor, CompoundTag args) {
-        if (this.skill instanceof HoldableSkill holdableSkill) {
-            SkillCastEvent event = new SkillCastEvent(executor, this, args);
-
-            if (this.canUse(executor, event)) {
-                SkillConsumeEvent consumeEvent = new SkillConsumeEvent(executor, this.skill, this.skill.resource, args);
-                EpicFightEventHooks.Player.CONSUME_SKILL.postWithListener(consumeEvent, executor.getEventListener());
-
-                if (!consumeEvent.isCanceled()) {
-                    consumeEvent.getResourceType().consumer.consume(this, executor, consumeEvent.getAmount());
-                }
-
-                executor.startSkillHolding(holdableSkill);
-
-                return true;
-            }
+        if (!(this.skill instanceof HoldableSkill holdableSkill) || this.skill.activateType != ActivateType.HELD) {
+            return false;
+        }
+        if (executor.isHoldingAny()) {
+            return executor.isHoldingSkill(this.skill);
         }
 
-        return false;
+        SkillCastEvent event = new SkillCastEvent(executor, this, args);
+        // canUse consumes the resource on the server.
+        return this.canUse(executor, event) && executor.startSkillHolding(holdableSkill);
     }
 
     public SkillDataManager getDataManager() {
@@ -394,7 +392,7 @@ public class SkillContainer {
     }
 
     public void update() {
-        if (this.replaceCooldown > 0) this.replaceCooldown = Mth.clamp(this.replaceCooldown - 1, 0, EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.executor.getOriginal().level()));
+        if (this.replaceCooldown > 0) this.replaceCooldown = Math.clamp(this.replaceCooldown - 1, 0, EpicFightGameRules.SKILL_REPLACE_COOLDOWN.getRuleValue(this.executor.getOriginal().level()));
         if (this.skill != null) this.skill.updateContainer(this);
     }
 

@@ -1,200 +1,182 @@
 package yesman.epicfight.client.renderer;
 
-import java.util.Iterator;
-import java.util.Map;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.layers.ArrowLayer;
-import net.minecraft.client.renderer.entity.layers.BeeStingerLayer;
-import net.minecraft.client.renderer.entity.layers.CapeLayer;
-import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
-import net.minecraft.client.renderer.entity.layers.ElytraLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.client.renderer.entity.layers.PlayerItemInHandLayer;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.layers.SpinAttackEffectLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
-import yesman.epicfight.api.animation.JointTransform;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.asset.AssetAccessor;
+import yesman.epicfight.api.client.animation.AnimationSubFileReader.PovSettings.RootTransformation;
+import yesman.epicfight.api.client.event.types.render.RenderHandEvent;
+import yesman.epicfight.api.client.event.types.render.RenderLivingPreEvent;
+import yesman.epicfight.api.client.model.HumanoidEquipmentPose;
 import yesman.epicfight.api.client.model.Meshes;
-import yesman.epicfight.api.client.model.SkinnedMesh.SkinnedMeshPart;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.patched.entity.PatchedLivingEntityRenderer;
-import yesman.epicfight.client.renderer.patched.layer.EmptyLayer;
-import yesman.epicfight.client.renderer.patched.layer.PatchedItemInHandLayer;
+import yesman.epicfight.client.renderer.patched.item.HeldItemSubmission;
 import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
-import yesman.epicfight.mixin.client.MixinLivingEntityRenderer;
 
-public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer, LocalPlayerPatch, PlayerModel<LocalPlayer>, LivingEntityRenderer<LocalPlayer, PlayerModel<LocalPlayer>>, HumanoidMesh> {
-	public FirstPersonRenderer(EntityRendererProvider.Context context, EntityType<?> entityType) {
-		super(context, entityType);
-		
-		this.addPatchedLayer(ElytraLayer.class, new EmptyLayer<>());
-		this.addPatchedLayer(PlayerItemInHandLayer.class, new PatchedItemInHandLayer<>());
-		this.addPatchedLayer(HumanoidArmorLayer.class, new WearableItemLayer<>(Meshes.BIPED, true, context.getModelManager()));
-		this.addPatchedLayer(CustomHeadLayer.class, new EmptyLayer<>());
-		this.addPatchedLayer(ArrowLayer.class, new EmptyLayer<>());
-		this.addPatchedLayer(BeeStingerLayer.class, new EmptyLayer<>());
-		this.addPatchedLayer(SpinAttackEffectLayer.class, new EmptyLayer<>());
-		this.addPatchedLayer(CapeLayer.class, new EmptyLayer<>());
-	}
-	
-	@Override
-	public void render(LocalPlayer entity, LocalPlayerPatch localPlayerPatch, LivingEntityRenderer<LocalPlayer, PlayerModel<LocalPlayer>> renderer, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTick) {
-		if (localPlayerPatch.getPovSettings() != null) {
-			Pose pose = localPlayerPatch.getFirstPersonLayer().getEnabledPose(localPlayerPatch, true, partialTick);
-			OpenMatrix4f[] poses = localPlayerPatch.getArmature().getPoseAsTransformMatrix(pose, false);
-			poseStack.pushPose();
-			float standingEyeHeight = entity.getDimensions(net.minecraft.world.entity.Pose.STANDING).eyeHeight();
-			
-			if (localPlayerPatch.hasCameraAnimation()) {
-				float time = Mth.lerp(partialTick, localPlayerPatch.getFirstPersonLayer().animationPlayer.getPrevElapsedTime(), localPlayerPatch.getFirstPersonLayer().animationPlayer.getElapsedTime());
-				JointTransform cameraTransform;
-				
-				if (localPlayerPatch.getFirstPersonLayer().animationPlayer.getAnimation().get().isLinkAnimation() || localPlayerPatch.getPovSettings() == null) {
-					cameraTransform = localPlayerPatch.getFirstPersonLayer().getLinkCameraTransform().getInterpolatedTransform(time);
-				} else {
-					cameraTransform = localPlayerPatch.getPovSettings().cameraTransform().getInterpolatedTransform(time);
-				}
-				
-				MathUtils.mulStack(poseStack, cameraTransform.toMatrix().invert());
-			}
-			
-			switch (localPlayerPatch.getPovSettings().rootTransformation()) {
-			case CAMERA -> {
-				poseStack.translate(0.0F, -standingEyeHeight, 0.0F);
-			}
-			case WORLD -> {
-				float yRotModel = 180.0F - Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
-				float yRotWorld = 180.0F - Mth.rotLerp(partialTick, localPlayerPatch.getYRotO(), localPlayerPatch.getYRot());
-				float yRot = yRotWorld - yRotModel;
-				float xRot = Mth.rotLerp(partialTick, entity.xRotO, entity.getXRot());
+public class FirstPersonRenderer extends PatchedLivingEntityRenderer<LocalPlayer, LocalPlayerPatch, PlayerModel,
+        LivingEntityRenderer<? super LocalPlayer, ?, ?>, HumanoidMesh> {
+    public FirstPersonRenderer(EntityRendererProvider.Context context, EntityType<?> entityType) {
+        super(context, entityType);
+        this.addPatchedLayer(HumanoidArmorLayer.class, new WearableItemLayer<>(
+            Meshes.BIPED, true, context.getEquipmentAssets(), context.getEquipmentRenderer()));
+    }
 
-				poseStack.mulPose(Axis.XP.rotationDegrees(xRot));
-				poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
-				poseStack.translate(0.0F, -standingEyeHeight, 0.0F);
-			}
-			}
-			
-			HumanoidMesh mesh = this.getMeshProvider(localPlayerPatch).get();
-			this.prepareModel(mesh, entity, localPlayerPatch, renderer);
-			
-			if (!localPlayerPatch.getOriginal().isInvisible()) {
-				Map<String, Boolean> visibilities = localPlayerPatch.getPovSettings().visibilities();
-				boolean defaultVisibility = localPlayerPatch.getPovSettings().visibilityOthers();
-				
-				for (Map.Entry<String, SkinnedMeshPart> entry : mesh.getPartEntry()) {
-					if (visibilities.containsKey(entry.getKey())) {
-						entry.getValue().setHidden(!visibilities.get(entry.getKey()));
-					} else {
-						entry.getValue().setHidden(!defaultVisibility);
-					}
-				}
-				
-				RenderType renderType = RenderType.entityCutoutNoCull(entity.getSkin().texture());
-				mesh.draw(poseStack, buffer, renderType, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, localPlayerPatch.getArmature(), poses);
-			}
-			
-			if (!entity.isSpectator()) {
-				this.renderLayer(renderer, localPlayerPatch, entity, poses, buffer, poseStack, packedLight, partialTick);
-			}
-			
-			poseStack.popPose();
-		} else {
-			Pose pose = localPlayerPatch.getAnimator().getPose(partialTick);
-			OpenMatrix4f[] poses = localPlayerPatch.getArmature().getPoseAsTransformMatrix(pose, false);
-			poseStack.pushPose();
-			
-			float correction = 0.0F; 
-			
-			if (entity.isVisuallySwimming()) {
-				correction = 0.25F;
-			} else if (entity.isFallFlying()) {
-				correction = 100.0F;
-			}
-			
-			float standingEyeHeight = entity.getDimensions(net.minecraft.world.entity.Pose.STANDING).eyeHeight();
-			
-			poseStack.translate(0.0F, -standingEyeHeight - 0.05F, correction);
-			
-			HumanoidMesh mesh = this.getMeshProvider(localPlayerPatch).get();
-			this.prepareModel(mesh, entity, localPlayerPatch, renderer);
-			
-			if (!localPlayerPatch.getOriginal().isInvisible()) {
-				for (SkinnedMeshPart p : mesh.getAllParts()) {
-					p.setHidden(true);
-				}
-				
-				mesh.leftArm.setHidden(false);
-				mesh.rightArm.setHidden(false);
-				mesh.leftSleeve.setHidden(false);
-				mesh.rightSleeve.setHidden(false);
-				
-				RenderType renderType = RenderType.entityCutoutNoCull(entity.getSkin().texture());
-				mesh.draw(poseStack, buffer, renderType, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, localPlayerPatch.getArmature(), poses);
-			}
-			
-			if (!entity.isSpectator()) {
-				this.renderLayer(renderer, localPlayerPatch, entity, poses, buffer, poseStack, packedLight, partialTick);
-			}
-			
-			poseStack.popPose();
-		}
-	}
-	
-	@Override
-	protected void renderLayer(LivingEntityRenderer<LocalPlayer, PlayerModel<LocalPlayer>> renderer, LocalPlayerPatch entitypatch, LocalPlayer entity, OpenMatrix4f[] poses, MultiBufferSource buffer, PoseStack poseStack, int packedLight, float partialTicks) {
-		Iterator<RenderLayer<LocalPlayer, PlayerModel<LocalPlayer>>> iter = renderer.layers.iterator();
-		
-		float f = MathUtils.lerpBetween(entity.yBodyRotO, entity.yBodyRot, partialTicks);
-        float f1 = MathUtils.lerpBetween(entity.yHeadRotO, entity.yHeadRot, partialTicks);
-        float f2 = f1 - f;
-		float f7 = entity.getViewXRot(partialTicks);
-		float bob = ((MixinLivingEntityRenderer)renderer).invokeGetBob(entity, partialTicks);
-		
-		while (iter.hasNext()) {
-			RenderLayer<LocalPlayer, PlayerModel<LocalPlayer>> layer = iter.next();
-			Class<?> rendererClass = layer.getClass();
-			
-			if (rendererClass.isAnonymousClass()) {
-				rendererClass = rendererClass.getSuperclass();
-			}
-			
-			if (this.patchedLayers.containsKey(rendererClass)) {
-				this.patchedLayers.get(rendererClass).renderLayer(entity, entitypatch, layer, poseStack, buffer, packedLight, poses, bob, f2, f7, partialTicks);
-			}
-		}
-	}
-	
-	@Override
-	public AssetAccessor<HumanoidMesh> getMeshProvider(LocalPlayerPatch entitypatch) {
-		return PlayerSkin.Model.WIDE.equals(entitypatch.getOriginal().getSkin().model()) ? Meshes.BIPED : Meshes.ALEX;
-	}
-	
-	@Override
-	public AssetAccessor<HumanoidMesh> getDefaultMesh() {
-		return Meshes.BIPED;
-	}
-	
-	@Override
-	protected void prepareModel(HumanoidMesh mesh, LocalPlayer entity, LocalPlayerPatch entitypatch, LivingEntityRenderer<LocalPlayer, PlayerModel<LocalPlayer>> renderer) {
-		mesh.initialize();
-		mesh.head.setHidden(true);
-		mesh.hat.setHidden(true);
-	}
+    public boolean submit(LocalPlayerPatch patch, RenderHandEvent event) {
+        LocalPlayer entity = event.getPlayer();
+        HumanoidMesh mesh = this.getMeshProvider(patch).get();
+        var armature = patch.getArmature();
+        if (mesh == null || armature == null) {
+            return false;
+        }
+
+        var pov = patch.getPovSettings();
+        float partialTick = event.getPartialTick();
+        Pose skeleton = pov == null ? patch.getAnimator().getPose(partialTick)
+            : patch.getFirstPersonLayer().getEnabledPose(patch, true, partialTick);
+        OpenMatrix4f[] poses = armature.getPoseAsTransformMatrix(skeleton, false);
+        PoseStack stack = event.getPoseStack();
+        stack.pushPose();
+        try {
+            this.applyPerspective(stack, patch, event);
+            mesh.initialize();
+            if (!entity.isInvisible()) {
+                if (pov == null) {
+                    mesh.getAllParts().forEach(part -> part.setHidden(true));
+                    mesh.leftArm.setHidden(false);
+                    mesh.rightArm.setHidden(false);
+                    mesh.leftSleeve.setHidden(!event.getAvatar().showLeftSleeve);
+                    mesh.rightSleeve.setHidden(!event.getAvatar().showRightSleeve);
+                } else {
+                    var visibility = pov.visibilities();
+                    mesh.getPartEntry().forEach(entry -> entry.getValue().setHidden(
+                        !visibility.getOrDefault(entry.getKey(), pov.visibilityOthers())));
+                }
+                var hidden = HumanoidEquipmentPose.skinCoverage(event.getAvatar());
+                if (!hidden.isEmpty()) {
+                    mesh.getPartEntry().forEach(entry -> {
+                        if (hidden.contains(entry.getKey())) {
+                            entry.getValue().setHidden(true);
+                        }
+                    });
+                }
+                var body = RenderTypes.entityCutout(event.getAvatar().skin.body().texturePath());
+                mesh.submit(stack, event.getCollector(), body, event.getPackedLight(),
+                    1, 1, 1, 1, OverlayTexture.NO_OVERLAY, armature, poses);
+            }
+            this.submitHeldItems(patch, event, poses);
+            this.submitArmor(patch, event, poses);
+        } finally {
+            stack.popPose();
+        }
+        return true;
+    }
+
+    private void applyPerspective(PoseStack stack, LocalPlayerPatch patch, RenderHandEvent event) {
+        LocalPlayer entity = event.getPlayer();
+        float partialTick = event.getPartialTick();
+        float eyeHeight = entity.getDimensions(net.minecraft.world.entity.Pose.STANDING).eyeHeight();
+        var pov = patch.getPovSettings();
+        var hands = event.getHands();
+        stack.rotateDegrees(Axis.XP, (hands.viewXRot - hands.xBob) * .1F);
+        stack.rotateDegrees(Axis.YP, (hands.viewYRot - hands.yBob) * .1F);
+        if (pov == null) {
+            float correction = entity.isVisuallySwimming() ? .25F : 0;
+            if (entity.isFallFlying() && !entity.isVisuallySwimming()) {
+                correction = 100;
+            }
+            stack.translate(0, -eyeHeight - .05F, correction);
+            return;
+        }
+        if (patch.hasCameraAnimation()) {
+            var layer = patch.getFirstPersonLayer();
+            var animation = layer.animationPlayer;
+            float time = Mth.lerp(partialTick, animation.getPrevElapsedTime(), animation.getElapsedTime());
+            var track = animation.getAnimation().get().isLinkAnimation() ? layer.getLinkCameraTransform()
+                : pov.cameraTransform();
+            MathUtils.mulStack(stack, track.getInterpolatedTransform(time).toMatrix().invert());
+        }
+        if (pov.rootTransformation() == RootTransformation.WORLD) {
+            float playerYaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
+            float modelYaw = Mth.rotLerp(partialTick, patch.getYRotO(), patch.getYRot());
+            stack.rotateDegrees(Axis.XP, Mth.rotLerp(partialTick, entity.xRotO, entity.getXRot()));
+            stack.rotateDegrees(Axis.YP, playerYaw - modelYaw);
+        }
+        stack.translate(0, -eyeHeight, 0);
+    }
+
+    private void submitHeldItems(LocalPlayerPatch patch, RenderHandEvent event, OpenMatrix4f[] poses) {
+        var hands = event.getHands();
+        var selection = hands.handRenderSelection;
+        if (selection.renderMainHand && patch.isMainhandItemValid()) {
+            this.submitItem(patch, event, poses, InteractionHand.MAIN_HAND, hands.mainHandItem);
+        }
+        if (selection.renderOffHand && patch.isOffhandItemValid()) {
+            this.submitItem(patch, event, poses, InteractionHand.OFF_HAND, hands.offHandItem);
+        }
+    }
+
+    private void submitItem(LocalPlayerPatch patch, RenderHandEvent event, OpenMatrix4f[] poses, InteractionHand hand,
+                            ItemStack item) {
+        if (item.isEmpty() || !HeldItemSubmission.visibleInHand(patch.getOriginal(), hand, item)) {
+            return;
+        }
+        var renderer = RenderEngine.getInstance().getItemRenderer(item);
+        if (renderer != null) {
+            renderer.renderItemInHand(item, patch, hand, poses, event.getCollector(), event.getPoseStack(),
+                event.getPackedLight(), event.getPartialTick());
+        }
+    }
+
+    private void submitArmor(LocalPlayerPatch patch, RenderHandEvent event, OpenMatrix4f[] poses) {
+        var client = Minecraft.getInstance();
+        var renderer = client.getEntityRenderDispatcher().getRenderer(event.getPlayer());
+        if (renderer instanceof LivingEntityRenderer<?, ?, ?> living) {
+            var armor = this.patchedLayers.get(HumanoidArmorLayer.class);
+            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            var source = new EntityRenderSource(event.getPlayer(), event.getPartialTick());
+            var layerEvent = new RenderLivingPreEvent(source, renderer, event.getAvatar(),
+                event.getPoseStack(), event.getCollector(), camera);
+            HumanoidEquipmentPose.begin(event.getAvatar(), event.getPoseStack(), patch.getArmature(), poses, true);
+            try {
+                for (var layer : living.layers) {
+                    if (layer instanceof HumanoidArmorLayer<?, ?, ?>) {
+                        armor.submit(event.getPlayer(), patch, layer, layerEvent, poses);
+                    } else {
+                        HumanoidEquipmentPose.submitRegistered(layer, event.getAvatar(), event.getPoseStack(),
+                            event.getCollector(), event.getPackedLight());
+                    }
+                }
+            } finally {
+                HumanoidEquipmentPose.end(event.getAvatar());
+            }
+        }
+    }
+
+    @Override
+    public AssetAccessor<HumanoidMesh> getMeshProvider(LocalPlayerPatch patch) {
+        return patch.getOriginal().getSkin().model() == PlayerModelType.SLIM ? Meshes.ALEX : Meshes.BIPED;
+    }
+
+    @Override
+    public AssetAccessor<HumanoidMesh> getDefaultMesh() {
+        return Meshes.BIPED;
+    }
 }

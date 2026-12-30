@@ -4,23 +4,26 @@ import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,13 +31,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -44,12 +48,11 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 
 
 
-import net.sweenus.simplytooltips.client.TooltipNavigationConfig;
-import net.sweenus.simplytooltips.client.render.ItemThemeRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -62,6 +65,7 @@ import yesman.epicfight.api.client.event.types.registry.RegisterPatchedRenderers
 import yesman.epicfight.api.client.event.types.render.RenderEnderDragonEvent;
 import yesman.epicfight.api.client.event.types.render.RenderHandEvent;
 import yesman.epicfight.api.client.event.types.render.RenderLivingPreEvent;
+import yesman.epicfight.api.client.event.types.render.RenderNameTagEvent;
 import yesman.epicfight.api.client.input.InputManager;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.model.Meshes;
@@ -72,22 +76,21 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.client.gui.EntityUI;
 import yesman.epicfight.client.gui.VersionNotifier;
 import yesman.epicfight.client.gui.screen.overlay.OverlayManager;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
-import yesman.epicfight.client.renderer.FakeBlockRenderer;
+import yesman.epicfight.client.renderer.EntityRenderSource;
+import yesman.epicfight.client.renderer.MiningBlockGuide;
 import yesman.epicfight.client.renderer.FirstPersonRenderer;
-import yesman.epicfight.client.renderer.VanillaFakeBlockRenderer;
 import yesman.epicfight.client.renderer.patched.entity.*;
 import yesman.epicfight.client.renderer.patched.item.*;
 import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
-import yesman.epicfight.compat.MinecraftMod;
 import yesman.epicfight.config.ClientConfig;
-import yesman.epicfight.platform.ModPlatformProvider;
 import yesman.epicfight.registry.entries.EpicFightEntityTypes;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
@@ -101,6 +104,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @SuppressWarnings("rawtypes")
@@ -121,12 +125,13 @@ public class RenderEngine implements IEventBasedEngine {
     private final Map<Class<?>, RenderItemBase> itemRendererMapByClass;
     private final Map<UUID, BossPatch> bossEventOwners = new ConcurrentHashMap<> ();
     private final OverlayManager overlayManager;
-    private FakeBlockRenderer fakeBlockRenderer;
 
     private FirstPersonRenderer firstPersonRenderer;
     private PHumanoidRenderer<?, ?, ?, ?, ?> basicHumanoidRenderer;
     private int modelInitTimer;
-    private boolean renderersInitialized;
+    private EntityRendererProvider.Context pendingContext;
+    private EntityRendererProvider.Context rendererContext;
+    private final Map<EntityType<?>, RendererSelection> rendererSelections = new LinkedHashMap<>();
 
     private RenderEngine() {
         this.minecraft = Minecraft.getInstance();
@@ -137,43 +142,39 @@ public class RenderEngine implements IEventBasedEngine {
         this.itemRendererMapByInstance = new HashMap<> ();
         this.itemRendererMapByClass = new HashMap<> ();
         this.overlayManager = new OverlayManager();
-        this.fakeBlockRenderer = new VanillaFakeBlockRenderer();
     }
 
-    public void reloadFakeBlockRenderer(FakeBlockRenderer fakeBlockRenderer) {
-        this.fakeBlockRenderer = fakeBlockRenderer;
-    }
-
-    public void reloadItemRenderers(Map<ResourceLocation, JsonElement> objects) {
+    public void reloadItemRenderers(Map<Identifier, JsonElement> objects) {
+        CombatHudGraphics.clearTextureCache();
         //Clear item renderers
         this.itemRendererMapByInstance.clear();
         this.itemRendererMapByClass.clear();
 
-        Map<ResourceLocation, Function<JsonElement, RenderItemBase>> itemRenderers = new HashMap<> ();
-        itemRenderers.put(ResourceLocation.withDefaultNamespace("base"), RenderItemBase::new);
-        itemRenderers.put(ResourceLocation.withDefaultNamespace("ranged"), RenderTwoHandedRangedWeapon::new);
-        itemRenderers.put(ResourceLocation.withDefaultNamespace("map"), RenderFilledMap::new);
-        itemRenderers.put(ResourceLocation.withDefaultNamespace("shield"), RenderShield::new);
-        itemRenderers.put(ResourceLocation.withDefaultNamespace("trident"), RenderTrident::new);
+        Map<Identifier, Function<JsonElement, RenderItemBase>> itemRenderers = new HashMap<> ();
+        itemRenderers.put(Identifier.withDefaultNamespace("base"), RenderItemBase::new);
+        itemRenderers.put(Identifier.withDefaultNamespace("ranged"), RenderTwoHandedRangedWeapon::new);
+        itemRenderers.put(Identifier.withDefaultNamespace("map"), RenderFilledMap::new);
+        itemRenderers.put(Identifier.withDefaultNamespace("shield"), RenderShield::new);
+        itemRenderers.put(Identifier.withDefaultNamespace("trident"), RenderTrident::new);
         itemRenderers.put(EpicFight.identifier("uchigatana"), RenderKatana::new);
 
         EpicFightClientEventHooks.Registry.PATCHED_ITEM.post(new RegisterPatchedRenderersEvent.Item(itemRenderers));
 
-        for (Map.Entry<ResourceLocation, JsonElement> entry : objects.entrySet()) {
-            ResourceLocation rl = entry.getKey();
+        for (Map.Entry<Identifier, JsonElement> entry : objects.entrySet()) {
+            Identifier rl = entry.getKey();
             String pathString = rl.getPath();
-            ResourceLocation registryName = ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), pathString);
+            Identifier registryName = Identifier.fromNamespaceAndPath(rl.getNamespace(), pathString);
 
             if (!BuiltInRegistries.ITEM.containsKey(registryName)) {
                 EpicFight.LOGGER.warn("Failed to load item skin: no item named " + registryName);
                 continue;
             }
 
-            Item item = BuiltInRegistries.ITEM.get(registryName);
+            Item item = BuiltInRegistries.ITEM.getValue(registryName);
             Function<JsonElement, RenderItemBase> rendererProvider;
 
             if (entry.getValue().getAsJsonObject().has("renderer")) {
-                ResourceLocation rendererName = ResourceLocation.parse(entry.getValue().getAsJsonObject().get("renderer").getAsString());
+                Identifier rendererName = Identifier.parse(entry.getValue().getAsJsonObject().get("renderer").getAsString());
 
                 if (itemRenderers.containsKey(rendererName)) {
                     rendererProvider = itemRenderers.get(rendererName);
@@ -189,12 +190,13 @@ public class RenderEngine implements IEventBasedEngine {
             this.itemRendererMapByInstance.put(item, itemRenderer);
         }
 
-        RenderItemBase baseRenderer = new RenderItemBase(new JsonObject());
-        RenderTwoHandedRangedWeapon bowRenderer = new RenderTwoHandedRangedWeapon(objects.get(BuiltInRegistries.ITEM.getKey(Items.BOW)).getAsJsonObject());
-        RenderTwoHandedRangedWeapon crossbowRenderer = new RenderTwoHandedRangedWeapon(objects.get(BuiltInRegistries.ITEM.getKey(Items.CROSSBOW)).getAsJsonObject());
-        RenderTrident tridentRenderer = new RenderTrident(objects.get(BuiltInRegistries.ITEM.getKey(Items.TRIDENT)).getAsJsonObject());
-        RenderFilledMap mapRenderer = new RenderFilledMap(objects.get(BuiltInRegistries.ITEM.getKey(Items.FILLED_MAP)).getAsJsonObject());
-        RenderShield shieldRenderer = new RenderShield(objects.get(BuiltInRegistries.ITEM.getKey(Items.SHIELD)).getAsJsonObject());
+        JsonObject defaultSkin = new JsonObject();
+        RenderItemBase baseRenderer = new RenderItemBase(defaultSkin);
+        RenderTwoHandedRangedWeapon bowRenderer = new RenderTwoHandedRangedWeapon(objects.getOrDefault(BuiltInRegistries.ITEM.getKey(Items.BOW), defaultSkin));
+        RenderTwoHandedRangedWeapon crossbowRenderer = new RenderTwoHandedRangedWeapon(objects.getOrDefault(BuiltInRegistries.ITEM.getKey(Items.CROSSBOW), defaultSkin));
+        RenderTrident tridentRenderer = new RenderTrident(objects.getOrDefault(BuiltInRegistries.ITEM.getKey(Items.TRIDENT), defaultSkin));
+        RenderFilledMap mapRenderer = new RenderFilledMap(objects.getOrDefault(BuiltInRegistries.ITEM.getKey(Items.FILLED_MAP), defaultSkin));
+        RenderShield shieldRenderer = new RenderShield(objects.getOrDefault(BuiltInRegistries.ITEM.getKey(Items.SHIELD), defaultSkin));
 
         // Render by item classes
         this.itemRendererMapByClass.put(BowItem.class, bowRenderer);
@@ -221,39 +223,68 @@ public class RenderEngine implements IEventBasedEngine {
         EpicFightClientEventHooks.Registry.MODIFY_PATCHED_ENTITY.post(new RegisterPatchedRenderersEvent.ModifyEntity(this.entityRendererCache));
     }
 
+    public void clearCustomEntityRenderers() {
+        this.rendererSelections.clear();
+        if (this.rendererContext != null) {
+            this.resetRenderers();
+        }
+    }
+
+    public void registerCustomEntityRenderer(EntityType<?> entityType, String renderer, CompoundTag data) {
+        if (StringUtil.isNullOrEmpty(renderer)) {
+            return;
+        }
+        var selection = new RendererSelection(renderer, data.copy());
+        this.rendererSelections.put(entityType, selection);
+        if (this.rendererContext != null) {
+            this.applyCustomEntityRenderer(entityType, selection);
+        }
+    }
+
     @SuppressWarnings("unchecked")
-    public void registerCustomEntityRenderer(EntityType<?> entityType, String rendererName, CompoundTag compound) {
-        if (StringUtil.isNullOrEmpty(rendererName)) {
+    private void applyCustomEntityRenderer(EntityType<?> entityType, RendererSelection selection) {
+        String rendererName = selection.name();
+        CompoundTag compound = selection.data();
+        var context = this.rendererContext;
+        if ("player".equals(rendererName)) {
+            this.entityRendererCache.put(entityType, this.basicHumanoidRenderer);
+            return;
+        }
+        if ("epicfight:custom".equals(rendererName)) {
+            var model = Identifier.tryParse(compound.getStringOr("model", ""));
+            if (model == null) {
+                EpicFight.LOGGER.warn("Cannot register a custom renderer without a model for {}", entityType);
+                return;
+            }
+            if (compound.getBooleanOr("isHumanoid", compound.getBooleanOr("humanoid", false))) {
+                var mesh = Meshes.getOrCreate(model, loader -> loader.loadSkinnedMesh(HumanoidMesh::new));
+                this.entityRendererCache.put(entityType, new PCustomHumanoidEntityRenderer<>(mesh, context, entityType));
+            } else {
+                var mesh = Meshes.getOrCreate(model, loader -> loader.loadSkinnedMesh(yesman.epicfight.api.client.model.SkinnedMesh::new));
+                this.entityRendererCache.put(entityType, new PCustomEntityRenderer(mesh));
+            }
             return;
         }
 
-        EntityRenderDispatcher erd = this.minecraft.getEntityRenderDispatcher();
-        EntityRendererProvider.Context context = new EntityRendererProvider.Context(erd, this.minecraft.getItemRenderer(), this.minecraft.getBlockRenderer(), erd.getItemInHandRenderer(), this.minecraft.getResourceManager(), this.minecraft.getEntityModels(), this.minecraft.font);
-
-        if ("player".equals(rendererName)) {
-            this.entityRendererCache.put(entityType, this.basicHumanoidRenderer);
-        } else if ("epicfight:custom".equals(rendererName)) {
-            if (compound.getBoolean("humanoid")) {
-                this.entityRendererCache.put(entityType, new PCustomHumanoidEntityRenderer<> (Meshes.getOrCreate(ResourceLocation.parse(compound.getString("model")), (jsonAssetLoader) -> jsonAssetLoader.loadSkinnedMesh(HumanoidMesh::new)), context, entityType));
-            } else {
-                this.entityRendererCache.put(entityType, new PCustomEntityRenderer(Meshes.getOrCreate(ResourceLocation.parse(compound.getString("model")), (jsonAssetLoader) -> jsonAssetLoader.loadSkinnedMesh(HumanoidMesh::new)), context));
-            }
-        } else {
-            EntityType<?> presetEntityType = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(rendererName));
-
-            if (this.entityRendererProvider.containsKey(presetEntityType)) {
-                PatchedEntityRenderer renderer = this.entityRendererProvider.get(presetEntityType).apply(entityType);
-
-                if (!(this.minecraft.getEntityRenderDispatcher().renderers.get(entityType) instanceof LivingEntityRenderer) && (renderer instanceof PatchedLivingEntityRenderer patchedLivingEntityRenderer)) {
-                    this.entityRendererCache.put(entityType, new PresetRenderer(context, entityType, (LivingEntityRenderer<LivingEntity, EntityModel<LivingEntity>>)context.getEntityRenderDispatcher().renderers.get(presetEntityType), patchedLivingEntityRenderer.getDefaultMesh()));
-                } else {
-                    this.entityRendererCache.put(entityType, this.entityRendererProvider.get(presetEntityType).apply(entityType));
-                }
-            } else {
-                throw new IllegalArgumentException("Datapack Mob Patch Crash: Invalid Renderer type " + rendererName);
-            }
+        var rendererId = Identifier.tryParse(rendererName);
+        var preset = rendererId == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(rendererId).orElse(null);
+        var factory = this.entityRendererProvider.get(preset);
+        if (factory == null) {
+            EpicFight.LOGGER.warn("Unknown renderer preset {} for {}", rendererName, entityType);
+            return;
         }
+        var patched = factory.apply(entityType);
+        var entityRenderers = context.getEntityRenderDispatcher().renderers;
+        if (!(entityRenderers.get(entityType) instanceof LivingEntityRenderer<?, ?, ?>)
+            && patched instanceof PatchedLivingEntityRenderer living
+            && entityRenderers.get(preset) instanceof LivingEntityRenderer<?, ?, ?> base) {
+            patched = new PresetRenderer(context, entityType, base, living.getDefaultMesh());
+        }
+        this.entityRendererCache.put(entityType, patched);
     }
+
+    private record RendererSelection(String name, CompoundTag data) {}
+
 
     public RenderItemBase getItemRenderer(ItemStack itemstack) {
         RenderItemBase renderItem = this.itemRendererMapByInstance.get(itemstack.getItem());
@@ -287,11 +318,6 @@ public class RenderEngine implements IEventBasedEngine {
         return renderer;
     }
 
-    @SuppressWarnings("unchecked")
-    public void renderEntityArmatureModel(LivingEntity livingEntity, LivingEntityPatch<?> entitypatch, EntityRenderer<? extends Entity> renderer, MultiBufferSource buffer, PoseStack matStack, int packedLight, float partialTicks) {
-        this.getEntityRenderer(livingEntity).render(livingEntity, entitypatch, renderer, buffer, matStack, packedLight, partialTicks);
-    }
-
     public PatchedEntityRenderer getEntityRenderer(Entity entity) {
         return this.getEntityRenderer(entity.getType());
     }
@@ -304,8 +330,8 @@ public class RenderEngine implements IEventBasedEngine {
         return this.entityRendererCache.computeIfAbsent(entity.getType(), (key) -> this.entityRendererProvider.containsKey(key) ? this.entityRendererProvider.get(entity.getType()).apply(entity.getType()) : null) != null;
     }
 
-    public Set<ResourceLocation> getRendererEntries() {
-        Set<ResourceLocation> availableRendererEntities = this.entityRendererProvider.keySet().stream().map((entityType) -> EntityType.getKey(entityType)).collect(Collectors.toSet());
+    public Set<Identifier> getRendererEntries() {
+        Set<Identifier> availableRendererEntities = this.entityRendererProvider.keySet().stream().map((entityType) -> EntityType.getKey(entityType)).collect(Collectors.toSet());
         availableRendererEntities.add(EpicFight.identifier("custom"));
 
         return availableRendererEntities;
@@ -329,7 +355,7 @@ public class RenderEngine implements IEventBasedEngine {
 
     public static boolean isLocalPlayerInFirstPerson(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
-        return entity.is(minecraft.player) && minecraft.screen == null && minecraft.options.getCameraType().isFirstPerson();
+        return (entity == minecraft.player) && minecraft.gui.screen() == null && minecraft.options.getCameraType().isFirstPerson();
     }
 
     public void addBossEventOwner(UUID uuid, BossPatch bosspatch) {
@@ -352,7 +378,7 @@ public class RenderEngine implements IEventBasedEngine {
         });
 
         if (!RenderSystem.isOnRenderThread()) {
-            RenderSystem.recordRenderCall(() -> {
+            this.minecraft.execute(() -> {
                 EpicFightRenderTypes.freeUnusedWorldRenderTypes();
             });
         } else {
@@ -363,16 +389,10 @@ public class RenderEngine implements IEventBasedEngine {
     public void clear() {
         EpicFightCameraAPI.getInstance().zoomOut(0);
         this.bossEventOwners.clear();
-
-        if (!RenderSystem.isOnRenderThread()) {
-            RenderSystem.recordRenderCall(() -> {
-                this.resetRenderers();
-                EpicFightRenderTypes.clearWorldRenderTypes();
-            });
-        } else {
-            this.resetRenderers();
+        this.minecraft.execute(() -> {
+            this.clearCustomEntityRenderers();
             EpicFightRenderTypes.clearWorldRenderTypes();
-        }
+        });
     }
 
     public static boolean hitResultEquals(@Nullable HitResult hitResult, HitResult.Type hitType) {
@@ -413,82 +433,86 @@ public class RenderEngine implements IEventBasedEngine {
      * EventHook listeners (ported from NeoForge to Fabric callbacks)
      ******************/
     @SuppressWarnings("unchecked")
-    private void epicfight$renderLivingPre(RenderLivingPreEvent event) {
-        LivingEntity livingentity = event.getEntity();
+    public boolean submitCustomEntityPreset(EntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
+                                            CameraRenderState camera) {
+        var source = EntityRenderSource.get(state);
+        if (source == null || !(this.getEntityRenderer(source.entity()) instanceof PresetRenderer preset)) {
+            return false;
+        }
+        var patch = EpicFightCapabilities.getEntityPatch(source.entity(), LivingEntityPatch.class);
+        return patch != null && patch.overrideRender()
+            && preset.submitPreset(source, (LivingEntityPatch<LivingEntity>) patch, state, pose, collector, camera);
+    }
 
-        if (livingentity.level() == null) {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void epicfight$renderLivingPre(RenderLivingPreEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level() == null) {
             return;
         }
-
-        if (this.hasRendererFor(livingentity)) {
-            LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(livingentity, LivingEntityPatch.class);
-            float originalYRot = 0.0F;
-
-            // Draw the player in inventory
-            if ((event.getPartialTick() == 0.0F || event.getPartialTick() == 1.0F) && entitypatch instanceof LocalPlayerPatch localPlayerPatch) {
-                if (entitypatch.overrideRender()) {
-                    originalYRot = localPlayerPatch.getModelYRot();
-                    localPlayerPatch.setModelYRotInGui(livingentity.getYRot());
-                    event.getPoseStack().translate(0, 0.1D, 0);
-                    boolean compusteShaderSetting = ClientConfig.activateComputeShader;
-
-                    // Disable compute shader
-                    ClientConfig.activateComputeShader = false;
-                    this.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
-                    ClientConfig.activateComputeShader = compusteShaderSetting;
-
-                    event.cancel();
-                    localPlayerPatch.disableModelYRotInGui(originalYRot);
+        LivingEntityPatch<?> entityPatch = EpicFightCapabilities.getEntityPatch(entity, LivingEntityPatch.class);
+        if (entityPatch != null && entityPatch.overrideRender() && this.hasRendererFor(entity)) {
+            PatchedEntityRenderer renderer = this.getEntityRenderer(entity);
+            if (event.isGuiPreview() && entityPatch instanceof LocalPlayerPatch local) {
+                event.getPoseStack().pushPose();
+                try {
+                    event.getPoseStack().translate(0, .1F, 0);
+                    local.withGuiPose(event.getState(), () -> renderer.submitLiving(entity, entityPatch, event, false));
+                } finally {
+                    event.getPoseStack().popPose();
                 }
-
-                return;
-            }
-
-            if (entitypatch != null && entitypatch.overrideRender()) {
-                this.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
-
-                if (this.shouldRenderVanillaModel()) {
+            } else {
+                boolean debugVanilla = this.shouldRenderVanillaModel();
+                renderer.submitLiving(entity, entityPatch, event, debugVanilla);
+                if (debugVanilla) {
                     event.getPoseStack().translate(this.modelInitTimer > 0 ? 10000.0F : 1.5F, 0.0F, 0.0F);
                     --this.modelInitTimer;
-                } else {
-                    event.cancel();
                 }
             }
         }
 
-        if (!this.minecraft.options.hideGui && !EpicFightGameRules.DISABLE_ENTITY_UI.getRuleValue(livingentity.level())) {
-            EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
-                LivingEntityPatch<?> entityPatch = EpicFightCapabilities.getEntityPatch(livingentity, LivingEntityPatch.class);
-
-                for (EntityUI entityIndicator : EntityUI.ENTITY_UI_LIST) {
-                    if (entityIndicator.shouldDraw(livingentity, entityPatch, playerpatch, event.getPartialTick())) {
-                        entityIndicator.draw(livingentity, entityPatch, playerpatch, event.getPoseStack(), event.getBufferSource(), event.getPartialTick());
+        if (event.hasReplacedModel() && !event.isGuiPreview()) {
+            var state = event.getState();
+            var name = new RenderNameTagEvent(entity, state.nameTag != null ? state.nameTag : entity.getDisplayName(),
+                event.getRenderer(), event.getPoseStack(), event.getCollector(), event.getPackedLight(), event.getPartialTick());
+            EpicFightClientEventHooks.Render.RENDER_NAME_TAG.post(name);
+            switch (name.getResult()) {
+                case DENY -> state.nameTag = null;
+                case ALWAYS_RENDER -> {
+                    state.nameTag = name.getContent();
+                    if (state.nameTagAttachment == null) {
+                        state.nameTagAttachment = new Vec3(0, state.boundingBoxHeight + .5, 0);
+                    }
+                }
+                case DEFAULT -> {
+                    if (state.nameTag != null) {
+                        state.nameTag = name.getContent();
+                    }
+                }
+            }
+        }
+        if (!event.isGuiPreview() && !this.minecraft.gui.hud.isHidden() && !EpicFightGameRules.DISABLE_ENTITY_UI.getRuleValue(entity.level())) {
+            EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerPatch -> {
+                for (EntityUI indicator : EntityUI.ENTITY_UI_LIST) {
+                    if (indicator.shouldDraw(entity, entityPatch, playerPatch, event.getPartialTick())) {
+                        indicator.draw(entity, entityPatch, playerPatch, event.getPoseStack(), event.getCollector(), event.getPartialTick());
                     }
                 }
             });
         }
     }
 
-    private boolean noSimplyTooltipsSupport(ItemStack stack) {
-        if (!ModPlatformProvider.get().isModLoaded(MinecraftMod.SIMPLY_TOOLTIPS.getModId())) {
-            return true;
-        }
+    private Predicate<ItemStack> externalSkillTooltip = stack -> false;
 
-        if (stack.isEmpty()) return true;
-
-        String namespace = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-        boolean isVanilla = namespace.equals("minecraft");
-        if (!isVanilla && !TooltipNavigationConfig.applyTooltipsToModItems()) return !ItemThemeRegistry.hasThemeForStack(stack);
-        if (isVanilla && !TooltipNavigationConfig.applyTooltipsToVanillaItems()) return !ItemThemeRegistry.hasThemeForStack(stack);
-
-        return !ItemThemeRegistry.hasThemeForStack(stack);
+    public void setExternalSkillTooltip(Predicate<ItemStack> renderer) {
+        this.externalSkillTooltip = renderer;
     }
 
     private void epicfight$itemTooltip(ItemStack itemStack, Item.TooltipContext tooltipContext, TooltipFlag tooltipFlag, List<Component> tooltipLines) {
-        if (ClientConfig.showEpicFightAttributesInTooltip && this.minecraft.level != null && this.minecraft.level.isClientSide) {
+        if (ClientConfig.showEpicFightAttributesInTooltip && this.minecraft.level != null && this.minecraft.level.isClientSide()) {
             EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
                 EpicFightCapabilities.getItemCapability(itemStack).ifPresent(itemCapability -> {
-                    if (InputManager.isActionPhysicallyActive(EpicFightInputAction.WEAPON_INNATE_SKILL_TOOLTIP) && noSimplyTooltipsSupport(itemStack)) {
+                    if (InputManager.isActionPhysicallyActive(EpicFightInputAction.WEAPON_INNATE_SKILL_TOOLTIP) && !this.externalSkillTooltip.test(itemStack)) {
                         Skill weaponInnateSkill = itemCapability.getInnateSkill(playerpatch, itemStack);
                         if (weaponInnateSkill != null) {
                             tooltipLines.clear();
@@ -499,7 +523,7 @@ public class RenderEngine implements IEventBasedEngine {
                             }
                         }
                     } else {
-                        if (noSimplyTooltipsSupport(itemStack)) {
+                        if (!this.externalSkillTooltip.test(itemStack)) {
                             itemCapability.modifyItemTooltip(itemStack, tooltipLines, playerpatch);
                         } else {
                             itemCapability.modifySimplyTooltip(itemStack, tooltipLines, playerpatch);
@@ -536,7 +560,7 @@ public class RenderEngine implements IEventBasedEngine {
                         }
 
                         Skill weaponInnateSkill = itemCapability.getInnateSkill(playerpatch, itemStack);
-                        if (weaponInnateSkill != null && noSimplyTooltipsSupport(itemStack)) {
+                        if (weaponInnateSkill != null && !this.externalSkillTooltip.test(itemStack)) {
                             tooltipLines.add(Component.translatable("inventory.epicfight.guide_innate_tooltip", yesman.epicfight.client.input.InputUtils.getKey(EpicFightKeyMappings.WEAPON_INNATE_SKILL_TOOLTIP).getDisplayName()).withStyle(ChatFormatting.DARK_GRAY));
                         }
                     }
@@ -545,49 +569,42 @@ public class RenderEngine implements IEventBasedEngine {
         }
     }
 
-    // FPV camera correction is handled in EpicFightCameraAPI.computeCameraAngles() via MixinCamera TAIL inject (ported from ComputeCameraAnglesEvent)
 
-    private void epicfight$renderGuiPre(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
-        Window window = Minecraft.getInstance().getWindow();
-        LocalPlayerPatch playerpatch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
-
-        if (playerpatch != null) {
-            playerpatch.getPlayerSkills().listSkillContainers().filter(skillContainer -> skillContainer.getSkill() != null).forEach(skillContainer -> {
-                skillContainer.getSkill().onScreen(playerpatch, window.getGuiScaledWidth(), window.getGuiScaledHeight());
-            });
-
-            this.overlayManager.renderTick(window.getGuiScaledWidth(), window.getGuiScaledHeight());
-
-            // Battle mode HUD — registered via RegisterGuiLayersEvent.registerAboveAll in NeoForge
-            // On Fabric, HudRenderCallback fires at the equivalent point
-            this.battleModeHUD.renderStaminaBar(guiGraphics, deltaTracker);
-            this.battleModeHUD.renderNormalSkills(guiGraphics, deltaTracker);
-            this.battleModeHUD.renderWeaponInnateSkill(guiGraphics, deltaTracker);
-            this.battleModeHUD.renderChargingBar(guiGraphics, deltaTracker);
-
-            // Shows the epic fight version in beta
-            this.versionNotifier.render(guiGraphics, true);
+    private void epicfight$extractHud(GuiGraphicsExtractor graphics) {
+        DeltaTracker deltaTracker = this.minecraft.getDeltaTracker();
+        LocalPlayerPatch patch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        if (patch == null || patch.getOriginal() != this.minecraft.player) {
+            return;
         }
+
+        if (!this.minecraft.gui.hud.isHidden()) {
+            patch.getPlayerSkills().listSkillContainers().filter(container -> !container.isEmpty()).forEach(container ->
+                container.getSkill().onScreen(patch, graphics.guiWidth(), graphics.guiHeight()));
+            this.battleModeHUD.extract(graphics, deltaTracker, patch);
+            this.versionNotifier.render(graphics, true);
+        }
+
+        this.overlayManager.renderTick(graphics, deltaTracker);
     }
 
-    private static final ResourceLocation YELLOWBAR_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/yellow_background");
-    private static final ResourceLocation YELLOWBAR_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/yellow_progress");
+    private static final Identifier YELLOWBAR_BACKGROUND = Identifier.withDefaultNamespace("boss_bar/yellow_background");
+    private static final Identifier YELLOWBAR_PROGRESS = Identifier.withDefaultNamespace("boss_bar/yellow_progress");
 
-    // Called from MixinBossHealthOverlay.drawBar
-    public void epicfight$bossEventProgress(GuiGraphics guiGraphics, int x, int y, BossEvent bossEvent) {
-        if (bossEvent.getName().getString().equals("Ender Dragon")) {
-            if (this.bossEventOwners.containsKey(bossEvent.getId())) {
-                LivingEntityPatch<?> entitypatch = this.bossEventOwners.get(bossEvent.getId()).cast();
-                float stunShield = entitypatch.getStunShield();
+    public void epicfight$bossEventProgress(GuiGraphicsExtractor graphics, int x, int y, BossEvent bossEvent) {
+        var owner = this.bossEventOwners.get(bossEvent.getId());
+        if (owner == null) {
+            return;
+        }
 
-                if (stunShield > 0) {
-                    float progression = stunShield / entitypatch.getMaxStunShield();
+        LivingEntityPatch<?> patch = owner.cast();
+        if (patch.getOriginal().getType() != EntityTypes.ENDER_DRAGON || patch.getMaxStunShield() <= 0) {
+            return;
+        }
 
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                    guiGraphics.blitSprite(YELLOWBAR_BACKGROUND, 182, 5, 0, 0, x, y + 6, 182, 5);
-                    guiGraphics.blitSprite(YELLOWBAR_PROGRESS, 182, 5, 0, 0, x, y + 6, (int)(182 * progression), 5);
-                }
-            }
+        int filled = Math.round(182 * CombatHudGraphics.progress(patch.getStunShield() / patch.getMaxStunShield()));
+        if (filled > 0) {
+            graphics.blitSprite(GuiPipeline.TEXTURED, YELLOWBAR_BACKGROUND, x, y + 6, 182, 5);
+            graphics.blitSprite(GuiPipeline.TEXTURED, YELLOWBAR_PROGRESS, 182, 5, 0, 0, x, y + 6, filled, 5);
         }
     }
 
@@ -597,79 +614,49 @@ public class RenderEngine implements IEventBasedEngine {
         firstPersonBodyOwner = Objects.requireNonNull(owner, "owner must not be null");
     }
 
-    @SuppressWarnings("unchecked")
     private void epicfight$renderHand(RenderHandEvent event) {
-        LocalPlayerPatch playerpatch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        LocalPlayerPatch patch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        if (patch == null || patch.getOriginal() != event.getPlayer() || !patch.isEpicFightMode()
+            || !ClientConfig.enableAnimatedFirstPersonModel || firstPersonBodyOwner.getAsBoolean()
+            || this.firstPersonRenderer == null) {
+            return;
+        }
+        var hands = event.getHands();
+        var mainHand = this.getItemRenderer(hands.mainHandItem);
+        var offHand = this.getItemRenderer(hands.offHandItem);
+        if ((mainHand != null && mainHand.forceVanillaFirstPerson())
+            || (offHand != null && offHand.forceVanillaFirstPerson())) {
+            return;
+        }
+        if (this.firstPersonRenderer.submit(patch, event)) {
+            event.cancel();
+        }
+    }
 
-        if (playerpatch == null || firstPersonBodyOwner.getAsBoolean()) {
+    private void epicfight$renderEnderDragon(RenderEnderDragonEvent event) {
+        EnderDragon dragon = event.getEntity();
+        if (event.isCanceled() || !this.hasRendererFor(dragon) || !(this.getEntityRenderer(dragon) instanceof PEnderDragonRenderer renderer)) {
             return;
         }
 
-        if (playerpatch.isEpicFightMode() && ClientConfig.enableAnimatedFirstPersonModel) {
-            RenderItemBase mainhandItemSkin = this.getItemRenderer(playerpatch.getOriginal().getMainHandItem());
-            RenderItemBase offhandItemSkin = this.getItemRenderer(playerpatch.getOriginal().getOffhandItem());
-            boolean useEpicFightModel = (mainhandItemSkin == null || !mainhandItemSkin.forceVanillaFirstPerson()) && (offhandItemSkin == null || !offhandItemSkin.forceVanillaFirstPerson());
-
-            if (useEpicFightModel) {
-                if (this.firstPersonRenderer == null) {
-                    return;
-                }
-
-                this.firstPersonRenderer.render(
-                      playerpatch.getOriginal()
-                    , playerpatch
-                    , (LivingEntityRenderer)this.minecraft.getEntityRenderDispatcher().getRenderer(playerpatch.getOriginal())
-                    , event.getBufferSource()
-                    , event.getPoseStack()
-                    , event.getPackedLight()
-                    , event.getPartialTick()
-                );
-
+        EpicFightCapabilities.getUnparameterizedEntityPatch(dragon, EnderDragonPatch.class).ifPresent(patch -> {
+            if (renderer.submit(patch, event)) {
                 event.cancel();
             }
-        }
-    }
-
-    private void epicfight$renderAfterLevel(WorldRenderContext context) {
-        BlockHitResult blockHitResult = RenderEngine.asBlockHitResult(this.minecraft.hitResult);
-
-        if (ClientConfig.mineBlockGuideOption.showBlockHighlight() && blockHitResult != null) {
-            EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
-                if (!playerpatch.canPlayAttackAnimation() && playerpatch.isEpicFightMode()) {
-                    this.fakeBlockRenderer.render(context.camera(), context.matrixStack(), this.minecraft.renderBuffers().bufferSource(), this.minecraft.level, blockHitResult.getBlockPos(), 1.0F, 1.0F, 1.0F, 0.4F);
-                }
-            });
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void epicfight$renderEnderDragon(RenderEnderDragonEvent event) {
-        EnderDragon livingentity = event.getEntity();
-
-        if (this.hasRendererFor(livingentity)) {
-            EpicFightCapabilities.getUnparameterizedEntityPatch(livingentity, EnderDragonPatch.class).ifPresent(enderdragonpatch -> {
-                event.cancel();
-                this.getEntityRenderer(livingentity).render(livingentity, enderdragonpatch, event.getRenderer(), event.getBuffers(), event.getPoseStack(), event.getLight(), event.getPartialRenderTick());
-            });
-        }
-    }
-
-    private void epicfight$renderTickPre(WorldRenderContext context) {
-        EntityUI.HEALTH_BAR.reset();
-    }
-
-    private void epicfight$renderTickPost(WorldRenderContext context) {
-        EntityUI.HEALTH_BAR.remove();
+        });
     }
 
     private void epicfight$clientTick$Pre(Minecraft client) {
         EpicFightCameraAPI.getInstance().preClientTick();
-        EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(this.battleModeHUD::tick);
         this.freeUnusedSources();
     }
 
     private void epicfight$clientTick$Post(Minecraft client) {
         EpicFightCameraAPI.getInstance().postClientTick();
+        var patch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        if (patch != null && patch.getOriginal() == client.player) {
+            this.battleModeHUD.tick(patch);
+        }
     }
 
     private void epicfight$levelTickPost(Minecraft client) {
@@ -680,19 +667,12 @@ public class RenderEngine implements IEventBasedEngine {
         EntityUI.HEALTH_BAR.tick();
     }
 
-    /// Fabric's [WorldRenderEvents#BEFORE_BLOCK_OUTLINE] is the inverse of NeoForge's
-    /// `RenderHighlightEvent.Block`: returning `false` cancels the vanilla outline and `true`
-    /// lets it render, whereas NeoForge cancels by calling `setCanceled(true)`.
-    /// Upstream only hides the outline while the player is about to swing a weapon at the block,
-    /// so every other case must return `true` or the block outline disappears entirely.
-    private boolean epicfight$renderBlockHighlight(WorldRenderContext context) {
-        final boolean[] cancel = {false};
-        EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
-            if (playerpatch.canPlayAttackAnimation()) {
-                cancel[0] = true;
-            }
-        });
-        return !cancel[0];
+    private void epicfight$extractLevel(LevelExtractionContext context) {
+        EntityUI.HEALTH_BAR.reset();
+        var patch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
+        boolean inCombat = patch != null && patch.getOriginal() == this.minecraft.player && patch.isEpicFightMode();
+        MiningBlockGuide.extract(context, inCombat, inCombat && patch.canPlayAttackAnimation(),
+            ClientConfig.mineBlockGuideOption.showBlockHighlight());
     }
 
     /**********************
@@ -705,37 +685,37 @@ public class RenderEngine implements IEventBasedEngine {
     @SuppressWarnings("unchecked")
     private void epicfight$addLayers(EntityRendererProvider.Context context) {
         this.entityRendererProvider.clear();
-        this.entityRendererProvider.put(EntityType.CREEPER, (entityType) -> new PCreeperRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ENDERMAN, (entityType) -> new PEndermanRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ZOMBIE, (entityType) -> new PHumanoidRenderer<>(Meshes.BIPED_OLD_TEX, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ZOMBIE_VILLAGER, (entityType) -> new PZombieVillagerRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ZOMBIFIED_PIGLIN, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.HUSK, (entityType) -> new PHumanoidRenderer<>(Meshes.BIPED_OLD_TEX, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.SKELETON, (entityType) -> new PHumanoidRenderer<>(Meshes.SKELETON, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.WITHER_SKELETON, (entityType) -> new PHumanoidRenderer<>(Meshes.SKELETON, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.STRAY, (entityType) -> new PStrayRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.PLAYER, (entityType) -> new PPlayerRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.SPIDER, (entityType) -> new PSpiderRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.CAVE_SPIDER, (entityType) -> new PSpiderRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.IRON_GOLEM, (entityType) -> new PIronGolemRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.VINDICATOR, (entityType) -> new PVindicatorRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.EVOKER, (entityType) -> new PIllagerRenderer<> (context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.WITCH, (entityType) -> new PWitchRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.DROWNED, (entityType) -> new PDrownedRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.PILLAGER, (entityType) -> new PIllagerRenderer<> (context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.RAVAGER, (entityType) -> new PRavagerRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.VEX, (entityType) -> new PVexRenderer(context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.PIGLIN, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.PIGLIN_BRUTE, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.HOGLIN, (entityType) -> new PHoglinRenderer<> (context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ZOGLIN, (entityType) -> new PHoglinRenderer<> (context, entityType).initLayerLast(context, entityType));
-        this.entityRendererProvider.put(EntityType.ENDER_DRAGON, (entityType) -> new PEnderDragonRenderer());
-        this.entityRendererProvider.put(EntityType.WITHER, (entityType) -> new PWitherRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.CREEPER, (entityType) -> new PCreeperRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ENDERMAN, (entityType) -> new PEndermanRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ZOMBIE, (entityType) -> new PHumanoidRenderer<>(Meshes.BIPED_OLD_TEX, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ZOMBIE_VILLAGER, (entityType) -> new PZombieVillagerRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ZOMBIFIED_PIGLIN, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.HUSK, (entityType) -> new PHumanoidRenderer<>(Meshes.BIPED_OLD_TEX, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.SKELETON, (entityType) -> new PHumanoidRenderer<>(Meshes.SKELETON, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.WITHER_SKELETON, (entityType) -> new PHumanoidRenderer<>(Meshes.SKELETON, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.STRAY, (entityType) -> new PStrayRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.PLAYER, (entityType) -> new PPlayerRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.SPIDER, (entityType) -> new PSpiderRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.CAVE_SPIDER, (entityType) -> new PSpiderRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.IRON_GOLEM, (entityType) -> new PIronGolemRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.VINDICATOR, (entityType) -> new PVindicatorRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.EVOKER, (entityType) -> new PIllagerRenderer<> (context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.WITCH, (entityType) -> new PWitchRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.DROWNED, (entityType) -> new PDrownedRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.PILLAGER, (entityType) -> new PIllagerRenderer<> (context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.RAVAGER, (entityType) -> new PRavagerRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.VEX, (entityType) -> new PVexRenderer(context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.PIGLIN, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.PIGLIN_BRUTE, (entityType) -> new PHumanoidRenderer<>(Meshes.PIGLIN, context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.HOGLIN, (entityType) -> new PHoglinRenderer<> (context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ZOGLIN, (entityType) -> new PHoglinRenderer<> (context, entityType).initLayerLast(context, entityType));
+        this.entityRendererProvider.put(EntityTypes.ENDER_DRAGON, (entityType) -> new PEnderDragonRenderer());
+        this.entityRendererProvider.put(EntityTypes.WITHER, (entityType) -> new PWitherRenderer(context, entityType).initLayerLast(context, entityType));
         this.entityRendererProvider.put(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), (entityType) -> new PWitherSkeletonMinionRenderer(context, entityType).initLayerLast(context, entityType));
         this.entityRendererProvider.put(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), (entityType) -> new WitherGhostCloneRenderer());
 
-        this.firstPersonRenderer = new FirstPersonRenderer(context, EntityType.PLAYER);
-        this.basicHumanoidRenderer = new PHumanoidRenderer<>(Meshes.BIPED, context, EntityType.PLAYER);
+        this.firstPersonRenderer = new FirstPersonRenderer(context, EntityTypes.PLAYER);
+        this.basicHumanoidRenderer = new PHumanoidRenderer<>(Meshes.BIPED, context, EntityTypes.PLAYER);
 
         EpicFightClientEventHooks.Registry.ADD_PATCHED_ENTITY.post(new RegisterPatchedRenderersEvent.AddEntity(this.entityRendererProvider, context));
 
@@ -758,18 +738,12 @@ public class RenderEngine implements IEventBasedEngine {
         // Level tick post (entity health bar tick) — same END_CLIENT_TICK, guarded by level check
         ClientTickEvents.END_CLIENT_TICK.register(this::epicfight$levelTickPost);
 
-        // Render frame events (health bar reset/remove)
-        WorldRenderEvents.START.register(this::epicfight$renderTickPre);
-        WorldRenderEvents.LAST.register(this::epicfight$renderTickPost);
-
-        // After entities — fake block renderer (mining guide)
-        WorldRenderEvents.AFTER_ENTITIES.register(this::epicfight$renderAfterLevel);
-
-        // Block highlight — cancel when player can attack
-        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hitResult) -> this.epicfight$renderBlockHighlight(context));
+        LevelExtractionEvents.END_EXTRACTION.register(this::epicfight$extractLevel);
+        LevelRenderEvents.COLLECT_SUBMITS.register(MiningBlockGuide::submit);
+        LevelRenderEvents.END_MAIN.register(context -> EntityUI.HEALTH_BAR.remove());
 
         // HUD render — battle HUD, skill icons, version notifier
-        HudRenderCallback.EVENT.register(this::epicfight$renderGuiPre);
+        HudElementRegistry.addLast(EpicFight.identifier("combat_hud"), this::epicfight$extractHud);
 
         // Item tooltip — weapon stats / innate skill tooltip
         ItemTooltipCallback.EVENT.register(this::epicfight$itemTooltip);
@@ -777,19 +751,24 @@ public class RenderEngine implements IEventBasedEngine {
 
     @Override
     public void modEventBus(Object modEventBus) {
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
-            if (!this.renderersInitialized) {
-                this.renderersInitialized = true;
-                WearableItemLayer.clearModels();
-                SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(ClothSimulatable::invalid);
-                for (ClothSimulatable simOwner : SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS) {
-                    simOwner.getClothSimulator().getAllRunningObjects().forEach((entry) -> {
-                        simOwner.getClothSimulator().restart(entry.getKey());
-                    });
-                }
-                this.epicfight$addLayers(context);
-            }
-        });
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) ->
+            this.pendingContext = context);
+    }
+
+    public void completeRendererReload() {
+        if (this.pendingContext == null) {
+            return;
+        }
+        this.rendererContext = this.pendingContext;
+        this.pendingContext = null;
+        WearableItemLayer.clearModels();
+        SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(ClothSimulatable::invalid);
+        for (ClothSimulatable owner : SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS) {
+            owner.getClothSimulator().getAllRunningObjects().forEach(entry ->
+                owner.getClothSimulator().restart(entry.getKey()));
+        }
+        this.epicfight$addLayers(this.rendererContext);
+        this.rendererSelections.forEach(this::applyCustomEntityRenderer);
     }
 
     /**

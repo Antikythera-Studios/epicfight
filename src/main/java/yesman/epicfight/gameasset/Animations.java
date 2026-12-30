@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.ints.IntIntPair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -18,13 +17,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.DragonFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -523,7 +521,10 @@ public class Animations {
 
         BIPED_DIG = builder.nextAccessor("biped/living/dig", (accessor) ->
             new SelectiveAnimation(
-                (entitypatch) -> entitypatch.getOriginal().swingingArm == InteractionHand.OFF_HAND ? 1 : 0,
+                (entitypatch) -> {
+                    var swing = entitypatch.getOriginal().getCurrentSwing();
+                    return swing != null && swing.hand() == InteractionHand.OFF_HAND ? 1 : 0;
+                },
                 accessor,
                 new DirectStaticAnimation(0.1F, true, EpicFight.identifier("biped/living/dig_mainhand"), Armatures.BIPED),
                 new DirectStaticAnimation(0.1F, true, EpicFight.identifier("biped/living/dig_offhand"), Armatures.BIPED)
@@ -582,7 +583,7 @@ public class Animations {
                         if (livingMotion == LivingMotions.SWIM || livingMotion == LivingMotions.FLY || livingMotion == LivingMotions.CREATIVE_FLY) {
                             rawPose = self.getRawPose(3.3333F);
                         } else {
-                            float xRot = Mth.clamp((entitypatch.getOriginal().getXRot() + 90.0F) * 0.0166666666666667F, 0.0F, 3.0F);
+                            float xRot = Math.clamp((entitypatch.getOriginal().getXRot() + 90.0F) * 0.0166666666666667F, 0.0F, 3.0F);
                             rawPose = self.getRawPose(xRot);
                             float f = 90.0F;
                             float ratio = (f - Math.abs(entitypatch.getOriginal().getXRot())) / f;
@@ -807,7 +808,7 @@ public class Animations {
                         return;
                     }
 
-                    float xRot = Mth.clamp(entitypatch.getOriginal().getXRot(), -60.0F, 50.0F);
+                    float xRot = Math.clamp(entitypatch.getOriginal().getXRot(), -60.0F, 50.0F);
                     JointTransform head = pose.orElseEmpty("Head");
                     MathUtils.mulQuaternion(QuaternionUtils.XP.rotationDegrees(xRot), head.rotation(), head.rotation());
                 })
@@ -1524,7 +1525,7 @@ public class Animations {
                         }
 
                         DragonFireball dragonfireball = new DragonFireball(original.level(), original, new Vec3(dx, dy, dz));
-                        dragonfireball.moveTo(d6, d7, d8, 0.0F, 0.0F);
+                        dragonfireball.snapTo(d6, d7, d8, 0.0F, 0.0F);
                         original.level().addFreshEntity(dragonfireball);
                     }, Side.SERVER))
                 );
@@ -1853,7 +1854,8 @@ public class Animations {
                         }
                     }, Side.SERVER),
                     InTimeEvent.create(0.9F, (entitypatch, animation, params) -> {
-                        if (entitypatch instanceof WitherPatch witherpatch) {
+                        if (entitypatch instanceof WitherPatch witherpatch
+                            && witherpatch.getOriginal().level() instanceof ServerLevel level) {
                             WitherBoss witherboss = witherpatch.getOriginal();
                             MixinWitherBossAccessor witherBossAccessor = witherpatch.getOriginalAsMixinAccessor();
                             witherboss.level().playLocalSound(witherboss.getX(), witherboss.getY(), witherboss.getZ(), EpicFightSounds.LASER_BLAST.get(), SoundSource.HOSTILE, 1.0F, 1.0F, false);
@@ -1871,6 +1873,9 @@ public class Animations {
                     InTimeEvent.create(0.9F, (entitypatch, animation, params) -> {
                         if (entitypatch instanceof WitherPatch witherpatch) {
                             WitherBoss witherboss = witherpatch.getOriginal();
+                            if (!(witherboss.level() instanceof ServerLevel level)) {
+                                return;
+                            }
                             MixinWitherBossAccessor witherBossAccessor = witherpatch.getOriginalAsMixinAccessor();
                             List<Entity> hurted = Lists.newArrayList();
 
@@ -1885,7 +1890,7 @@ public class Animations {
                                     Vec3 direction = laserDestination.subtract(x, y, z);
                                     Vec3 start = new Vec3(x, y, z);
                                     Vec3 destination = start.add(direction.normalize().scale(200.0D));
-                                    BlockHitResult hitResult = witherboss.level().clip(new ClipContext(start, destination, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                                    BlockHitResult hitResult = level.clip(new ClipContext(start, destination, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
                                     Vec3 hitLocation = hitResult.getLocation();
                                     double xLength = hitLocation.x - x;
                                     double yLength = hitLocation.y - y;
@@ -1903,12 +1908,11 @@ public class Animations {
                                     hitEntities.forEach((entity) -> {
                                         if (!hurted.contains(entity)) {
                                             hurted.add(entity);
-                                            entity.hurt(damagesource, 12.0F);
+                                            entity.hurtServer(level, damagesource, 12.0F);
                                         }
                                     });
 
-                                    Level.ExplosionInteraction explosion$blockinteraction = witherboss.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.NONE;
-                                    witherboss.level().explode(witherboss, hitLocation.x, hitLocation.y, hitLocation.z, 0.0F, false, explosion$blockinteraction);
+                                    level.explode(witherboss, hitLocation.x, hitLocation.y, hitLocation.z, 0.0F, false, Level.ExplosionInteraction.MOB);
                                 }
                             }
                         }
@@ -2323,7 +2327,7 @@ public class Animations {
         public static final AnimationEvent.E3<Vec3f, Joint, Float> FRACTURE_METEOR_STRIKE = (entitypatch, animation, params) -> {
             if (entitypatch instanceof PlayerPatch<?> playerpatch) {
                 playerpatch.getSkillContainerFor(EpicFightSkills.METEOR_SLAM.get()).ifPresent(skill -> {
-                    double slamRadius = Math.log(MeteorSlamSkill.getFallDistance(skill) * entitypatch.getOriginal().getAttributeValue(EpicFightAttributes.IMPACT));
+                    double slamRadius = Math.log(MeteorSlamSkill.getFallDistance(skill) * entitypatch.getOriginal().getAttributeValue(EpicFightAttributes.IMPACT.asHolder()));
                     FRACTURE_GROUND_SIMPLE.fire(entitypatch, animation, AnimationParameters.of(params.first(), params.second(), Double.valueOf(slamRadius), params.third()));
                 });
             }
@@ -2354,14 +2358,17 @@ public class Animations {
                 while (count < i && count < list.size()) {
                     Entity e = list.get(count++);
                     BlockPos blockpos = e.blockPosition();
-                    LightningBolt lightningbolt = EntityType.LIGHTNING_BOLT.create(level);
+                    LightningBolt lightningbolt = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+                    if (lightningbolt == null) {
+                        continue;
+                    }
                     // Suppresses vanilla thunderHit and spawnFire outright, so NeoForge's
                     // extra setDamage(0.0F) here has no vanilla equivalent and is not needed.
                     lightningbolt.setVisualOnly(true);
-                    lightningbolt.moveTo(Vec3.atBottomCenterOf(blockpos));
+                    lightningbolt.snapTo(Vec3.atBottomCenterOf(blockpos));
                     lightningbolt.setCause(entitypatch instanceof ServerPlayerPatch serverPlayerPatch ? serverPlayerPatch.getOriginal() : null);
 
-                    DamageSource dmgSource = new DamageSource(e.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.LIGHTNING_BOLT), entitypatch.getOriginal());
+                    DamageSource dmgSource = new DamageSource(level.damageSources().lightningBolt().typeHolder(), original);
                     EpicFightDamageSource damageSource = attackAnimation.getEpicFightDamageSource(dmgSource, entitypatch, e, phase).setUsedItem(entitypatch.getOriginal().getItemInHand(InteractionHand.MAIN_HAND));
                     e.hurt(damageSource, total);
                     e.thunderHit(level, lightningbolt);
@@ -2370,8 +2377,8 @@ public class Animations {
                 }
 
                 if (count > 0) {
-                    if (level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE) && level.random.nextFloat() < 0.08F && level.getThunderLevel(1.0F) < 1.0F) {
-                        level.setWeatherParameters(0, Mth.randomBetweenInclusive(level.random, 12000, 180000), true, true);
+                    if (level.getGameRules().get(GameRules.ADVANCE_WEATHER) && original.getRandom().nextFloat() < 0.08F && level.getThunderLevel(1.0F) < 1.0F) {
+                        level.getServer().setWeatherParameters(0, Mth.randomBetweenInclusive(original.getRandom(), 12000, 180000), true, true);
                     }
 
                     original.playSound(SoundEvents.TRIDENT_THUNDER.value(), 5.0F, 1.0F);
@@ -2547,7 +2554,7 @@ public class Animations {
 
         public static final AnimationEvent.E0 PLAY_STEPPING_SOUND = (entitypatch, animation, params) -> {
             BlockState state = entitypatch.getLevel().getBlockState(entitypatch.getOriginal().getOnPos());
-            entitypatch.playSound(BlockStateExtension.of(state).epicfight$getSoundType(entitypatch.getLevel(), entitypatch.getOriginal().blockPosition(), entitypatch.getOriginal()).getHitSound(), 0, 0);
+            BlockStateExtension.of(state).epicfight$getSoundType(entitypatch.getLevel(), entitypatch.getOriginal().blockPosition(), entitypatch.getOriginal()).hitSound().ifPresent(sound -> entitypatch.playSound(sound.value(), 0, 0));
         };
 
         public static final AnimationEvent.E0 TELEPORT_ATTACK_SERVER = (entitypatch, self, param) -> {
@@ -2619,7 +2626,7 @@ public class Animations {
                 JointTransform head = pose.orElseEmpty("Head");
                 double d2 = (vec3d1.x * vec3d.x + vec3d1.z * vec3d.z) / (Math.sqrt(d0) * Math.sqrt(d1));
                 double d3 = vec3d1.x * vec3d.z - vec3d1.z * vec3d.x;
-                float zRot = Mth.clamp((float)(Math.signum(d3) * Math.acos(d2)), -1.0F, 1.0F);
+                float zRot = Math.clamp((float)(Math.signum(d3) * Math.acos(d2)), -1.0F, 1.0F);
 
                 root.frontResult(JointTransform.rotation(QuaternionUtils.ZP.rotation(zRot)), OpenMatrix4f::mulAsOriginInverse);
 
@@ -2647,7 +2654,7 @@ public class Animations {
 
         public static final AnimationProperty.PoseModifier MAP_ARMS_CORRECTION = (self, pose, entitypatch, elapsedTime, partialTicks) -> {
             float xRot = 50.0F - (entitypatch.getOriginal().xRotO + (entitypatch.getOriginal().getXRot() - entitypatch.getOriginal().xRotO) * partialTicks);
-            xRot = Mth.clamp(xRot, 0.0F, 50.0F);
+            xRot = Math.clamp(xRot, 0.0F, 50.0F);
 
             JointTransform shoulderL = pose.orElseEmpty("Shoulder_L");
             JointTransform shoulderR = pose.orElseEmpty("Shoulder_R");

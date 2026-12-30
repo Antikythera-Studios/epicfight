@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "#": {
-      "item": "minecraft:stick"
-    },
-    "X": {
-      "item": "minecraft:golden_sword"
-    }
+    "#": "minecraft:stick",
+    "X": "minecraft:golden_sword"
   },
   "pattern": [
     "  X",
@@ -15,7 +11,6 @@
     "#  "
   ],
   "result": {
-    "count": 1,
     "id": "epicfight:golden_spear"
   }
 }

@@ -18,21 +18,19 @@ public class EntityAttributeModificationEvent {
     private static final Map<EntityType<?>, Map<Holder<Attribute>, Double>> PENDING_MODIFICATIONS = new HashMap<>();
 
     public void add(EntityType<? extends LivingEntity> entityType, Holder<Attribute> attribute, double value) {
-        // Unwrap DeferredHolderShim to its underlying Holder.Reference so that equals()/hashCode()
-        // match the Holder.Reference keys used by vanilla AttributeSupplier.instances.
-        Holder<Attribute> resolved = attribute;
-        if (attribute instanceof DeferredHolderShim<?, ?> shim) {
-            @SuppressWarnings("unchecked")
-            Holder<Attribute> unwrapped = (Holder<Attribute>) shim.asHolder();
-            if (unwrapped != null) {
-                resolved = unwrapped;
-            }
-        }
-        PENDING_MODIFICATIONS.computeIfAbsent(entityType, k -> new HashMap<>()).put(resolved, value);
+        PENDING_MODIFICATIONS.computeIfAbsent(entityType, key -> new HashMap<>()).put(attribute, value);
     }
 
     public void add(EntityType<? extends LivingEntity> entityType, Holder<Attribute> attribute) {
         add(entityType, attribute, attribute.value().getDefaultValue());
+    }
+
+    public void add(EntityType<? extends LivingEntity> entityType, DeferredHolderShim<Attribute, ?> attribute) {
+        add(entityType, attribute.asHolder());
+    }
+
+    public void add(EntityType<? extends LivingEntity> entityType, DeferredHolderShim<Attribute, ?> attribute, double value) {
+        add(entityType, attribute.asHolder(), value);
     }
 
     /// Returns all pending modifications. Called by MixinDefaultAttributes to inject attributes

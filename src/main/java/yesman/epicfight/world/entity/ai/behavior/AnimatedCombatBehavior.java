@@ -10,7 +10,6 @@ import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.world.capabilities.entitypatch.MobPatch;
@@ -62,10 +61,7 @@ public class AnimatedCombatBehavior<T extends MobPatch<?>> extends Behavior<Mob>
 	}
 	
 	private boolean isHoldingRangeWeapon(Mob mob) {
-		return mob.isHolding((stack) -> {
-			Item item = stack.getItem();
-			return item instanceof ProjectileWeaponItem && mob.canFireProjectileWeapon((ProjectileWeaponItem) item);
-		});
+		return mob.isHolding(stack -> stack.getItem() instanceof ProjectileWeaponItem && mob.canUseNonMeleeWeapon(stack));
 	}
 	
 	protected boolean isValidTarget(LivingEntity attackTarget) {

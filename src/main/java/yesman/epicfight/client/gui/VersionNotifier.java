@@ -3,7 +3,7 @@ import yesman.epicfight.EpicFight;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.fabricmc.loader.api.FabricLoader;
 import yesman.epicfight.generated.LangKeys;
@@ -23,7 +23,7 @@ public class VersionNotifier {
         this.count = 0;
     }
 
-    public void render(GuiGraphics guiGraphics, boolean inWorld) {
+    public void render(GuiGraphicsExtractor guiGraphics, boolean inWorld) {
         if (!this.visible) {
             return;
         }
@@ -40,11 +40,11 @@ public class VersionNotifier {
             String l1 = Component.translatable(LangKeys.GUI_MESSAGE_VERSION_NOTIFIER_TEST_VERSION_WARNING_LINE1).getString();
             String l2 = Component.translatable(LangKeys.GUI_MESSAGE_VERSION_NOTIFIER_TEST_VERSION_WARNING_LINE2, FabricLoader.getInstance().getModContainer(EpicFight.MODID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("0.0.0.0")).getString();
 
-            guiGraphics.drawString(this.minecraft.font, l1, (width - this.minecraft.font.width(l1) - 2), 8, 16777215);
-            guiGraphics.drawString(this.minecraft.font, l2, (width - this.minecraft.font.width(l2) - 2), 20, 16777215);
+            guiGraphics.text(this.minecraft.font, l1, (width - this.minecraft.font.width(l1) - 2), 8, 0xFFFFFFFF);
+            guiGraphics.text(this.minecraft.font, l2, (width - this.minecraft.font.width(l2) - 2), 20, 0xFFFFFFFF);
         } else {
             String l1 = Component.translatable(LangKeys.GUI_MESSAGE_VERSION_NOTIFIER, FabricLoader.getInstance().getModContainer(EpicFight.MODID).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("0.0.0.0")).getString();
-            guiGraphics.drawString(this.minecraft.font, l1, (width - this.minecraft.font.width(l1) - 2), 8, 16777215);
+            guiGraphics.text(this.minecraft.font, l1, (width - this.minecraft.font.width(l1) - 2), 8, 0xFFFFFFFF);
         }
     }
 }

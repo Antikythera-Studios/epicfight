@@ -91,11 +91,11 @@ public abstract class HurtableEntityPatch<T extends LivingEntity> extends Entity
 	}
 	
 	public void setDefaultStunReduction(EquipmentSlot equipmentslot, ItemStack from, ItemStack to) {
-		List<AttributeModifier> modifiersToAdd = CapabilityItem.getAttributeModifiersAsWeapon(EpicFightAttributes.STUN_ARMOR, equipmentslot, to, null);
-		List<AttributeModifier> modifiersToRemove = CapabilityItem.getAttributeModifiersAsWeapon(EpicFightAttributes.STUN_ARMOR, equipmentslot, from, null);
+		List<AttributeModifier> modifiersToAdd = CapabilityItem.getAttributeModifiersAsWeapon(EpicFightAttributes.STUN_ARMOR.asHolder(), equipmentslot, to, null);
+		List<AttributeModifier> modifiersToRemove = CapabilityItem.getAttributeModifiersAsWeapon(EpicFightAttributes.STUN_ARMOR.asHolder(), equipmentslot, from, null);
 		
-		AttributeInstance tempAttr = new AttributeInstance(EpicFightAttributes.STUN_ARMOR, (i)->{});
-		tempAttr.replaceFrom(this.original.getAttribute(EpicFightAttributes.STUN_ARMOR));
+		AttributeInstance tempAttr = new AttributeInstance(EpicFightAttributes.STUN_ARMOR.asHolder(), (i)->{});
+		tempAttr.replaceFrom(this.original.getAttribute(EpicFightAttributes.STUN_ARMOR.asHolder()));
 		
 		for (AttributeModifier modifier : modifiersToAdd) {
 			if (!tempAttr.hasModifier(modifier.id())) {
@@ -109,13 +109,16 @@ public abstract class HurtableEntityPatch<T extends LivingEntity> extends Entity
 			}
 		}
 		
-		float stunArmor = (float)tempAttr.getValue();
-		this.stunReductionDecreases = stunArmor < this.getStunArmor();
-		this.stunTimeReductionDefault = stunArmor / (stunArmor + 7.5F);
+		this.updateStunReductionDefault(this.getStunArmor(), (float)tempAttr.getValue());
 	}
+
+    protected void updateStunReductionDefault(float previousArmor, float currentArmor) {
+        this.stunReductionDecreases = currentArmor < previousArmor;
+        this.stunTimeReductionDefault = currentArmor / (currentArmor + 7.5F);
+    }
 	
 	public float getStunArmor() {
-		AttributeInstance stunArmor = this.original.getAttribute(EpicFightAttributes.STUN_ARMOR);
+		AttributeInstance stunArmor = this.original.getAttribute(EpicFightAttributes.STUN_ARMOR.asHolder());
 		return (float)(stunArmor == null ? 0.0F : stunArmor.getValue());
 	}
 	
@@ -140,8 +143,8 @@ public abstract class HurtableEntityPatch<T extends LivingEntity> extends Entity
 		power *= 1.0D - this.original.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
 		
 		if (power > 0.0D) {
-			this.original.hurtMarked = true;
-			this.original.hasImpulse = true;
+			this.original.syncVelocity = true;
+			this.original.needsSync = true;
 			Vec3 vec3 = this.original.getDeltaMovement();
 			Vec3 vec31 = (new Vec3(d1, 0.0D, d0)).normalize().scale(power);
 			this.original.setDeltaMovement(vec3.x / 2.0D - vec31.x, this.original.onGround() ? Math.min(0.4D, vec3.y / 2.0D) : vec3.y, vec3.z / 2.0D - vec31.z);

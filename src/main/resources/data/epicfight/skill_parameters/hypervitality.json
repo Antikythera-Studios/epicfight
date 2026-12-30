@@ -9,7 +9,7 @@
 			"amount": 2.0
 		},
 		{
-			"attribute": "minecraft:generic.max_health",
+			"attribute": "minecraft:max_health",
 			"id": "epicfight:hypervitality_modifier",
 			"operation": "add_value",
 			"amount": 4.0

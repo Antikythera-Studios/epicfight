@@ -1,6 +1,6 @@
 package yesman.epicfight.api.ex_cap.modules.core.data;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.registry.deferred.holders.DeferredPreset;
 import yesman.epicfight.world.capabilities.item.WeaponCapability;
 
@@ -11,4 +11,4 @@ import yesman.epicfight.world.capabilities.item.WeaponCapability;
  * @deprecated Use {@link DeferredPreset}, which provides the same deferred registry access.
  */
 @Deprecated(forRemoval = true)
-public record BuilderEntry(ResourceLocation id, WeaponCapability.Builder template) { }
+public record BuilderEntry(Identifier id, WeaponCapability.Builder template) { }

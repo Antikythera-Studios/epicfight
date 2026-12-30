@@ -9,7 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -139,23 +139,23 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             if (customLivingMotion != null)
                 currentCompositeMotion = customLivingMotion;
             else if (this.original.isUsingItem()) {
-                    UseAnim useAnim = this.original.getUseItem().getUseAnimation();
-                if (useAnim == UseAnim.BLOCK)
+                    ItemUseAnimation useAnim = this.original.getUseItem().getUseAnimation();
+                if (useAnim == ItemUseAnimation.BLOCK)
                     currentCompositeMotion = LivingMotions.BLOCK_SHIELD;
-                else if (useAnim == UseAnim.CROSSBOW)
+                else if (useAnim == ItemUseAnimation.CROSSBOW)
                     currentCompositeMotion = LivingMotions.RELOAD;
-                else if (useAnim == UseAnim.DRINK)
+                else if (useAnim == ItemUseAnimation.DRINK)
                     currentCompositeMotion = LivingMotions.DRINK;
-                else if (useAnim == UseAnim.EAT)
+                else if (useAnim == ItemUseAnimation.EAT)
                     currentCompositeMotion = LivingMotions.EAT;
-                else if (useAnim == UseAnim.SPYGLASS)
+                else if (useAnim == ItemUseAnimation.SPYGLASS)
                     currentCompositeMotion = LivingMotions.SPECTATE;
                 else
                     currentCompositeMotion = currentLivingMotion;
             } else {
                 if (this.getClientAnimator().getCompositeLayer(Layer.Priority.MIDDLE).animationPlayer.getRealAnimation().get().isReboundAnimation())
                     currentCompositeMotion = LivingMotions.SHOT;
-                else if (this.original.swinging && this.original.getSleepingPos().isEmpty())
+                else if (this.original.isSwinging() && this.original.getSleepingPos().isEmpty())
                     currentCompositeMotion = LivingMotions.DIGGING;
                 else
                     currentCompositeMotion = currentLivingMotion;
@@ -170,9 +170,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
     @Override
     public void preTickClient() {
-        this.xCloakO2 = this.original.xCloakO;
-        this.yCloakO2 = this.original.yCloakO;
-        this.zCloakO2 = this.original.zCloakO;
+        this.xCloakO2 = this.original.avatarState().getInterpolatedCloakX(0);
+        this.yCloakO2 = this.original.avatarState().getInterpolatedCloakY(0);
+        this.zCloakO2 = this.original.avatarState().getInterpolatedCloakZ(0);
 
         super.preTickClient();
 
@@ -180,8 +180,8 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             this.original.yBodyRot = this.original.yHeadRot;
         }
 
-        Item currentMain = this.original.getInventory().getSelected().getItem();
-        Item currentOff = this.original.getInventory().offhand.getFirst().getItem();
+        Item currentMain = this.original.getMainHandItem().getItem();
+        Item currentOff = this.original.getOffhandItem().getItem();
         boolean isMainHandChanged = this.prevHeldItem != currentMain;
         boolean isOffHandChanged = this.prevHeldItemOffHand != currentOff;
 
@@ -241,9 +241,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     @Override
     public void postTickClient() {
         this.modelYRotO2 = this.modelYRotO;
-        this.xPosO2 = (float)this.original.xOld;
-        this.yPosO2 = (float)this.original.yOld;
-        this.zPosO2 = (float)this.original.zOld;
+        this.xPosO2 = this.original.xOld;
+        this.yPosO2 = this.original.yOld;
+        this.zPosO2 = this.original.zOld;
     }
 
     protected boolean isMoving() {
@@ -276,7 +276,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             }
             case ADRENALINE_ACTIVATED -> {
                 if (this.original.isLocalPlayer()) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(EpicFightSounds.ADRENALINE.get(), 1.0F, 1.0F));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(EpicFightSounds.ADRENALINE.get()), 1.0F, 1.0F));
                 } else {
                     this.original.playSound(EpicFightSounds.ADRENALINE.get());
                 }
@@ -318,17 +318,33 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
         return false;
     }
 
+    // Inventory poses use the preview camera, independently of the player's last world frame.
+    private net.minecraft.client.renderer.entity.state.LivingEntityRenderState guiPose;
+
+    public void withGuiPose(net.minecraft.client.renderer.entity.state.LivingEntityRenderState state, Runnable submit) {
+        var previous = this.guiPose;
+        this.guiPose = state;
+        try {
+            submit.run();
+        } finally {
+            this.guiPose = previous;
+        }
+    }
+
     @Override
     public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
         if (pose.hasTransform("Head") && this.armature.hasJoint("Head")) {
             if (animation.doesHeadRotFollowEntityHead()) {
-                float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
+                float headRelativeRot = this.guiPose != null ? -this.guiPose.yRot :
+                    Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
+                float pitch = this.guiPose != null ? this.guiPose.xRot :
+                    Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot());
 
                 OpenMatrix4f headTransform = this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"));
                 OpenMatrix4f toOriginalRotation = headTransform.removeScale().removeTranslation().invert();
                 Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);
                 Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, null);
-                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot()), xAxis);
+                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-pitch, xAxis);
                 pose.orElseEmpty("Head").frontResult(JointTransform.fromMatrix(headRotation), OpenMatrix4f::mul);
             }
         }
@@ -336,6 +352,11 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
     @Override
     public OpenMatrix4f getModelMatrix(float partialTick) {
+        if (this.guiPose != null) {
+            float yaw = this.guiPose.bodyRot;
+            return MathUtils.getModelMatrixIntegral(0, 0, 0, 0, 0, 0, 0, 0, yaw, yaw, partialTick,
+                PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+        }
         if (this.original.isAutoSpinAttack()) {
             OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
             float yRot = MathUtils.lerpBetween(this.original.yRotO, this.original.getYRot(), partialTick);
@@ -350,19 +371,19 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
         } else if (this.original.isFallFlying()) {
             OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
             float f1 = (float)this.original.getFallFlyingTicks() + partialTick;
-            float f2 = Mth.clamp(f1 * f1 / 100.0F, 0.0F, 1.0F);
+            float f2 = Math.clamp(f1 * f1 / 100.0F, 0.0F, 1.0F);
 
             mat.rotateDeg(-Mth.rotLerp(partialTick, this.original.yBodyRotO, this.original.yBodyRot), Vec3f.Y_AXIS).rotateDeg(f2 * (-this.original.getXRot()), Vec3f.X_AXIS);
 
             Vec3 vec3d = this.original.getViewVector(partialTick);
-            Vec3 vec3d1 = this.original.getDeltaMovementLerped(partialTick);
+            Vec3 vec3d1 = this.original.avatarState().deltaMovementOnPreviousTick().lerp(this.original.getDeltaMovement(), partialTick);
             double d0 = vec3d1.horizontalDistanceSqr();
             double d1 = vec3d.horizontalDistanceSqr();
 
             if (d0 > 0.0D && d1 > 0.0D) {
                 double d2 = (vec3d1.x * vec3d.x + vec3d1.z * vec3d.z) / (Math.sqrt(d0) * Math.sqrt(d1));
                 double d3 = vec3d1.x * vec3d.z - vec3d1.z * vec3d.x;
-                mat.rotate((float)-((Math.signum(d3) * Math.acos(d2))), Vec3f.Z_AXIS);
+                mat.rotate((float)-((Math.signum(d3) * Math.acos(Math.clamp(d2, -1.0, 1.0)))), Vec3f.Z_AXIS);
             }
 
             return mat;
@@ -460,17 +481,17 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     @Override
     public Vec3 getAccurateCloakLocation(float partialFrame) {
         if (partialFrame < 0.0F) {
-            partialFrame = 1.0F - partialFrame;
+            partialFrame = 1.0F + partialFrame;
 
-            double x = Mth.lerp((double)partialFrame, this.xCloakO2, this.original.xCloakO) - Mth.lerp((double)partialFrame, this.xPosO2, this.original.xo);
-            double y = Mth.lerp((double)partialFrame, this.yCloakO2, this.original.yCloakO) - Mth.lerp((double)partialFrame, this.yPosO2, this.original.yo);
-            double z = Mth.lerp((double)partialFrame, this.zCloakO2, this.original.zCloakO) - Mth.lerp((double)partialFrame, this.zPosO2, this.original.zo);
+            double x = Mth.lerp((double)partialFrame, this.xCloakO2, this.original.avatarState().getInterpolatedCloakX(0)) - Mth.lerp((double)partialFrame, this.xPosO2, this.original.xo);
+            double y = Mth.lerp((double)partialFrame, this.yCloakO2, this.original.avatarState().getInterpolatedCloakY(0)) - Mth.lerp((double)partialFrame, this.yPosO2, this.original.yo);
+            double z = Mth.lerp((double)partialFrame, this.zCloakO2, this.original.avatarState().getInterpolatedCloakZ(0)) - Mth.lerp((double)partialFrame, this.zPosO2, this.original.zo);
 
             return new Vec3(x, y, z);
         } else {
-            double x = Mth.lerp((double)partialFrame, this.original.xCloakO, this.original.xCloak) - Mth.lerp((double)partialFrame, this.original.xo, this.original.getX());
-            double y = Mth.lerp((double)partialFrame, this.original.yCloakO, this.original.yCloak) - Mth.lerp((double)partialFrame, this.original.yo, this.original.getY());
-            double z = Mth.lerp((double)partialFrame, this.original.zCloakO, this.original.zCloak) - Mth.lerp((double)partialFrame, this.original.zo, this.original.getZ());
+            double x = Mth.lerp((double)partialFrame, this.original.avatarState().getInterpolatedCloakX(0), this.original.avatarState().getInterpolatedCloakX(1)) - Mth.lerp((double)partialFrame, this.original.xo, this.original.getX());
+            double y = Mth.lerp((double)partialFrame, this.original.avatarState().getInterpolatedCloakY(0), this.original.avatarState().getInterpolatedCloakY(1)) - Mth.lerp((double)partialFrame, this.original.yo, this.original.getY());
+            double z = Mth.lerp((double)partialFrame, this.original.avatarState().getInterpolatedCloakZ(0), this.original.avatarState().getInterpolatedCloakZ(1)) - Mth.lerp((double)partialFrame, this.original.zo, this.original.getZ());
 
             return new Vec3(x, y, z);
         }

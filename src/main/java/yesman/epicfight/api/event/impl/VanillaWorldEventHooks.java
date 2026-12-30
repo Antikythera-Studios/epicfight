@@ -2,11 +2,15 @@ package yesman.epicfight.api.event.impl;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.data.reloader.MobPatchReloadListener;
 import yesman.epicfight.api.data.reloader.SkillReloadListener;
+import yesman.epicfight.api.ex_cap.listeners.ConditionalReloadListener;
+import yesman.epicfight.api.ex_cap.listeners.MovesetReloadListener;
 import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.server.SPChangeGamerule;
 import yesman.epicfight.network.server.SPDatapackSync;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
@@ -30,12 +34,12 @@ public final class VanillaWorldEventHooks {
         EpicFightNetworkManager.PayloadBundleBuilder payloadBundleBuilder = EpicFightNetworkManager.PayloadBundleBuilder.create();
 
         EpicFightGameRules.GAME_RULES.values().stream().filter(ConfigurableGameRule::shouldSync).forEach(gamerule -> {
-            payloadBundleBuilder.and(gamerule.getSyncPacket(player));
+            payloadBundleBuilder.and(new SPChangeGamerule(gamerule.syncValue(player.level())));
         });
 
         payloadBundleBuilder.send((first, others) -> EpicFightNetworkManager.sendToPlayer(first, player, others));
 
-        if (!player.getServer().isSingleplayerOwner(player.getGameProfile())) {
+        if (!player.level().getServer().isSingleplayerOwner(new NameAndId(player.getGameProfile()))) {
             sendLevelData(player);
         } else {
             EpicFightCapabilities.getUnparameterizedEntityPatch(player, ServerPlayerPatch.class).ifPresent(serverplayerpatch -> {
@@ -52,7 +56,11 @@ public final class VanillaWorldEventHooks {
 
     /// Called when datapacks are reloaded for all players.
     public static void onDatapackSyncAll(MinecraftServer server) {
-        server.getPlayerList().getPlayers().forEach(VanillaWorldEventHooks::sendLevelData);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            sendLevelData(player);
+            EpicFightCapabilities.getUnparameterizedEntityPatch(player, ServerPlayerPatch.class)
+                .ifPresent(ServerPlayerPatch::refreshEquipmentProfiles);
+        }
     }
 
     /// Sends all EpicFight datapack data to a player.
@@ -72,7 +80,7 @@ public final class VanillaWorldEventHooks {
             EpicFightNetworkManager.sendToPlayer(skillParamsPacket, player);
         });
 
-        SPDatapackSync animationPacket = new SPDatapackSync(player.getServer().isResourcePackRequired() ? SPDatapackSync.PacketType.MANDATORY_RESOURCE_PACK_ANIMATION : SPDatapackSync.PacketType.RESOURCE_PACK_ANIMATION);
+        SPDatapackSync animationPacket = new SPDatapackSync(player.level().getServer().isResourcePackRequired() ? SPDatapackSync.PacketType.MANDATORY_RESOURCE_PACK_ANIMATION : SPDatapackSync.PacketType.RESOURCE_PACK_ANIMATION);
         SPDatapackSync armorPacket = new SPDatapackSync(SPDatapackSync.PacketType.ARMOR);
         SPDatapackSync weaponPacket = new SPDatapackSync(SPDatapackSync.PacketType.WEAPON);
         SPDatapackSync mobCapabilityPacket = new SPDatapackSync(SPDatapackSync.PacketType.MOB);
@@ -89,6 +97,8 @@ public final class VanillaWorldEventHooks {
         MobPatchReloadListener.getDataStream().forEach(mobCapabilityPacket::addTag);
         WeaponTypeReloadListener.getWeaponTypeDataStream().forEach(weaponTypePacket::addTag);
         ItemKeywordReloadListener.getCompounds().forEach(itemKeywordPacket::addTag);
+        ConditionalReloadListener.getDataStream().forEach(conditionalPacket::addTag);
+        MovesetReloadListener.getDataStream().forEach(movesetPacket::addTag);
 
         EpicFightNetworkManager.PayloadBundleBuilder
             .beginWith(animationPacket)
@@ -97,10 +107,10 @@ public final class VanillaWorldEventHooks {
             .and(conditionalPacket)
             .and(movesetPacket)
             .and(weaponTypePacket)
+            .and(itemKeywordPacket)
             .and(armorPacket)
             .and(weaponPacket)
             .and(mobCapabilityPacket)
-            .and(itemKeywordPacket)
             .send((first, others) -> EpicFightNetworkManager.sendToPlayer(first, player, others));
     }
 

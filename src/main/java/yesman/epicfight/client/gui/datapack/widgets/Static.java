@@ -4,11 +4,12 @@ import net.minecraft.client.Minecraft;
 import javax.annotation.Nullable;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.fabricmc.api.EnvType;
 
@@ -48,9 +49,11 @@ public class Static extends AbstractWidget implements ResizableComponent {
 	}
 	
 	@Override
-	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+	public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+	    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+	    float partialTicks = guiGraphics.partialTicks();
 		String correctedString = this._getMessage() == null ? "" : this.font.plainSubstrByWidth(this._getMessage().getString(), this._getWidth());
-		guiGraphics.drawString(this.font, correctedString, this._getX(), this._getY() + this.height / 2 - this.font.lineHeight / 2, this.fontColor, false);
+		guiGraphics.text(this.font, correctedString, this._getX(), this._getY() + this.height / 2 - this.font.lineHeight / 2, this.fontColor, false);
 	}
 	
 	@Override
@@ -63,21 +66,21 @@ public class Static extends AbstractWidget implements ResizableComponent {
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int action) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		return false;
 	}
 	
 	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int action) {
+	public boolean mouseReleased(MouseButtonEvent event) {
 		return false;
 	}
 	
-	public boolean mouseDragged(double mouseX, double mouseY, int action, double p_93648_, double p_93649_) {
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		return false;
 	}
 	
 	public void setColor(int r, int g, int b) {
-		this.fontColor = 0xFF000000 | r << 24 | g << 16 | b << 8;
+		this.fontColor = 0xFF000000 | r << 16 | g << 8 | b;
 	}
 	
 	/*******************************************************************
@@ -190,8 +193,4 @@ public class Static extends AbstractWidget implements ResizableComponent {
 		return this.getMessage();
 	}
 
-	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.render(guiGraphics, mouseX, mouseY, partialTicks);
-	}
 }

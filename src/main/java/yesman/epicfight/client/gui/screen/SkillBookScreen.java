@@ -1,20 +1,19 @@
 package yesman.epicfight.client.gui.screen;
 
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -27,11 +26,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 import org.jetbrains.annotations.NotNull;
-import org.joml.Matrix4f;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.event.types.registry.RegisterAttributeIconEvent;
 import yesman.epicfight.api.client.event.types.registry.RegisterWeaponCategoryIconEvent;
-import yesman.epicfight.client.gui.datapack.widgets.Static;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.network.EpicFightNetworkManager;
@@ -54,13 +51,13 @@ import static yesman.epicfight.generated.LangKeys.*;
 public class SkillBookScreen extends Screen {
     private static final Map<WeaponCategory, ItemStack> WEAPON_CATEGORY_ICONS = new HashMap<> ();
     private static final Map<Holder<Attribute>, TextureInfo> ATTRIBUTE_ICONS = new HashMap<> ();
-    private static final ResourceLocation SKILLBOOK_BACKGROUND = EpicFight.identifier("textures/gui/screen/skillbook.png");
+    private static final Identifier SKILLBOOK_BACKGROUND = EpicFight.identifier("textures/gui/screen/skillbook.png");
 
     public static final TextureInfo HEALTH_TEXTURE_INFO = new TextureInfo(SKILLBOOK_BACKGROUND, 22, 205, 10, 10);
     public static final TextureInfo STAMINA_TEXTURE_INFO = new TextureInfo(SKILLBOOK_BACKGROUND, 32, 205, 10, 10);
     public static final TextureInfo COOLDOWN_TEXTURE_INFO = new TextureInfo(SKILLBOOK_BACKGROUND, 42, 205, 10, 10);
 
-    public static void registerIconItems() {
+    private static void registerIconItems() {
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.NOT_WEAPON, new ItemStack(Items.AIR));
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.AXE, new ItemStack(Items.IRON_AXE));
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.FIST, new ItemStack(EpicFightItems.GLOVE.get()));
@@ -79,9 +76,9 @@ public class SkillBookScreen extends Screen {
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.BOW, new ItemStack(Items.BOW));
 
         ATTRIBUTE_ICONS.put(Attributes.MAX_HEALTH, new TextureInfo(SKILLBOOK_BACKGROUND, 22, 195, 10, 10));
-        ATTRIBUTE_ICONS.put(EpicFightAttributes.MAX_STAMINA, new TextureInfo(SKILLBOOK_BACKGROUND, 42, 195, 10, 10));
+        ATTRIBUTE_ICONS.put(EpicFightAttributes.MAX_STAMINA.asHolder(), new TextureInfo(SKILLBOOK_BACKGROUND, 42, 195, 10, 10));
         ATTRIBUTE_ICONS.put(Attributes.ATTACK_DAMAGE, new TextureInfo(SKILLBOOK_BACKGROUND, 52, 195, 10, 10));
-        ATTRIBUTE_ICONS.put(EpicFightAttributes.STAMINA_REGEN, new TextureInfo(SKILLBOOK_BACKGROUND, 62, 195, 10, 10));
+        ATTRIBUTE_ICONS.put(EpicFightAttributes.STAMINA_REGEN.asHolder(), new TextureInfo(SKILLBOOK_BACKGROUND, 62, 195, 10, 10));
         ATTRIBUTE_ICONS.put(Attributes.ATTACK_SPEED, new TextureInfo(SKILLBOOK_BACKGROUND, 72, 195, 10, 10));
 
         RegisterWeaponCategoryIconEvent weaponCategoryIconRegisterEvent = new RegisterWeaponCategoryIconEvent(WEAPON_CATEGORY_ICONS);
@@ -101,10 +98,9 @@ public class SkillBookScreen extends Screen {
     protected final AttributeIconList consumptionList;
     protected final AttributeIconList providingAttributesList;
     protected final InteractionHand hand;
-    /// -1 = unset. If [init] throws or never runs, render() must not divide by
-    /// a zero scale (that produces an infinite ortho projection → invisible GUI
-    /// with only the background blur visible).
-    private double customScale = -1.0D;
+    private float bookScale = 1.0F;
+    private int bookWidth;
+    private int bookHeight;
     private Button learnButton;
 
     public Button getLearnButton() {
@@ -119,9 +115,7 @@ public class SkillBookScreen extends Screen {
 
     public SkillBookScreen(Player opener, @NotNull Skill skill, @Nullable InteractionHand hand, @Nullable Screen parentScreen) {
         super(Component.empty());
-
-        this.minecraft = Minecraft.getInstance();
-        this.font = Minecraft.getInstance().font;
+        if (WEAPON_CATEGORY_ICONS.isEmpty()) registerIconItems();
 
         this.opener = opener;
         this.playerpatch = EpicFightCapabilities.getEntityPatch(this.opener, LocalPlayerPatch.class);
@@ -141,7 +135,7 @@ public class SkillBookScreen extends Screen {
         }
 
         if (!this.skill.getCustomConsumptionTooltips(this.consumptionList)) {
-            this.consumptionList.children().clear();
+            this.consumptionList.resetEntries();
 
             switch (this.skill.getResourceType()) {
                 case WEAPON_CHARGE -> {
@@ -201,15 +195,13 @@ public class SkillBookScreen extends Screen {
             }
         }
 
-        Window window = Minecraft.getInstance().getWindow();
-
-        if (window.getGuiScaledHeight() < 270 && window.getGuiScale() > 1.0F) {
-            this.customScale = window.getGuiScale() - 1.0F;
-            this.width = (int)(window.getWidth() / this.customScale);
-            this.height = (int)(window.getHeight() / this.customScale);
-        } else {
-            this.customScale = window.getGuiScale();
-        }
+        Window window = this.minecraft.getWindow();
+        float preferredScale = window.getGuiScale() > 1 && this.height < 270
+            ? (window.getGuiScale() - 1.0F) / window.getGuiScale() : 1.0F;
+        this.bookScale = Math.min(preferredScale, Math.min(this.width / 384.0F, this.height / 279.0F));
+        this.bookScale = Math.max(this.bookScale, 1.0F / 384.0F);
+        this.bookWidth = Math.round(this.width / this.bookScale);
+        this.bookHeight = Math.round(this.height / this.bookScale);
 
         String buttonMessage;
 
@@ -231,11 +223,11 @@ public class SkillBookScreen extends Screen {
                         this.acquireSkillTo(skillContainers.iterator().next());
                     } else {
                         SlotSelectScreen slotSelectScreen = new SlotSelectScreen(skillContainers, this);
-                        this.minecraft.setScreen(slotSelectScreen);
+                        this.minecraft.gui.setScreen(slotSelectScreen);
                     }
                 }
             )
-            .bounds(this.width / 2 + 54, this.height / 2 + 90, 67, 21);
+            .bounds(this.bookWidth / 2 + 54, this.bookHeight / 2 + 90, 67, 21);
 
         this.learnButton = new LearnButton(buttonBuilder);
         this.learnButton.setTooltip(Tooltip.create(tooltip, null));
@@ -245,22 +237,19 @@ public class SkillBookScreen extends Screen {
         }
 
         if (this.hand == null) {
-            this.learnButton.visible = false;
+            this.learnButton.setVisible(false);
         }
 
-        this.availableWeaponCategoryList.setX(this.width / 2 + 21);
-        this.availableWeaponCategoryList.setY(this.height / 2 + 50);
+        this.availableWeaponCategoryList.setX(this.bookWidth / 2 + 21);
+        this.availableWeaponCategoryList.setY(this.bookHeight / 2 + 50);
 
-        this.skillTooltipList.updateSizeAndPosition(210, (this.height + (this.availableWeaponCategoryList.availableCategories.isEmpty() ? 150 : 80)) / 2 - (this.height / 2 - 100), this.height / 2 - 100);
-        this.skillTooltipList.setX(this.width / 2 - 40);
+        this.skillTooltipList.updateSizeAndPosition(210, (this.bookHeight + (this.availableWeaponCategoryList.availableCategories.isEmpty() ? 150 : 80)) / 2 - (this.bookHeight / 2 - 100), this.bookWidth / 2 - 40, this.bookHeight / 2 - 100);
 
-        int consumptionEndPos = this.height / 2 + 20 + (20 * Math.min(2, this.consumptionList.children().size()));
+        int consumptionEndPos = this.bookHeight / 2 + 20 + (20 * Math.min(2, this.consumptionList.children().size()));
 
-        this.consumptionList.updateSizeAndPosition(140, consumptionEndPos - this.height / 2 + 20, this.height / 2 + 20);
-        this.consumptionList.setX(this.width / 2 - 160);
+        this.consumptionList.updateSizeAndPosition(140, consumptionEndPos - this.bookHeight / 2 + 20, this.bookWidth / 2 - 160, this.bookHeight / 2 + 20);
 
-        this.providingAttributesList.updateSizeAndPosition(140, 60, consumptionEndPos);
-        this.providingAttributesList.setX(this.width / 2 - 160);
+        this.providingAttributesList.updateSizeAndPosition(140, 60, this.bookWidth / 2 - 160, consumptionEndPos);
 
         this.addRenderableWidget(learnButton);
         this.addRenderableWidget(this.skillTooltipList);
@@ -277,9 +266,9 @@ public class SkillBookScreen extends Screen {
 
     protected void acquireSkillTo(SkillContainer skillContainer) {
         skillContainer.setSkill(this.skill);
-        this.minecraft.setScreen(null);
+        this.minecraft.gui.setScreen(null);
         this.playerpatch.getPlayerSkills().addLearnedSkill(this.skill);
-        int i = this.hand == InteractionHand.MAIN_HAND ? this.opener.getInventory().selected : 40;
+        int i = this.hand == InteractionHand.MAIN_HAND ? this.opener.getInventory().getSelectedSlot() : 40;
         EpicFightNetworkManager.sendToServer(new CPChangeSkill(skillContainer.getSlot(), this.skill.holder(), i));
     }
 
@@ -290,100 +279,72 @@ public class SkillBookScreen extends Screen {
     @Override
     public void onClose() {
         if (this.parentScreen != null) {
-            this.minecraft.setScreen(this.parentScreen);
+            this.minecraft.gui.setScreen(this.parentScreen);
         } else {
             super.onClose();
         }
     }
 
-    private double mouseScale() {
-        Window window = Minecraft.getInstance().getWindow();
-        return window.getGuiScale() / (this.customScale > 0.0D ? this.customScale : window.getGuiScale());
+    private MouseButtonEvent bookMouse(MouseButtonEvent event) {
+        return new MouseButtonEvent(event.x() / this.bookScale, event.y() / this.bookScale, event.buttonInfo());
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        double scale = this.mouseScale();
-        return super.mouseClicked((int)(x * scale), (int)(y * scale), button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return super.mouseClicked(this.bookMouse(event), doubleClick);
     }
 
     @Override
-    public boolean mouseReleased(double x, double y, int button) {
-        double scale = this.mouseScale();
-        return super.mouseReleased((int)(x * scale), (int)(y * scale), button);
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return super.mouseReleased(this.bookMouse(event));
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-        double scale = this.mouseScale();
-        return super.mouseDragged((int)(mouseX * scale), (int)(mouseY * scale), button, dx * scale, dy * scale);
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return super.mouseDragged(this.bookMouse(event), dx / this.bookScale, dy / this.bookScale);
     }
 
     @Override
-    public boolean mouseScrolled(double pMouseX, double pMouseY, double xScroll, double yScroll) {
-        double scale = this.mouseScale();
-        return super.mouseScrolled((int)(pMouseX * scale), (int)(pMouseY * scale), xScroll, yScroll);
+    public boolean mouseScrolled(double mouseX, double mouseY, double xScroll, double yScroll) {
+        return super.mouseScrolled(mouseX / this.bookScale, mouseY / this.bookScale, xScroll, yScroll);
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        this.render(guiGraphics, mouseX, mouseY, partialTicks, false);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        this.extractBook(graphics, mouseX, mouseY, partialTick);
     }
 
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, boolean asBackground) {
-        Window window = Minecraft.getInstance().getWindow();
-        double originalScale = window.getGuiScale();
-        double effectiveScale = this.customScale > 0.0D ? this.customScale : originalScale;
-
-        // The background draws under the screen's original projection so the
-        // blur covers the real window before the book projection takes over.
-        if (!asBackground) {
-            this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (originalScale == effectiveScale) {
-            guiGraphics.pose().pushPose();
-            this.renderBookContents(guiGraphics, mouseX, mouseY, partialTick);
-            guiGraphics.pose().popPose();
-            return;
-        }
-
-        // Flush batches queued under the original projection before swapping it.
-        guiGraphics.flush();
-
-        Matrix4f originalProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        VertexSorting originalSorting = RenderSystem.getVertexSorting();
-
-        // Window#getGuiScale feeds widget scissor conversions, so it must mirror
-        // the book scale while the scaled projection is active.
-        window.setGuiScale(effectiveScale);
-        RenderSystem.setProjectionMatrix(SkillBookScreenProjection.forScale(originalProjection, originalScale, effectiveScale), originalSorting);
-
-        int scaledMouseX = (int)(mouseX * (originalScale / effectiveScale));
-        int scaledMouseY = (int)(mouseY * (originalScale / effectiveScale));
-
-        guiGraphics.pose().pushPose();
+    void extractBook(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        var pose = graphics.pose();
+        pose.pushMatrix();
         try {
-            this.renderBookContents(guiGraphics, scaledMouseX, scaledMouseY, partialTick);
-        } finally {
+            pose.scale(this.bookScale);
+            // Widget extraction now takes its pointer directly from the graphics context.
+            var pointer = (yesman.epicfight.mixin.client.GuiGraphicsExtractorAccessor) graphics;
+            int oldX = pointer.epicfight$rawMouseX(), oldY = pointer.epicfight$rawMouseY();
+            int x = (int) Math.floor(mouseX / this.bookScale);
+            int y = (int) Math.floor(mouseY / this.bookScale);
             try {
-                guiGraphics.pose().popPose();
-                // Flush while the book projection is still active.
-                guiGraphics.flush();
+                pointer.epicfight$setMouseX(x);
+                pointer.epicfight$setMouseY(y);
+                this.renderBookContents(graphics, x, y, partialTick);
             } finally {
-                window.setGuiScale(originalScale);
-                RenderSystem.setProjectionMatrix(originalProjection, originalSorting);
+                pointer.epicfight$setMouseX(oldX);
+                pointer.epicfight$setMouseY(oldY);
             }
+        } finally {
+            pose.popMatrix();
         }
     }
 
-    private void renderBookContents(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        int posX = (this.width - 284) / 2;
-        int posY = (this.height - 165) / 2;
+    private void renderBookContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        int posX = (this.bookWidth - 284) / 2;
+        int posY = (this.bookHeight - 165) / 2;
 
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-
-        guiGraphics.blit(SKILLBOOK_BACKGROUND, this.width / 2 - 192, this.height / 2 - 140, 384, 279, 0, 0, 256, 186, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, SKILLBOOK_BACKGROUND,
+            this.bookWidth / 2 - 192, this.bookHeight / 2 - 140, 0, 0, 384, 279, 256, 186, 256, 256);
 
         int iconStartX = 106;
         int iconStartY = 211;
@@ -400,34 +361,36 @@ public class SkillBookScreen extends Screen {
             iconStartX += 45;
         }
 
-        // skill category icon left
-        guiGraphics.blit(SKILLBOOK_BACKGROUND, this.width / 2 - 160, this.height / 2 - 73, 12, 12, iconStartX, iconStartY, 9, 9, 256, 256);
+        int iconY = this.bookHeight / 2 - 73;
+        guiGraphics.blit(GuiPipeline.TEXTURED, SKILLBOOK_BACKGROUND,
+            this.bookWidth / 2 - 160, iconY, iconStartX, iconStartY, 12, 12, 9, 9, 256, 256);
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(this.width / 2 - 16, this.height / 2 - 73, 0.0D);
-        guiGraphics.pose().scale(-1.0F, 1.0F, 1.0F);
-        RenderSystem.disableCull();
-        // skill category icon right
-        guiGraphics.blit(SKILLBOOK_BACKGROUND, 0, 0, 12, 12, iconStartX, iconStartY, 9, 9, 256, 256);
-        RenderSystem.enableCull();
-        guiGraphics.pose().popPose();
+        var pose = guiGraphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(this.bookWidth / 2 - 16, iconY);
+            pose.scale(-1.0F, 1.0F);
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILLBOOK_BACKGROUND,
+                0, 0, iconStartX, iconStartY, 12, 12, 9, 9, 256, 256);
+        } finally {
+            pose.popMatrix();
+        }
 
-        RenderSystem.enableBlend();
-        guiGraphics.blit(this.skill.getSkillTexture(), this.width / 2 - 122, this.height / 2 - 99, 68, 68, 0, 0, 128, 128, 128, 128);
-        RenderSystem.disableBlend();
+        guiGraphics.blit(GuiPipeline.TEXTURED, this.skill.getSkillTexture(),
+            this.bookWidth / 2 - 122, this.bookHeight / 2 - 99, 0, 0, 68, 68, 128, 128, 128, 128);
 
         String translationName = this.skill.getTranslationKey();
         String skillName = Component.translatable(translationName).getString();
         int width = this.font.width(skillName);
-        guiGraphics.drawString(this.font, skillName, posX + 56 - width / 2, posY + 75, 0, false);
+        guiGraphics.text(this.font, skillName, posX + 56 - width / 2, posY + 75, 0xFF000000, false);
 
         String skillCategory = String.format("(%s)", this.skill.getCategory().getTranslationKey().getString());
         width = this.font.width(skillCategory);
 
-        guiGraphics.drawString(this.font, skillCategory, posX + 56 - width / 2, posY + 90, 0, false);
+        guiGraphics.text(this.font, skillCategory, posX + 56 - width / 2, posY + 90, 0xFF000000, false);
 
         for (Renderable renderable : this.renderables) {
-            renderable.render(guiGraphics, mouseX, mouseY, partialTick);
+            renderable.extractRenderState(guiGraphics);
         }
     }
 
@@ -435,15 +398,20 @@ public class SkillBookScreen extends Screen {
         public SkillTooltipList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
             super(minecraft, width, height, y, itemHeight);
 
-            this.setRenderHeader(false, 0);
         }
 
         @Override
-        protected void renderListBackground(@NotNull GuiGraphics guiGraphics) {
+        protected void enableScissor(GuiGraphicsExtractor graphics) {
+            // The book uses a scaled coordinate space. Clip after applying its pose.
+            graphics.enableScissor(getX(), getY(), getRight(), getBottom());
         }
 
         @Override
-        protected void renderListSeparators(@NotNull GuiGraphics guiGraphics) {
+        protected void extractListBackground(@NotNull GuiGraphicsExtractor guiGraphics) {
+        }
+
+        @Override
+        protected void extractListSeparators(@NotNull GuiGraphicsExtractor guiGraphics) {
         }
 
         public void add(FormattedCharSequence tooltip) {
@@ -451,7 +419,7 @@ public class SkillBookScreen extends Screen {
         }
 
         @Override
-        protected int getScrollbarPosition() {
+        protected int scrollBarX() {
             return this.getRight() - 6;
         }
 
@@ -463,8 +431,10 @@ public class SkillBookScreen extends Screen {
             }
 
             @Override
-            public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
-                guiGraphics.drawString(SkillBookScreen.this.font, this.tooltip, left + 59, top, 0, false);
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isMouseOver) {
+                int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+                float partialTicks = guiGraphics.partialTicks();
+                guiGraphics.text(SkillBookScreen.this.font, this.tooltip, this.getX() + 59, this.getY(), 0xFF000000, false);
             }
 
             @Override
@@ -494,7 +464,9 @@ public class SkillBookScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTicks = guiGraphics.partialTicks();
             if (this.availableCategories.isEmpty()) {
                 return;
             }
@@ -503,7 +475,7 @@ public class SkillBookScreen extends Screen {
             int y = this.getY() + 13;
             boolean updatedTooltip = false;
 
-            guiGraphics.blit(SKILLBOOK_BACKGROUND, SkillBookScreen.this.width / 2 + 20, SkillBookScreen.this.height / 2 + 60, 130, 22, 0, 223, 104, 17, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, SKILLBOOK_BACKGROUND, SkillBookScreen.this.bookWidth / 2 + 20, SkillBookScreen.this.bookHeight / 2 + 60, 0, 223, 130, 22, 104, 17, 256, 256);
 
             int displayedCount = 0;
 
@@ -515,7 +487,7 @@ public class SkillBookScreen extends Screen {
                 WeaponCategory category = this.availableCategories.get(i);
 
                 if (WEAPON_CATEGORY_ICONS.containsKey(category)) {
-                    guiGraphics.renderItem(WEAPON_CATEGORY_ICONS.get(category), (int)x, y);
+                    guiGraphics.item(WEAPON_CATEGORY_ICONS.get(category), (int)x, y);
                 }
 
                 if (mouseX >= x && mouseX <= x + ICON_LENGTH && mouseY >= y && mouseY <= y + ICON_LENGTH) {
@@ -531,23 +503,29 @@ public class SkillBookScreen extends Screen {
                 this.setTooltip(null);
             }
 
-            if (this.availableCategories.size() > 5) {
-                int x1 = SkillBookScreen.this.width / 2 + 20;
-                int y1 = SkillBookScreen.this.height / 2 + 83;
+            if (this.size > 6) {
+                int x1 = SkillBookScreen.this.bookWidth / 2 + 20;
+                int y1 = SkillBookScreen.this.bookHeight / 2 + 83;
                 int scrollSize = (int)(130 * (6.0D / this.size));
-                int scrollStart = this.startIdx * (130 - scrollSize) + 1;
+                int scrollStart = this.startIdx * (130 - scrollSize) / (this.size - 6) + 1;
 
                 guiGraphics.fill(x1, y1, x1 + 130, y1 + 4, 0xFFE3D6B6);
                 guiGraphics.fill(x1 + scrollStart, y1 + 1, x1 + scrollStart + scrollSize - 2, y1 + 3, 0xFFC2B79C);
             }
 
-            guiGraphics.drawString(SkillBookScreen.this.font, this.getMessage(), this.getX(), this.getY(), 0, false);
+            guiGraphics.text(SkillBookScreen.this.font, this.getMessage(), this.getX(), this.getY(), 0xFF000000, false);
+        }
+
+        @Override
+        protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            super.extractTooltipForNextRenderPass(graphics);
         }
 
         @Override
         public boolean mouseScrolled(double x, double y, double xScroll, double yScroll) {
             if (this.isMouseOver(x, y) && this.size > 6) {
-                this.startIdx = Mth.clamp((int)(this.startIdx - yScroll), 0, this.size - 6);
+                this.startIdx = Math.clamp((int)(this.startIdx - yScroll), 0, this.size - 6);
                 return true;
             }
 
@@ -560,18 +538,25 @@ public class SkillBookScreen extends Screen {
     }
 
     public class AttributeIconList extends ContainerObjectSelectionList<AttributeIconList.ProvidingAttributeEntry> {
+        private void resetEntries() { this.clearEntries(); }
+
         public AttributeIconList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
             super(minecraft, width, height, y, itemHeight);
 
-            this.setRenderHeader(false, 0);
         }
 
         @Override
-        protected void renderListBackground(@NotNull GuiGraphics guiGraphics) {
+        protected void enableScissor(GuiGraphicsExtractor graphics) {
+            // The book uses a scaled coordinate space. Clip after applying its pose.
+            graphics.enableScissor(getX(), getY(), getRight(), getBottom());
         }
 
         @Override
-        protected void renderListSeparators(@NotNull GuiGraphics guiGraphics) {
+        protected void extractListBackground(@NotNull GuiGraphicsExtractor guiGraphics) {
+        }
+
+        @Override
+        protected void extractListSeparators(@NotNull GuiGraphicsExtractor guiGraphics) {
         }
 
         public void add(Holder<Attribute> attribute, AttributeModifier ability, TextureInfo textureInfo) {
@@ -583,7 +568,7 @@ public class SkillBookScreen extends Screen {
         }
 
         @Override
-        protected int getScrollbarPosition() {
+        protected int scrollBarX() {
             return this.getRight() - 6;
         }
 
@@ -612,28 +597,26 @@ public class SkillBookScreen extends Screen {
 
                 this.icons.add(new AttributeIcon(0, 0, 12, 12, attribute, textureInfo));
 
-                Static abilityString = new Static(SkillBookScreen.this, 0, 140, 0, 15, null, null, Component.literal(operator + amountString + " " + Component.translatable(attribute.value().getDescriptionId()).getString()));
-                abilityString.setColor(0, 0, 0);
-
-                this.icons.add(abilityString);
+                var label = Component.literal(operator + amountString + " ")
+                    .append(Component.translatable(attribute.value().getDescriptionId()));
+                this.icons.add(new BookLabel(label));
             }
 
             private ProvidingAttributeEntry(Component customTooltip, Component customDescription, TextureInfo textureInfo) {
                 this.icons.add(new AttributeIcon(0, 0, 12, 12, customTooltip, textureInfo));
 
-                Static abilityString = new Static(SkillBookScreen.this, 0, 140, 0, 15, null, null, customDescription);
-                abilityString.setColor(0, 0, 0);
-
-                this.icons.add(abilityString);
+                this.icons.add(new BookLabel(customDescription));
             }
 
             @Override
-            public void render(@NotNull GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
-                int widgetLeft = left;
+            public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, boolean isMouseOver) {
+                int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+                float partialTicks = guiGraphics.partialTicks();
+                int widgetLeft = this.getX();
 
                 for (AbstractWidget widget : this.icons) {
-                    widget.setPosition(widgetLeft, top);
-                    widget.render(guiGraphics, mouseX, mouseY, partialTicks);
+                    widget.setPosition(widgetLeft, this.getY());
+                    widget.extractRenderState(guiGraphics);
 
                     widgetLeft += widget.getWidth() + 4;
                 }
@@ -651,7 +634,26 @@ public class SkillBookScreen extends Screen {
         }
     }
 
-    private static class AttributeIcon extends AbstractWidget {
+    private final class BookLabel extends AbstractWidget {
+        private BookLabel(Component label) {
+            super(0, 0, 140, 15, label);
+            this.active = false;
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            String label = font.plainSubstrByWidth(this.getMessage().getString(), this.getWidth());
+            graphics.text(font, label, this.getX(), this.getY() + (this.height - font.lineHeight) / 2,
+                0xFF000000, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {}
+    }
+
+    private class AttributeIcon extends AbstractWidget {
         private final TextureInfo textureInfo;
 
         public AttributeIcon(int x, int y, int width, int height, Holder<Attribute> attribute, TextureInfo textureInfo) {
@@ -665,15 +667,23 @@ public class SkillBookScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTicks = guiGraphics.partialTicks();
             if (this.textureInfo != null) {
-                guiGraphics.blit(this.textureInfo.resourceLocation, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.textureInfo.u, this.textureInfo.v, this.textureInfo.width, this.textureInfo.height, 256, 256);
+                guiGraphics.blit(GuiPipeline.TEXTURED, this.textureInfo.resourceLocation, this.getX(), this.getY(), this.textureInfo.u, this.textureInfo.v, this.getWidth(), this.getHeight(), this.textureInfo.width, this.textureInfo.height, 256, 256);
             }
 
-            if (this.isHovered()) {
-                this.setTooltip(this.getMessage() == null ? null : Tooltip.create(this.getMessage()));
-            } else {
-                this.setTooltip(null);
+
+        }
+
+        @Override
+        protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            int screenX = Math.round(mouseX * bookScale);
+            int screenY = Math.round(mouseY * bookScale);
+            if (this.getRectangle().containsPoint(mouseX, mouseY) && graphics.containsPointInScissor(screenX, screenY)) {
+                graphics.setTooltipForNextFrame(this.getMessage(), screenX, screenY);
             }
         }
 
@@ -682,10 +692,10 @@ public class SkillBookScreen extends Screen {
         }
     }
 
-    public record TextureInfo(ResourceLocation resourceLocation, int u, int v, int width, int height) {
+    public record TextureInfo(Identifier resourceLocation, int u, int v, int width, int height) {
     }
 
-    private static class LearnButton extends Button {
+    private class LearnButton extends Button {
         protected static final WidgetSprites SPRITES = new WidgetSprites(
             EpicFight.identifier("widget/skillbook_button"),
             EpicFight.identifier("widget/skillbook_button_disabled"),
@@ -697,19 +707,21 @@ public class SkillBookScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-            Minecraft minecraft = Minecraft.getInstance();
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, this.alpha);
-            RenderSystem.enableBlend();
-            RenderSystem.enableDepthTest();
+        protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            super.extractTooltipForNextRenderPass(graphics);
+        }
 
-            guiGraphics.pose().pushPose();
-            guiGraphics.blitSprite(SPRITES.get(this.active, this.isHoveredOrFocused()), this.getX(), this.getY(), this.getWidth(), this.getHeight());
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-            guiGraphics.pose().popPose();
-
-            int i = this.active ? 0xFFFFFF : 0xA0A0A0;
-            this.renderString(guiGraphics, minecraft.font, i | Mth.ceil(this.alpha * 255.0F) << 24);
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            int opacity = Mth.ceil(this.alpha * 255.0F) << 24;
+            graphics.blitSprite(GuiPipeline.TEXTURED, SPRITES.get(this.active, this.isHighlighted()),
+                this.getX(), this.getY(), this.getWidth(), this.getHeight(), opacity | 0xFFFFFF);
+            var font = Minecraft.getInstance().font;
+            graphics.centeredText(font, this.getMessage(), this.getX() + this.getWidth() / 2,
+                this.getY() + (this.getHeight() - font.lineHeight) / 2, opacity | (this.active ? 0xFFFFFF : 0xA0A0A0));
         }
     }
 }

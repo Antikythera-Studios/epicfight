@@ -2,6 +2,7 @@ package yesman.epicfight.client.gui.datapack.widgets;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.CommonComponents;
 
 import java.util.function.Supplier;
@@ -18,8 +19,8 @@ public class SubScreenOpenButton extends ResizableButton {
 	}
 	
 	@Override
-	public void onPress() {
-		Minecraft.getInstance().setScreen(this.subScreenProvider.get());
+	public void onPress(InputWithModifiers input) {
+		Minecraft.getInstance().gui.setScreen(this.subScreenProvider.get());
 	}
 	
 	public static SubScreenOpenButton.Builder builder() {

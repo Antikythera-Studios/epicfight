@@ -1,31 +1,28 @@
 package yesman.epicfight;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import yesman.epicfight.client.gui.widgets.common.ModelPreviewRenderer;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.minecraft.client.Minecraft;
+import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
+import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.input.action.InputAction;
 import yesman.epicfight.api.client.input.action.MinecraftInputAction;
 import yesman.epicfight.client.events.engine.IEventBasedEngine;
-import yesman.epicfight.client.gui.screen.SkillBookScreen;
 import yesman.epicfight.client.gui.widgets.AnchoredButton;
 import yesman.epicfight.client.gui.widgets.ColorDeterminator;
 import yesman.epicfight.client.gui.widgets.common.WidgetTheme;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
-import yesman.epicfight.client.model.SeparateTransformsModelLoadingPlugin;
-import yesman.epicfight.client.model.SkillBookModelLoadingPlugin;
 import yesman.epicfight.client.particle.AirBurstParticle;
 import yesman.epicfight.client.particle.AnimationTrailParticle;
 import yesman.epicfight.client.particle.AshDirectionalParticle;
@@ -46,14 +43,16 @@ import yesman.epicfight.client.particle.HitCutParticle;
 import yesman.epicfight.client.particle.LaserParticle;
 import yesman.epicfight.client.particle.ProjectileTrailParticle;
 import yesman.epicfight.client.particle.TsunamiSplashParticle;
-import yesman.epicfight.client.renderer.EpicFightShaders;
+import yesman.epicfight.client.renderer.EpicFightFrustumHolder;
+import yesman.epicfight.client.renderer.EntityRenderSource;
+import yesman.epicfight.client.renderer.LegacyItemModels;
 import yesman.epicfight.client.renderer.blockentity.FractureBlockRenderer;
 import yesman.epicfight.client.renderer.entity.DroppedNetherStarRenderer;
 import yesman.epicfight.client.renderer.entity.WitherGhostRenderer;
 import yesman.epicfight.client.renderer.entity.WitherSkeletonMinionRenderer;
-import yesman.epicfight.client.renderer.patched.item.EpicFightItemProperties;
-import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
-import yesman.epicfight.client.renderer.shader.compute.loader.ComputeShaderProvider;
+import yesman.epicfight.client.world.util.FakeLevel;
+import yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen;
+import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.network.EpicFightClientPayloadRegistration;
 import yesman.epicfight.network.EpicFightReloadListeners;
 import yesman.epicfight.platform.fabric.client.FabricClientModPlatform;
@@ -64,44 +63,45 @@ import yesman.epicfight.world.capabilities.provider.CommonEntityPatchProvider;
 
 public class EpicFightFabricClient implements ClientModInitializer {
 
-    private static boolean computeShaderChecked = false;
-
     @Override
     public void onInitializeClient() {
         EpicFightClient.initialize(new FabricClientModPlatform());
+        LegacyItemModels.register();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            yesman.epicfight.client.renderer.EpicFightRenderTypes.clearWorldRenderTypes();
+            yesman.epicfight.client.renderer.GpuSkinningPalette.shutdown();
+            yesman.epicfight.client.online.texture.RemoteTexture.shutdown(client);
+        });
+        PictureInPictureRendererRegistry.register(context -> new ModelPreviewRenderer());
 
-        // Register core shaders — fires during resource reload on the render thread
-        CoreShaderRegistrationCallback.EVENT.register(context -> {
-            context.register(
-                    EpicFight.identifier("solid_model"),
-                    DefaultVertexFormat.POSITION_COLOR_NORMAL,
-                    shader -> EpicFightShaders.positionColorNormalShader = shader);
-
-            // Register compute shaders if hardware supports them
-            try {
-                ComputeShaderProvider.checkIfSupports();
-                if (ComputeShaderProvider.supportComputeShader()) {
-                    yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent evt =
-                            new yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent(
-                                    Minecraft.getInstance().getResourceManager());
-                    ComputeShaderProvider.epicfight$registerComputeShaders(evt);
+        LevelExtractionEvents.END_EXTRACTION.register(context -> {
+            var level = context.levelState();
+            EpicFightFrustumHolder.set(level.cameraRenderState.cullFrustum);
+            var camera = EpicFightCameraAPI.getInstance();
+            if (camera.isLockingOnTarget()) {
+                for (var state : level.entityRenderStates) {
+                    var source = EntityRenderSource.get(state);
+                    if (source != null && camera.shouldHighlightTarget(source.entity())) {
+                        state.outlineColor = 0xff000000 | ClientConfig.packedTargetOutlineColor;
+                        level.shouldShowEntityOutlines = true;
+                    }
                 }
-            } catch (Throwable e) {
-                EpicFight.LOGGER.warn("Compute shader registration failed", e);
             }
         });
 
         // Register entity renderers
-        EntityRendererRegistry.register(EpicFightEntityTypes.AREA_EFFECT_BREATH.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
-        EntityRendererRegistry.register(EpicFightEntityTypes.DROPPED_NETHER_STAR.get(), DroppedNetherStarRenderer::new);
-        EntityRendererRegistry.register(EpicFightEntityTypes.DEATH_HARVEST_ORB.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
-        EntityRendererRegistry.register(EpicFightEntityTypes.DODGE_LOCATION_INDICATOR.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
-        EntityRendererRegistry.register(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WitherGhostRenderer::new);
-        EntityRendererRegistry.register(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), WitherSkeletonMinionRenderer::new);
-        BlockEntityRendererRegistry.register(EpicFightBlockEntities.FRACTURE.get(), FractureBlockRenderer::new);
+        registerRenderer(EpicFightEntityTypes.AREA_EFFECT_BREATH.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        registerRenderer(EpicFightEntityTypes.DROPPED_NETHER_STAR.get(), DroppedNetherStarRenderer::new);
+        registerRenderer(EpicFightEntityTypes.DEATH_HARVEST_ORB.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        registerRenderer(EpicFightEntityTypes.DODGE_LOCATION_INDICATOR.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        registerRenderer(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WitherGhostRenderer::new);
+        registerRenderer(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), WitherSkeletonMinionRenderer::new);
+        net.minecraft.core.Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+            BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(EpicFightBlockEntities.FRACTURE.get()),
+            (net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<yesman.epicfight.world.level.block.entity.FractureBlockEntity, FractureBlockRenderer.State>) FractureBlockRenderer::new);
 
         // Register particle providers
-        ParticleFactoryRegistry registry = ParticleFactoryRegistry.getInstance();
+        ParticleProviderRegistry registry = ParticleProviderRegistry.getInstance();
         registry.register(EpicFightParticles.ENDERMAN_DEATH_EMIT.get(), EnderParticle.EndermanDeathEmitProvider::new);
         registry.register(EpicFightParticles.HIT_BLUNT.get(), HitBluntParticle.Provider::new);
         registry.register(EpicFightParticles.CUT.get(), CutParticle.Provider::new);
@@ -122,6 +122,7 @@ public class EpicFightFabricClient implements ClientModInitializer {
         registry.register(EpicFightParticles.FORCE_FIELD.get(), new ForceFieldParticle.Provider());
         registry.register(EpicFightParticles.FORCE_FIELD_END.get(), new ForceFieldEndParticle.Provider());
         registry.register(EpicFightParticles.ADRENALINE_PLAYER_BEATING.get(), new EntityAfterimageParticle.AdrenalineParticleProvider());
+        registry.register(EpicFightParticles.ENTITY_AFTER_IMAGE.get(), new EntityAfterimageParticle.WhiteAfterimageProvider());
         registry.register(EpicFightParticles.WHITE_AFTERIMAGE.get(), new EntityAfterimageParticle.WhiteAfterimageProvider());
         registry.register(EpicFightParticles.LASER.get(), new LaserParticle.Provider());
         registry.register(EpicFightParticles.NEUTRALIZE.get(), new DustParticle.ExpansiveMetaParticle.Provider());
@@ -132,8 +133,6 @@ public class EpicFightFabricClient implements ClientModInitializer {
 
         IEventBasedEngine.init(null, null);
         EpicFightReloadListeners.registerClient();
-        ModelLoadingPlugin.register(new SeparateTransformsModelLoadingPlugin());
-        ModelLoadingPlugin.register(new SkillBookModelLoadingPlugin());
 
         // Register built-in resource pack
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
@@ -159,60 +158,51 @@ public class EpicFightFabricClient implements ClientModInitializer {
         WidgetTheme.ENUM_MANAGER.loadEnum();
 
         EpicFightKeyMappings.registerKeys();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED
+            .register(client -> EpicFightKeyMappings.migrateLegacyCombatBindings(client.options));
         CommonEntityPatchProvider.ClientModule.registerClientPlayerPatches();
-        SkillBookScreen.registerIconItems();
-        EpicFightItemProperties.registerItemProperties();
 
-        // Defer compute shader check and item renderer init to first client tick (OpenGL context not ready during init)
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!computeShaderChecked) {
-                computeShaderChecked = true;
-                try {
-                    RenderItemBase.initItemRenderers(client);
-                    ComputeShaderProvider.checkIfSupports();
-                    if (yesman.epicfight.config.ClientConfig.combatCategorizedItems.isEmpty() && yesman.epicfight.config.ClientConfig.miningCategorizedItems.isEmpty()) {
-                        yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen.resetItems();
-                    }
-                    if (ComputeShaderProvider.supportComputeShader() && ComputeShaderProvider.meshComputeVanilla == null) {
-                        yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent evt =
-                                new yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent(
-                                        Minecraft.getInstance().getResourceManager());
-                        ComputeShaderProvider.epicfight$registerComputeShaders(evt);
-                    }
-                } catch (Throwable e) {
-                    EpicFight.LOGGER.warn("First-tick client setup failed", e);
-                }
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (handler.getConnection().isMemoryConnection()) {
+                ItemsPreferenceScreen.initializeDefaults();
             }
         });
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
+            if (level instanceof FakeLevel) return;
+            EpicFightCameraAPI.getInstance().resetForLevelChange();
+            EpicFightFrustumHolder.set(null);
+            if (level == null) {
+                FakeLevel.unloadFakeLevel();
+                return;
+            }
 
-        // Wire client level load/unload for FakeLevel
-        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, newLevel) -> {
             try {
-                if (newLevel instanceof yesman.epicfight.client.world.util.FakeLevel) return;
-                if (newLevel instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel) {
-                    yesman.epicfight.client.world.util.FakeLevel.getFakeLevel(clientLevel);
-                }
-            } catch (Throwable e) {
-                EpicFight.LOGGER.warn("FakeLevel load failed", e);
+                FakeLevel.getFakeLevel(level);
+            } catch (RuntimeException exception) {
+                EpicFight.LOGGER.warn("FakeLevel load failed", exception);
             }
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            try {
-                yesman.epicfight.client.world.util.FakeLevel.unloadFakeLevel();
-            } catch (Throwable e) {
-                EpicFight.LOGGER.warn("FakeLevel unload failed", e);
-            }
+            ItemCapabilityReloadListener.onDisconnect(handler.getConnection().isMemoryConnection());
+            EpicFightCameraAPI.getInstance().resetForLevelChange();
+            EpicFightFrustumHolder.set(null);
+            FakeLevel.unloadFakeLevel();
         });
 
         // Wire screen event hooks
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            ScreenMouseEvents.allowMouseClick(screen).register((s, mouseX, mouseY, button) ->
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                 !yesman.epicfight.api.client.event.impl.VanillaGUIEventHooks.onMouseButtonPressedInScreen(screen));
-            ScreenMouseEvents.allowMouseRelease(screen).register((s, mouseX, mouseY, button) ->
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
                 !yesman.epicfight.api.client.event.impl.VanillaGUIEventHooks.onMouseButtonReleasedInScreen(screen));
-            ScreenKeyboardEvents.allowKeyPress(screen).register((s, key, scancode, modifiers) ->
-                !yesman.epicfight.api.client.event.impl.VanillaGUIEventHooks.onKeyboardPressedInScreen(screen, key));
+            ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) ->
+                !yesman.epicfight.api.client.event.impl.VanillaGUIEventHooks.onKeyboardPressedInScreen(screen, event.key()));
         });
+    }
+
+    private static <T extends net.minecraft.world.entity.Entity> void registerRenderer(
+            net.minecraft.world.entity.EntityType<? extends T> type, net.minecraft.client.renderer.entity.EntityRendererProvider<T> provider) {
+        net.minecraft.core.Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(type), provider);
     }
 }

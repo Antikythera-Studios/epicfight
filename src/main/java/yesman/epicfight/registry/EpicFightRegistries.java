@@ -36,20 +36,25 @@ public abstract class EpicFightRegistries {
     public static final Registry<WeaponModifier.Builder> MODIFIERS = createRegistry(Keys.MODIFIERS, true);
     public static final Registry<CustomData<?>> WEAPON_DATA = createRegistry(Keys.WEAPON_DATA, true);
     public static final Registry<CustomData<?>> MOVESET_DATA = createRegistry(Keys.MOVESET_DATA, true);
-    // EMOTE is a data pack registry (dynamic), not a static registry.
-    // It is registered via MixinRegistryDataLoader into RegistryDataLoader.SYNCHRONIZED_REGISTRIES,
-    // matching the NeoForge DataPackRegistryEvent approach. Access it via RegistryAccess.
+    // The Fabric entry point registers EMOTE as a synchronized data pack registry.
 
     private static <T> Registry<T> createRegistry(ResourceKey<Registry<T>> key, boolean synced) {
-        var builder = FabricRegistryBuilder.createSimple(key);
+        var builder = FabricRegistryBuilder.create(key);
         if (synced) {
             builder.attribute(RegistryAttribute.SYNCED);
         }
         return builder.buildAndRegister();
     }
 
+    // The synchronized registry must also have a valid entry when no add-ons are present.
+    private static final yesman.epicfight.registry.deferred.CustomDataRegister WEAPON_DEFAULTS =
+        yesman.epicfight.registry.deferred.CustomDataRegister.createWeapon(EpicFight.MODID);
+    static {
+        WEAPON_DEFAULTS.registerCustomData("default", () -> CustomData.of(net.minecraft.util.Unit.INSTANCE));
+    }
+
     public static final List<DeferredRegisterShim<?>> DEFERRED_REGISTRIES = List.of(
-        EpicFightArmorMaterials.REGISTRY, EpicFightAttributes.REGISTRY, EpicFightBlockEntities.REGISTRY,
+        EpicFightAttributes.REGISTRY, EpicFightBlockEntities.REGISTRY,
         EpicFightBlocks.REGISTRY, EpicFightCommandArgumentTypes.REGISTRY, EpicFightConditions.REGISTRY,
         EpicFightCreativeTabs.REGISTRY, EpicFightDataComponentTypes.REGISTRY, EpicFightEntityTypes.REGISTRY,
         EpicFightExpandedEntityDataAccessors.REGISTRY, EpicFightItems.REGISTRY, EpicFightLootItemFunctions.REGISTRY,
@@ -57,7 +62,7 @@ public abstract class EpicFightRegistries {
         EpicFightSkillDataKeys.REGISTRY, EpicFightSounds.REGISTRY, EpicFightSkills.REGISTRY,
         EpicFightSynchedAnimationVariableKeys.REGISTRY, EpicFightMovesets.REGISTRY,
         EpicFightProviderConditionals.REGISTRY, EpicFightItemCapabilityPresets.REGISTRY,
-        EpicFightModifiers.REGISTRY, EpicFightMovesetData.REGISTER
+        EpicFightModifiers.REGISTRY, WEAPON_DEFAULTS, EpicFightMovesetData.REGISTER
     );
 
     /**
@@ -80,7 +85,7 @@ public abstract class EpicFightRegistries {
         //    then bake (depends on SKILL registry being baked first)
         try {
             SkillDataKeyCallbacks skillDataKeyCallbacks = SkillDataKeyCallbacks.getRegistryCallback();
-            SKILL_DATA_KEY.holders().forEach(holder -> {
+            SKILL_DATA_KEY.listElements().forEach(holder -> {
                 try {
                     int id = SKILL_DATA_KEY.getId(holder.value());
                     skillDataKeyCallbacks.onAdd(SKILL_DATA_KEY, id, holder.key(), holder.value());
@@ -112,7 +117,7 @@ public abstract class EpicFightRegistries {
         RegistryEntryAddedCallback.event(SKILL).register((id, resourceLocation, value) -> {
             try {
                 var resourceKey = ResourceKey.create(Keys.SKILL, resourceLocation);
-                SKILL.getHolder(resourceKey).ifPresent(value::setHolder);
+                SKILL.get(resourceKey).ifPresent(value::setHolder);
             } catch (Throwable e) {
                 EpicFight.LOGGER.warn("Failed to set holder for late-registered skill {}", resourceLocation, e);
             }

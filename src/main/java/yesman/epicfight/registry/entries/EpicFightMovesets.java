@@ -3,7 +3,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.enchantment.Enchantments;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.animation.LivingMotions;
@@ -175,22 +175,30 @@ public class EpicFightMovesets
                     .addInnateSkill((itemStack, playerPatch) -> EpicFightSkills.RUSHING_TEMPO.get())
     );
 
+    private static Moveset.Builder katanaCombat() {
+        return Moveset.builder()
+            .addMountAttacks(Animations.SWORD_MOUNT_ATTACK)
+            .addComboAttacks(
+                Animations.UCHIGATANA_AUTO1, Animations.UCHIGATANA_AUTO2,
+                Animations.UCHIGATANA_AUTO3, Animations.UCHIGATANA_DASH,
+                Animations.UCHIGATANA_AIR_SLASH)
+            .addLivingMotionsRecursive(Animations.BIPED_HOLD_UCHIGATANA,
+                LivingMotions.IDLE, LivingMotions.KNEEL, LivingMotions.SWIM, LivingMotions.FALL)
+            .addLivingMotionsRecursive(Animations.BIPED_WALK_UCHIGATANA,
+                LivingMotions.CHASE, LivingMotions.WALK, LivingMotions.SNEAK)
+            .addLivingMotionModifier(LivingMotions.RUN, Animations.BIPED_RUN_UCHIGATANA)
+            .addLivingMotionModifier(LivingMotions.BLOCK, Animations.UCHIGATANA_GUARD);
+    }
+
     public static final DeferredMoveset UCHIGATANA_BASE = REGISTRY.registerMoveset("uchigatana_base",
-            () -> Moveset.builder()
-                    .addMountAttacks(Animations.SWORD_MOUNT_ATTACK)
-                    .addComboAttacks(
-                            Animations.UCHIGATANA_AUTO1, Animations.UCHIGATANA_AUTO2,
-                            Animations.UCHIGATANA_AUTO3, Animations.UCHIGATANA_DASH,
-                            Animations.UCHIGATANA_AIR_SLASH)
-                    .addLivingMotionsRecursive(Animations.BIPED_HOLD_UCHIGATANA,
-                            LivingMotions.IDLE, LivingMotions.KNEEL, LivingMotions.SWIM, LivingMotions.FALL)
-                    .addLivingMotionsRecursive(Animations.BIPED_WALK_UCHIGATANA,
-                            LivingMotions.CHASE, LivingMotions.WALK, LivingMotions.SNEAK)
-                    .addLivingMotionModifier(LivingMotions.RUN, Animations.BIPED_RUN_UCHIGATANA)
-                    .addLivingMotionModifier(LivingMotions.BLOCK, Animations.UCHIGATANA_GUARD)
+            () -> katanaCombat()
                     .addInnateSkill((itemStack, playerPatch) -> EpicFightSkills.BATTOJUTSU.get())
-                    .setPassiveSkill(EpicFightSkills.BATTOJUTSU_PASSIVE)
+                    .setPassiveSkill(EpicFightSkills.BATTOJUTSU_PASSIVE.asHolder())
                     .shouldRenderSheath(livingEntityPatch -> true)
+    );
+
+    public static final DeferredMoveset RONIN_KATANA = REGISTRY.registerMoveset("ronin_katana",
+            EpicFightMovesets::katanaCombat
     );
 
     public static final DeferredMoveset UCHIGATANA_SHEATHED = REGISTRY.registerMoveset("uchigatana_sheathed",
@@ -225,7 +233,7 @@ public class EpicFightMovesets
                     .addLivingMotionModifier(LivingMotions.SHOT, Animations.BIPED_BOW_SHOT)
                     .setMotionPredicate((entityPatch, interactionHand) ->
                             entityPatch.getOriginal().isUsingItem() &&
-                                    entityPatch.getOriginal().getUseItem().getUseAnimation() == UseAnim.BOW
+                                    entityPatch.getOriginal().getUseItem().getUseAnimation() == ItemUseAnimation.BOW
                                     ? LivingMotions.AIM : null)
                     .addComboAttacks(
                             Animations.FIST_AUTO1, Animations.FIST_AUTO2, Animations.FIST_AUTO3,
@@ -255,15 +263,15 @@ public class EpicFightMovesets
                     )
                     .addMountAttacks(Animations.SPEAR_MOUNT_ATTACK)
                     .setMotionPredicate((entityPatch, interactionHand) ->
-                            entityPatch.getOriginal().isUsingItem() && entityPatch.getOriginal().getUseItem().getUseAnimation() == UseAnim.SPEAR ? LivingMotions.AIM : null)
+                            entityPatch.getOriginal().isUsingItem() && entityPatch.getOriginal().getUseItem().getUseAnimation() == ItemUseAnimation.TRIDENT ? LivingMotions.AIM : null)
                     .addLivingMotionModifier(LivingMotions.AIM, Animations.BIPED_JAVELIN_AIM)
                     .addLivingMotionModifier(LivingMotions.SHOT, Animations.BIPED_JAVELIN_THROW)
                     .addInnateSkill((itemStack, playerPatch) -> {
-                        if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.RIPTIDE).orElseThrow(), itemStack) > 0) {
+                        if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.RIPTIDE), itemStack) > 0) {
                             return EpicFightSkills.TSUNAMI.get();
-                        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.CHANNELING).orElseThrow(), itemStack) > 0) {
+                        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.CHANNELING), itemStack) > 0) {
                             return EpicFightSkills.WRATHFUL_LIGHTING.get();
-                        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.LOYALTY).orElseThrow(), itemStack) > 0) {
+                        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerPatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.LOYALTY), itemStack) > 0) {
                             return EpicFightSkills.EVERLASTING_ALLEGIANCE.get();
                         } else {
                             return EpicFightSkills.GRASPING_SPIRE.get();
