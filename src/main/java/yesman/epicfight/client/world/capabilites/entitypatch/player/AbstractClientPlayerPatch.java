@@ -83,7 +83,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             if (original.isFallFlying() || original.isAutoSpinAttack()) {
                 currentLivingMotion = LivingMotions.FLY;
             } else if (original.getVehicle() != null) {
-                if (original.getVehicle() instanceof PlayerRideableJumping)
+                if (original.getVehicle() instanceof PlayerRideableJumping || this.isOnDriveableMount())
                     currentLivingMotion = LivingMotions.MOUNT;
                 else
                     currentLivingMotion = LivingMotions.SIT;
@@ -262,7 +262,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     }
 
     public void updateHeldItem(CapabilityItem mainHandCap, CapabilityItem offHandCap) {
-        this.cancelItemUse();
+        if (!this.original.isUsingItem() || this.original.getItemInHand(this.original.getUsedItemHand()) != this.original.getUseItem()) {
+            this.cancelItemUse();
+        }
 
         this.getClientAnimator().iterAllLayers((layer) -> {
             if (layer.isOff()) {
@@ -347,14 +349,26 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
                     headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
                 }
 
+                float headXRot = Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot());
+
+                if (this.original.isFallFlying() && !this.original.isAutoSpinAttack()) {
+                    headXRot *= 1.0F - this.getGlidingProgress(partialTick);
+                }
+
                 OpenMatrix4f headTransform = this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"));
                 OpenMatrix4f toOriginalRotation = headTransform.removeScale().removeTranslation().invert();
                 Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);
                 Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, null);
-                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot()), xAxis);
+                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-headXRot, xAxis);
                 pose.orElseEmpty("Head").frontResult(JointTransform.fromMatrix(headRotation), OpenMatrix4f::mul);
             }
         }
+    }
+
+    /// How far the body has turned to the view direction since the start of gliding, from 0 to 1.
+    private float getGlidingProgress(float partialTick) {
+        float glidingTicks = this.original.getFallFlyingTicks() + partialTick;
+        return Mth.clamp(glidingTicks * glidingTicks / 100.0F, 0.0F, 1.0F);
     }
 
     @Override
@@ -372,10 +386,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             return mat;
         } else if (this.original.isFallFlying()) {
             OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
-            float f1 = (float)this.original.getFallFlyingTicks() + partialTick;
-            float f2 = Mth.clamp(f1 * f1 / 100.0F, 0.0F, 1.0F);
-
-            mat.rotateDeg(-Mth.rotLerp(partialTick, this.original.yBodyRotO, this.original.yBodyRot), Vec3f.Y_AXIS).rotateDeg(f2 * (-this.original.getXRot()), Vec3f.X_AXIS);
+            mat.rotateDeg(-Mth.rotLerp(partialTick, this.original.yBodyRotO, this.original.yBodyRot), Vec3f.Y_AXIS).rotateDeg(this.getGlidingProgress(partialTick) * (-this.original.getXRot()), Vec3f.X_AXIS);
 
             Vec3 vec3d = this.original.getViewVector(partialTick);
             Vec3 vec3d1 = this.original.getDeltaMovementLerped(partialTick);

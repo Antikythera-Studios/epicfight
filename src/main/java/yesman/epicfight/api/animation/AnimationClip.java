@@ -11,9 +11,8 @@ public class AnimationClip {
 	protected Map<String, TransformSheet> jointTransforms = new HashMap<> ();
 	protected float clipTime;
 	protected float[] bakedTimes;
-
-    /// To modify existing keyframes in runtime and keep the baked state, call [#setBaked] again
-    /// after finishing clip modification. (Frequent calls of this method will cause a performance issue)
+	
+	/// Clears the baked state. Call [#setBaked] again after modifying keyframes at runtime.
 	public void addJointTransform(String jointName, TransformSheet sheet) {
 		this.jointTransforms.put(jointName, sheet);
 		this.bakedTimes = null;
@@ -22,8 +21,8 @@ public class AnimationClip {
 	public boolean hasJointTransform(String jointName) {
 		return this.jointTransforms.containsKey(jointName);
 	}
-
-    /// Bakes all keyframes to optimize calculating current pose,
+	
+	/// Bakes the keyframe times of all joints to speed up pose lookups.
 	public void bakeKeyframes() {
 		Set<Float> timestamps = new HashSet<> ();
 		
@@ -50,7 +49,7 @@ public class AnimationClip {
 		this.bakedTimes = bakedTimestamps;
 	}
 	
-	/// Bake keyframes supposing all keyframes are aligned (mainly used when creating link animations)
+	/// Bakes the keyframe times of the Root joint, assuming every joint shares them.
 	public void setBaked() {
 		TransformSheet transformSheet = this.jointTransforms.get("Root");
 		
@@ -86,7 +85,6 @@ public class AnimationClip {
 		}
 
 		pose.getJointTransformData().keySet().retainAll(this.jointTransforms.keySet());
-
 		if (this.bakedTimes != null && this.bakedTimes.length > 0) {
 			// Binary search; each iteration must shrink the interval or the loop cannot end.
 			int begin = 0, end = this.bakedTimes.length - 1;
@@ -102,7 +100,7 @@ public class AnimationClip {
 			}
 
 			float span = this.bakedTimes[end] - this.bakedTimes[begin];
-			float delta = span <= 0.0F || !Float.isFinite(span) ? 0.0F
+			float delta = span <= 0.0F || !Float.isFinite(span) ? 1.0F
 				: Mth.clamp((time - this.bakedTimes[begin]) / span, 0.0F, 1.0F);
 			TransformSheet.InterpolationInfo iInfo = new TransformSheet.InterpolationInfo(begin, end, delta);
 
@@ -118,7 +116,7 @@ public class AnimationClip {
 		return pose;
 	}
 	
-    /// @return returns protected keyframes of each joint to keep the baked state of keyframes.
+	/// Read-only view of the joint transforms, so the baked state stays valid.
 	public Map<String, TransformSheet> getJointTransforms() {
 		return Collections.unmodifiableMap(this.jointTransforms);
 	}

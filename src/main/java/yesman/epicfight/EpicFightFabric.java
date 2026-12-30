@@ -229,6 +229,19 @@ public class EpicFightFabric implements ModInitializer {
 
         yesman.epicfight.network.EpicFightReloadListeners.register();
 
+        // Refresh skill book mob-drop pools once per datapack reload cycle (upstream 21.18.0
+        // registers a reload listener for this). Fabric always orders modded reload listeners
+        // after the vanilla loot table manager, so the refresh is hooked to the start of the
+        // reload instead — before any loot table is rebuilt. Initial registration happens in
+        // EpicFightLootTables.registerLootTableEvents().
+        ServerLifecycleEvents.START_DATA_PACK_RELOAD.register((server, serverResources) -> {
+            try {
+                yesman.epicfight.data.loot.OnSkillBookDroppedByEntity.registerEntitySkillLootTable();
+            } catch (Throwable e) {
+                EpicFight.LOGGER.warn("Failed to refresh entity skill book loot tables", e);
+            }
+        });
+
         // Wire datapack sync — per-player on join, all players on /reload
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             try {

@@ -29,6 +29,7 @@ import yesman.epicfight.client.model.SkillBookModelLoadingPlugin;
 import yesman.epicfight.client.particle.AirBurstParticle;
 import yesman.epicfight.client.particle.AnimationTrailParticle;
 import yesman.epicfight.client.particle.AshDirectionalParticle;
+import yesman.epicfight.client.particle.BloodCutParticle;
 import yesman.epicfight.client.particle.BloodParticle;
 import yesman.epicfight.client.particle.BladeRushParticle;
 import yesman.epicfight.client.particle.CatharsisParticle;
@@ -77,6 +78,10 @@ public class EpicFightFabricClient implements ClientModInitializer {
                     EpicFight.identifier("solid_model"),
                     DefaultVertexFormat.POSITION_COLOR_NORMAL,
                     shader -> EpicFightShaders.positionColorNormalShader = shader);
+            context.register(
+                    EpicFight.identifier("grayscale_texture"),
+                    DefaultVertexFormat.POSITION_TEX,
+                    shader -> EpicFightShaders.grayscaleTextureShader = shader);
 
             // Register compute shaders if hardware supports them
             try {
@@ -110,6 +115,7 @@ public class EpicFightFabricClient implements ClientModInitializer {
         registry.register(EpicFightParticles.DUST_EXPANSIVE.get(), DustParticle.ExpansiveDustProvider::new);
         registry.register(EpicFightParticles.DUST_CONTRACTIVE.get(), DustParticle.ContractiveDustProvider::new);
         registry.register(EpicFightParticles.BLOOD.get(), BloodParticle.Provider::new);
+        registry.register(EpicFightParticles.BLOOD_CUT.get(), BloodCutParticle.Provider::new);
         registry.register(EpicFightParticles.BLADE_RUSH_SKILL.get(), BladeRushParticle.Provider::new);
         registry.register(EpicFightParticles.BREATH_FLAME.get(), EnderParticle.BreathFlameProvider::new);
         registry.register(EpicFightParticles.TSUNAMI_SPLASH.get(), TsunamiSplashParticle.Provider::new);
@@ -177,6 +183,9 @@ public class EpicFightFabricClient implements ClientModInitializer {
                         // Saved lists predate newly installed mods: sort items missing from both lists.
                         yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen.categorizeUnassignedItems();
                     }
+                    // Snapshots the item lists as the baseline for unsaved-changes tracking (21.18.0);
+                    // runs after categorization so auto-sorted items don't count as unsaved changes.
+                    yesman.epicfight.config.ClientConfig.initItemCategories();
                     if (ComputeShaderProvider.supportComputeShader() && ComputeShaderProvider.meshComputeVanilla == null) {
                         yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent evt =
                                 new yesman.epicfight.platform.neoforged.client.event.RegisterShadersEvent(
@@ -200,17 +209,8 @@ public class EpicFightFabricClient implements ClientModInitializer {
             }
         });
 
-        // Wire client level load/unload for FakeLevel
-        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, newLevel) -> {
-            try {
-                if (newLevel instanceof yesman.epicfight.client.world.util.FakeLevel) return;
-                if (newLevel instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel) {
-                    yesman.epicfight.client.world.util.FakeLevel.getFakeLevel(clientLevel);
-                }
-            } catch (Throwable e) {
-                EpicFight.LOGGER.warn("FakeLevel load failed", e);
-            }
-        });
+        // FakeLevel is created on first use, only drop the one of the previous level here
+        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, newLevel) -> yesman.epicfight.client.world.util.FakeLevel.unloadFakeLevel());
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             try {

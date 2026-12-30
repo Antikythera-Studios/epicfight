@@ -168,7 +168,7 @@ public class TPSSettingScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (mouseX > this.width - 24 && mouseY < 16) {
-            this.minecraft.setScreen(null);
+            this.onClose();
             return true;
         }
 

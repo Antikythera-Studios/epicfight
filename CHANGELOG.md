@@ -50,6 +50,116 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Epic Fight: Skill Tree and ParCool have no Fabric versions
 - Several mod integrations (Iris, Sodium, 3D Skin Layers, etc.) have code present but are pending dedicated verification
 
+## [21.18.0] - 2026-12-24
+### Additions
+- Armor rebaker: armor, trinkets and other worn layers from any mod now bend and move with your body in battle mode.
+- Capes, scarves and other loose pieces of modded armor now keep moving in battle mode.
+- Imported animations can now be trimmed, and the layers of any living animation can be changed in the datapack editor (#2243).
+- The datapack editor can now remove imported animations, and warns when the pack still uses them (#2324).
+- The datapack editor can now change how fast attack animations play (#1787).
+- Weapon innate skills can now be made in the datapack editor, with your own icon (#2243).
+- Added an option to dodge backward when no direction is held (#2582).
+- Weapon skill icons now show their own colors when charged, with an option to change the color (#2595).
+- Parrying now interrupts melee attackers and pushes them away (#2043).
+- Added drops for the skill books that couldn't be obtained (#1536).
+- Each mob now has its own blood color, which datapacks and the datapack editor can change (#1474).
+- Skills can now require other skills to be equipped with `canEquip` (#1886).
+- Locking on to a mount now targets its rider first. You can turn this off in the camera options (#2549).
+- You can now choose which items keep the TPS camera centered in the camera options (#1562).
+- New armor enchantments: Lightweight (less weight) and Unshakable (more stun armor) (#2570).
+- New weapon enchantments: Impactful (more impact) and Armor Piercing (more armor negation).
+- Weapons now reach further with more entity reach, like from other mods. Datapack weapons can set `reach` (#2186).
+### Changes
+- The datapack editor has a new look and shows where you can drop files.
+- Error messages in the datapack editor now say what is wrong, where it is and how to fix it.
+- The red outline on the targeted entity is now off by default. It can be turned on in the settings.
+- Attacks aimed at a rider now hit the rider before the mount.
+- The Uchigatana sheath now follows the custom model data of the sword (#1601).
+### Fixes
+- Fixed addons not being able to change the damage of an attack.
+- Fixed a crash in the tooltip of addon weapons that have no style.
+- Fixed discarding changes in the settings emptying the item categories, and unsaved changes being shown when there were none.
+- Fixed drop-downs in the settings not keeping a choice made with the keyboard or a controller.
+- Fixed number boxes in the settings not moving along when scrolling.
+- Fixed a crash with newer versions of 3D Skin Layers.
+- Fixed list titles in the datapack editor showing a raw text.
+- Fixed armor that changes its look, like new modules, dyes or decorations, needing a restart or F3+T to show it.
+- Fixed armor trims and enchantment glint missing or showing on the wrong parts of modded armor.
+- Fixed armor in after-images using the wrong texture for leggings.
+- Fixed armor decorations, like in Epic Knights, turning into boxes when first worn on GeckoLib or AzureLib armor.
+- Fixed armor materials and detailed (PBR) textures with shader packs (#2617, #2581).
+- Fixed glowing and enchanted skin pixels from Entity Texture Features being invisible on animated bodies (#1940).
+- Fixed modded swords, axes and other tools getting no Epic Fight moveset.
+- Fixed weapons that share a preset changing each other's impact and armor negation.
+- Fixed jump attacks costing stamina in creative mode, a raw text in the datapack editor, and the battle crosshair showing for spectators.
+- Fixed the wooden sword losing its Epic Fight moveset because of a wrong hit sound and particle.
+- Fixed jump attacks costing no stamina, and removed the leftover Air Slash skill settings.
+- Fixed dedicated servers not starting.
+- Fixed guards showing on the wrong player, or not at all on other players, in multiplayer (#2572).
+- Fixed GeckoLib and AzureLib armor that leaves out some faces not showing its own model in battle mode (#2626).
+- Fixed layers that mods add later, like Sophisticated Backpacks, disappearing in battle mode (#2628).
+- Fixed edited emotes being lost after leaving the world, and no warning for unsaved changes.
+- Fixed a crash with datapack emotes that have no animation, and emotes cancelling attacks.
+- Fixed weapons that keep their target at a distance with `reach` missing it (#2186).
+- Fixed using items stopping when the other hand changes, and arm poses from other mods not showing (#1541).
+- Fixed the Vengeance sound playing twice (#2566).
+- Fixed holding the use key spamming item use with guard skills that start item use (#2550).
+- Fixed the client freezing on zero-length looping animations (#2625).
+- Fixed log spam when Epic Fight keys are unbound (#2558).
+- Fixed OpenGL error log spam from compute shader rendering (#2556).
+- Fixed a crash when the client player has no movement input, like during replay playback (#2599).
+- Fixed Liechtenauer not cancelling when the skill key is pressed again (#2208).
+- Fixed the Berserker tooltip showing the attack damage and attack speed bonuses swapped (#2229).
+- Fixed mob health bars showing icons for hidden effects (#2607).
+- Fixed old client players being kept in memory after respawning, changing dimensions and logging out (#2596).
+- Fixed a crash when guarding while looking at Create double sliding doors (#2471).
+- Fixed the crossbow reload animation ignoring Quick Charge (#2606).
+- Fixed rotated and mirrored skin textures on the leg tops, soles, sleeves and hat (#2221).
+- Fixed guards not working with a two-handed weapon and a shield in the offhand (#2552).
+- Fixed a crash with weapons whose style provider returns no style (#2293).
+- Fixed a crash when an enderman gets enraged after joining the world with its AI disabled (#2574).
+- Fixed the datapack editor losing mob combat behaviors and weapon trails after saving (#2344, #2091).
+- Fixed the fracture block entity type being valid for blocks of other mods (#2575).
+- Fixed weapon attribute modifiers staying or stacking on mobs and players (#2477).
+- Fixed the guard getting stuck after attacking while holding it (#2074).
+- Fixed interacting with the wrong block in the TPS camera with mods that hook block picking (#2362).
+- Fixed worlds not loading with mods like Tiny Multiblock Lib (#2613, #2614).
+- Fixed the game not starting with addons that add their own passive skill slots, like More Skill Slots.
+- Fixed Meteor Slam sending players far away on Create Aeronautics platforms (#2604).
+- Fixed vindicators and other mobs with axes using the wrong attack animations (#2621).
+- Fixed axes, pickaxes, shovels, bows and crossbows counting as fists.
+- Fixed tools and tiered modded weapons getting default impact and armor negation.
+- Fixed Cloth Config sliders going past their limit and not saving (#2598).
+- Fixed a log spam with enchanted items and mods that merge render layers (#2615).
+- Fixed log spam and lag after dying with some weapons and `keepSkills` on (#2608).
+- Fixed the crossbow shot animation not playing for players (#2606).
+- Fixed the neck bending too far when flying up or down with an elytra (#2633).
+- Fixed a crash when highlighting blocks whose model depends on their surroundings (#2090).
+- Fixed the ender dragon's eyes not glowing (#2545).
+- Fixed guards and shields failing against dash attacks (#2057).
+- Fixed guards not blocking attacks while looking straight up or down (#2057).
+- Fixed first person attacks being invisible while gliding (#1994).
+- Fixed not being able to dig with weapons in vanilla mode (#2062).
+- Fixed weapon trails and afterimages ignoring the size of the entity (#1594, #2473).
+- Fixed a crash when another mod replaces the player renderer (#1851).
+- Fixed blocks turning gray when looking at them with shaders (#2126).
+- Fixed legs breaking when stiff combo attacks are off (#2624).
+- Fixed attacks not working on saddled mounts like pigs and striders (#2561).
+- Fixed entities with the custom renderer being see-through or black with shaders (#1921).
+- Fixed skill book drops being rebuilt for every loot table on reload (#2609).
+- Fixed exported animations being twice the size in the datapack editor (#2321).
+- Fixed datapack mob patches losing their attacks after /reload in singleplayer.
+- Fixed datapack weapons with capital letters or broken weapon types stopping the server.
+- Fixed a missing sound in a datapack weapon type turning the weapon into fists.
+- Fixed tachis and spears in the offhand being held differently than in the main hand.
+- Fixed bows and crossbows drawn from the offhand being invisible in first person.
+- Fixed weapon stats not updating when a shield is put in the offhand.
+- Fixed attacks losing the height they gain while blending in (#2322).
+- Fixed the player turning when right clicking while looking down in the TPS camera (#2325).
+- Fixed commands and skill books ignoring the `maxPassiveSkills` game rule.
+- Fixed skills looking unequipped while they were still on cooldown.
+- Fixed the names of the new passive slots and the game rule showing as raw text.
+
 ## [21.17.3] - 2026-5-14
 ### Additions
 - Added Item Specific Overrides to Builder to allow any explicit tier configurations.

@@ -20,7 +20,6 @@ accessible field net/minecraft/client/gui/components/AbstractSelectionList itemH
 mutable field net/minecraft/client/gui/components/AbstractSelectionList itemHeight I
 accessible method net/minecraft/client/gui/components/AbstractSelectionList getEntryAtPosition (DD)Lnet/minecraft/client/gui/components/AbstractSelectionList$Entry;
 accessible field net/minecraft/client/gui/components/AbstractSelectionList scrolling Z
-accessible method net/minecraft/client/gui/components/AbstractSliderButton setValue (D)V
 accessible field net/minecraft/client/gui/components/EditBox responder Ljava/util/function/Consumer;
 accessible field net/minecraft/client/gui/screens/Screen INWORLD_MENU_BACKGROUND Lnet/minecraft/resources/ResourceLocation;
 accessible field net/minecraft/client/gui/screens/Screen initialized Z
@@ -133,6 +132,8 @@ accessible field net/minecraft/client/model/geom/ModelPart$Vertex v F
 extendable class net/minecraft/client/renderer/RenderType$CompositeState
 extendable class net/minecraft/client/renderer/RenderType$CompositeRenderType
 accessible field net/minecraft/client/gui/components/Button$Builder height I
+accessible field net/minecraft/client/gui/components/Button$Builder tooltip Lnet/minecraft/client/gui/components/Tooltip;
+accessible field net/minecraft/client/gui/components/Button$Builder createNarration Lnet/minecraft/client/gui/components/Button$CreateNarration;
 accessible field net/minecraft/client/renderer/entity/EntityRenderDispatcher playerRenderers Ljava/util/Map;
 accessible field net/minecraft/client/renderer/LightTexture lightTexture Lnet/minecraft/client/renderer/texture/DynamicTexture;
 accessible field net/minecraft/world/entity/projectile/AbstractArrow inGround Z

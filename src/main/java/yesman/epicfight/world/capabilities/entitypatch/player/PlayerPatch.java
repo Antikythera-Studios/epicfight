@@ -8,6 +8,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PlayerRideableJumping;
+import net.minecraft.world.entity.Saddleable;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -20,6 +22,7 @@ import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
 import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.types.ActionAnimation;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.IdentifierProvider;
@@ -149,7 +152,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public void copyOldData(PlayerPatch<?> old, boolean isDeath) {
-		this.getPlayerSkills().copyFrom(old.getPlayerSkills());
+		this.getPlayerSkills().copyFrom(old.getPlayerSkills(), isDeath);
         this.getEmoteSlots().copyFrom(old.getEmoteSlots());
 		
 		if (!isDeath) {
@@ -187,6 +190,17 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		}
 		
 		return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, oYRot, yRot, partialTick, scale, scale, scale);
+	}
+	
+	/// Living mounts that can be steered by the player, vehicles like boats and minecarts are excluded
+	public boolean isOnDriveableMount() {
+		Entity vehicle = this.original.getVehicle();
+		
+		if (vehicle instanceof PlayerRideableJumping rideable && rideable.canJump()) {
+			return true;
+		}
+		
+		return vehicle instanceof LivingEntity mount && (mount.getControllingPassenger() == this.original || mount instanceof Saddleable saddleable && saddleable.isSaddled());
 	}
 	
 	@Override
@@ -401,7 +415,8 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 				.setUsedItem(this.getOriginal().getItemInHand(hand));
 		
 		boolean chargeWeapon = animation.get().isComboAttackAnimation() || this.getAnimator().getVariables().get(ComboAttacks.COMBO, animation).orElse(false);
-		damagesource.setChargeWeapon(chargeWeapon);
+		boolean isSkill = this.getAnimator().getVariables().get(AttackAnimation.PHASE_PROPERTIES, animation).isPresent();
+		damagesource.setChargeWeapon(chargeWeapon && !isSkill);
 		
 		return damagesource;
 	}

@@ -98,13 +98,14 @@ public class PlayerSkillCommand {
 			ServerPlayerPatch playerpatch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
 			SkillContainer skillContainer = playerpatch.getPlayerSkills().getSkillContainerFor(slot);
 			
-			if (skillContainer.setSkill(skill.value())) {
+			if (skillContainer.canEquip(skill.value()) && skillContainer.setSkill(skill.value())) {
 				if (skill.value().getCategory().learnable()) {
 					playerpatch.getPlayerSkills().addLearnedSkill(skill.value());
 				}
 				
 				EpicFightNetworkManager.sendToPlayer(skillContainer.createSyncPacketToLocalPlayer(), player);
 				EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(skillContainer.createSyncPacketToRemotePlayer(), player);
+				playerpatch.removeUnequippableSkills();
 				i++;
 			}
 		}
@@ -152,6 +153,8 @@ public class PlayerSkillCommand {
                         i++;
                     }
 				}
+				
+				playerpatch.removeUnequippableSkills();
 			}
 		}
 		

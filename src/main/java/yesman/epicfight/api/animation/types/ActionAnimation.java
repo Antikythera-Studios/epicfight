@@ -317,6 +317,21 @@ public class ActionAnimation extends MainFrameAnimation {
 		}
 	}
 	
+	/// Returns the height the animation gains before the given start time, which is never played
+	private float getSkippedHeight(LivingEntityPatch<?> entitypatch, float startTime) {
+		TransformSheet rootTransform = this.getTransfroms().get("Root");
+		
+		if (startTime <= 0.0F || rootTransform == null || !this.getProperty(ActionAnimationProperty.MOVE_VERTICAL).orElse(false) || this.getProperty(ActionAnimationProperty.COORD).isPresent()) {
+			return 0.0F;
+		}
+		
+		OpenMatrix4f rootRotation = entitypatch.getArmature().searchJointByName("Root").getLocalTransform().removeTranslation();
+		float startHeight = OpenMatrix4f.transform3v(rootRotation, rootTransform.getInterpolatedTranslation(startTime), null).y;
+		float initialHeight = OpenMatrix4f.transform3v(rootRotation, rootTransform.getInterpolatedTranslation(0.0F), null).y;
+		
+		return Math.max(0.0F, Math.max(0.0F, startHeight) - Math.max(0.0F, initialHeight));
+	}
+	
 	/**
 	 * Get an expected movement vector in specific time
 	 * 
@@ -354,6 +369,12 @@ public class ActionAnimation extends MainFrameAnimation {
 		MoveCoordGetter moveGetter = getRawCoord ? MoveCoordFunctions.MODEL_COORD : this.getProperty(ActionAnimationProperty.COORD_GET).orElse(MoveCoordFunctions.MODEL_COORD);
 		
 		Vec3f move = moveGetter.get(animation.get(), entitypatch, transformSheet, player.getPrevElapsedTime(), player.getElapsedTime());
+		
+		if (animation.get() instanceof LinkAnimation linkAnimation && linkAnimation.getTotalTime() > 0.0F) {
+			float progress = (player.getElapsedTime() - player.getPrevElapsedTime()) / linkAnimation.getTotalTime();
+			move.y += this.getSkippedHeight(entitypatch, linkAnimation.getNextStartTime()) * progress;
+		}
+		
 		LivingEntity livingentity = entitypatch.getOriginal();
 		Vec3 motion = livingentity.getDeltaMovement();
 		

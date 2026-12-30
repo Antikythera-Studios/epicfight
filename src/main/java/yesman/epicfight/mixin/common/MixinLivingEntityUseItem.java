@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,6 +20,9 @@ import yesman.epicfight.world.capabilities.item.CapabilityItem;
 /// for items with BLOCK use animation.
 @Mixin(value = LivingEntity.class)
 public abstract class MixinLivingEntityUseItem {
+    @Shadow
+    protected int useItemRemaining;
+
     @Inject(
         at = @At(value = "HEAD"),
         method = "startUsingItem(Lnet/minecraft/world/InteractionHand;)V",
@@ -42,16 +46,31 @@ public abstract class MixinLivingEntityUseItem {
                 // Cancel if the item is in the offhand and the main hand can't use offhand
                 if (hand == InteractionHand.OFF_HAND) {
                     ItemStack mainHandItem = player.getMainHandItem();
-                    if (!mainHandItem.isEmpty() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+                    if (!mainHandItem.isEmpty() && !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
                         info.cancel();
                         return;
                     }
                 }
+            });
+        }
+    }
 
-                // Set block animation duration for items with BLOCK use animation
+    /// Upstream 21.18.0: items whose capability forces a BLOCK use animation but whose own
+    /// use duration is 0 (e.g. weapons held by guard skills) stay in use until released,
+    /// instead of the use ending on the next tick.
+    @Inject(
+        at = @At(value = "TAIL"),
+        method = "startUsingItem(Lnet/minecraft/world/InteractionHand;)V"
+    )
+    private void epicfight$startUsingItemTail(InteractionHand hand, CallbackInfo info) {
+        LivingEntity self = (LivingEntity)(Object)this;
+
+        if (self instanceof Player player && self.isUsingItem() && this.useItemRemaining <= 0) {
+            EpicFightCapabilities.getPlayerPatchAsOptional(player).ifPresent(playerpatch -> {
+                CapabilityItem itemCap = playerpatch.getHoldingItemCapability(hand);
+
                 if (itemCap.getUseAnimation(playerpatch) == UseAnim.BLOCK) {
-                    // The vanilla code will set the use duration, but we need to ensure it's the full duration
-                    // This is handled by the vanilla startUsingItem method
+                    this.useItemRemaining = Integer.MAX_VALUE;
                 }
             });
         }

@@ -87,27 +87,48 @@ public final class EpicFightRenderTypes extends RenderType {
 				}
 			}
 			
-			CompositeRenderType triangulatedRenderType = new CompositeRenderType(
-				renderType.name,
-				renderType.format,
-				VertexFormat.Mode.TRIANGLES,
-				renderType.bufferSize(),
-				renderType.affectsCrumbling(),
-				renderType.sortOnUpload,
-				compositeRenderType.state
-			);
-			
-			triangulatedRenderType.outline = triangulatedRenderType.outline.isEmpty() ? triangulatedRenderType.outline : cutoutTexture.map(texLocation -> {
-				return TRIANGULATED_OUTLINE.apply(texLocation, compositeRenderType.state.cullState);
-			});
-			
-			return triangulatedRenderType;
+			return triangulate(compositeRenderType, cutoutTexture);
 		} else {
 			return renderType;
 		}
 	});
 	
+	private static RenderType triangulate(CompositeRenderType compositeRenderType, Optional<ResourceLocation> cutoutTexture) {
+		CompositeRenderType triangulatedRenderType = new CompositeRenderType(
+			compositeRenderType.name,
+			compositeRenderType.format,
+			VertexFormat.Mode.TRIANGLES,
+			compositeRenderType.bufferSize(),
+			compositeRenderType.affectsCrumbling(),
+			compositeRenderType.sortOnUpload,
+			compositeRenderType.state
+		);
+		
+		triangulatedRenderType.outline = triangulatedRenderType.outline.isEmpty() ? triangulatedRenderType.outline : cutoutTexture.map(texLocation -> {
+			return TRIANGULATED_OUTLINE.apply(texLocation, compositeRenderType.state.cullState);
+		});
+		
+		return triangulatedRenderType;
+	}
+	
+	private static boolean carriesFrameState(RenderType renderType) {
+		return renderType instanceof CompositeRenderType compositeRenderType
+			&& compositeRenderType.state.texturingState != DEFAULT_TEXTURING;
+	}
+	
+	public static boolean isDirectGlint(RenderType renderType) {
+		return renderType instanceof CompositeRenderType compositeRenderType
+			&& compositeRenderType.state.transparencyState == GLINT_TRANSPARENCY
+			&& compositeRenderType.state.layeringState == NO_LAYERING;
+	}
+	
 	public static RenderType getTriangulated(RenderType renderType) {
+		if (renderType.mode() != VertexFormat.Mode.TRIANGLES && carriesFrameState(renderType)) {
+			return triangulate((CompositeRenderType) renderType,
+				((CompositeRenderType) renderType).state.textureState instanceof RenderStateShard.TextureStateShard shard
+					? shard.texture : Optional.empty());
+		}
+		
 		return TRIANGULATED_RENDER_TYPES.apply(renderType);
 	}
 	
@@ -509,7 +530,25 @@ public final class EpicFightRenderTypes extends RenderType {
 				//.setDepthTestState(NO_DEPTH_TEST)
 				.createCompositeState(false)
 		);
-
+	
+	/// Brightens the block behind it, the way the block breaking overlay darkens it
+	private static final RenderType.CompositeRenderType BLOCK_HIGHLIGHT_CRUMBLING =
+		create(
+			EpicFightMod.prefix("block_highlight_crumbling"),
+			DefaultVertexFormat.BLOCK,
+			VertexFormat.Mode.QUADS,
+			256,
+			false,
+			true,
+			RenderType.CompositeState.builder()
+				.setTextureState(new RenderStateShard.TextureStateShard(EpicFightMod.identifier("textures/common/white.png"), false, false))
+				.setShaderState(RENDERTYPE_CRUMBLING_SHADER)
+				.setTransparencyState(CRUMBLING_TRANSPARENCY)
+				.setWriteMaskState(COLOR_WRITE)
+				.setLayeringState(POLYGON_OFFSET_LAYERING)
+				.createCompositeState(false)
+		);
+	
 	private static RenderType replaceTextureShard(ResourceLocation texToReplace, RenderType renderType) {
 		if (renderType instanceof CompositeRenderType compositeRenderType && compositeRenderType.state.textureState instanceof TextureStateShard texStateShard) {
 			CompositeState textureReplacedState = new CompositeState(
@@ -606,6 +645,10 @@ public final class EpicFightRenderTypes extends RenderType {
 	
 	public static RenderType blockHighlight() {
 		return BLOCK_HIGHLIGHT;
+	}
+	
+	public static RenderType blockHighlightCrumbling() {
+		return BLOCK_HIGHLIGHT_CRUMBLING;
 	}
 	
 	private static final Map<Entity, CompositeRenderType> WORLD_RENDERTYPES_COLORED_GLINT = new HashMap<> ();

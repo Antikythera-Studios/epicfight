@@ -13,6 +13,7 @@ import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.animation.PoseMirror;
 import yesman.epicfight.api.animation.types.DynamicAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
+import yesman.epicfight.api.client.animation.HumanoidLegSolver;
 import yesman.epicfight.api.client.animation.Layer;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
@@ -47,6 +48,11 @@ public class JointMask {
 				jt.jointLocal(JointTransform.fromMatrixWithoutScale(currentToLowest), OpenMatrix4f::mul);
 			}
 		}
+	};
+	
+	/// Keeps the feet on the ground and lets them follow the living motion while the rest of the body plays the action
+	public static final BindModifier ADAPT_LEGS = (entitypatch, baseLayerPose, result, livingMotion, wholeEntry, priority, joint, poses) -> {
+		HumanoidLegSolver.solve(entitypatch, baseLayerPose, result);
 	};
 	
 	public static JointMask of(String jointName, BindModifier bindModifier) {

@@ -1,5 +1,6 @@
 package yesman.epicfight.skill.weaponinnate;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.GlStateManager.DestFactor;
@@ -11,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +23,9 @@ import yesman.epicfight.api.utils.math.ValueModifier;
 import yesman.epicfight.api.utils.math.Vec2f;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.gui.BattleModeGui;
+import yesman.epicfight.client.gui.widgets.ColorSlider;
+import yesman.epicfight.client.renderer.EpicFightShaders;
+import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.registry.entries.EpicFightAttributes;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillBuilder;
@@ -140,6 +145,8 @@ public abstract class WeaponInnateSkill extends Skill {
 		getProperty(AttackPhaseProperty.ARMOR_NEGATION_MODIFIER, propertyMap).ifPresent(armorNegationModifier::attach);
 		getProperty(AttackPhaseProperty.IMPACT_MODIFIER, propertyMap).ifPresent(impactModifier::attach);
 		getProperty(AttackPhaseProperty.MAX_STRIKES_MODIFIER, propertyMap).ifPresent(maxStrikesModifier::attach);
+		impactModifier.multiply(EpicFightEnchantments.getImpactScale(itemstack));
+		armorNegationModifier.multiply(EpicFightEnchantments.getArmorNegationScale(itemstack));
 		
 		final double fBaseDamage = weaponBaseDamage;
 		weaponBaseDamage = damageModifier.getResult(playerpatch.getModifiedBaseDamage((float)weaponBaseDamage));
@@ -243,6 +250,8 @@ public abstract class WeaponInnateSkill extends Skill {
 		return this;
 	}
 	
+	public static final int[] CHARGED_ICON_COLORS = { 0xFFFFFFFF, 0xFFFF4040, 0xFFFFE040, 0xFF40F050, 0xFF14C9F2, 0xFF5070FF, 0xFFF050FF };
+	
 	private static final Vec2f[] CLOCK_POS = {
 		new Vec2f(0.5F, 0.5F),
 		new Vec2f(0.5F, 0.0F),
@@ -263,6 +272,11 @@ public abstract class WeaponInnateSkill extends Skill {
 		boolean fullstack = creative || container.isFull();
 		boolean canUse = !container.isDisabled() && container.getSkill().checkExecuteCondition(container);
 		
+		boolean charged = canUse && (fullstack || container.getStack() > 0 || container.isActivated());
+		int chargedColor = charged && ClientConfig.customChargedSkillColor ? ColorSlider.sliderPositionToColor(ClientConfig.chargedSkillColor, CHARGED_ICON_COLORS) : 0xFFFFFFFF;
+		float red = FastColor.ARGB32.red(chargedColor) / 255.0F;
+		float green = FastColor.ARGB32.green(chargedColor) / 255.0F;
+		float blue = FastColor.ARGB32.blue(chargedColor) / 255.0F;
 		float cooldownRatio = (fullstack || container.isActivated()) ? 1.0F : container.getResource(partialTick);
 		int vertexNum = 0;
 		float iconSize = 32.0F;
@@ -311,17 +325,13 @@ public abstract class WeaponInnateSkill extends Skill {
 		
 		RenderSystem.enableBlend();
 		RenderSystem.blendFunc(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA);
-		RenderSystem.setShader(GameRenderer::getPositionTexShader);
+		RenderSystem.setShader(charged && !ClientConfig.customChargedSkillColor ? GameRenderer::getPositionTexShader : EpicFightShaders::getGrayscaleTextureShader);
 		RenderSystem.setShaderTexture(0, container.getSkill().getSkillTexture());
 		
-		if (canUse) {
-			if (container.getStack() > 0) {
-				RenderSystem.setShaderColor(0.0F, 0.64F, 0.72F, 0.8F);
-			} else {
-				RenderSystem.setShaderColor(0.0F, 0.5F, 0.5F, 0.6F);
-			}
+		if (canUse && container.getStack() > 0) {
+			RenderSystem.setShaderColor(red * 0.7F, green * 0.7F, blue * 0.7F, 0.8F);
 		} else {
-			RenderSystem.setShaderColor(0.5F, 0.5F, 0.5F, 0.6F);
+			RenderSystem.setShaderColor(red * 0.65F, green * 0.65F, blue * 0.65F, 0.85F);
 		}
 		
 		PoseStack poseStack = guiGraphics.pose();
@@ -335,11 +345,7 @@ public abstract class WeaponInnateSkill extends Skill {
         bufferbuilder.addVertex(poseStack.last(), lastVertexX, lastVertexY, 0.0F).setUv(lastTexX, lastTexY);
         BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
         
-        if (canUse) {
-			RenderSystem.setShaderColor(0.08F, 0.79F, 0.95F, 1.0F);
-		} else {
-			RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-		}
+        RenderSystem.setShaderColor(red, green, blue, 1.0F);
         
         GL11.glCullFace(GL11.GL_FRONT);
         bufferbuilder = tessellator.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_TEX);

@@ -128,7 +128,25 @@ public class GuardSkill extends Skill implements HoldableSkill {
 	}
 
     @Override
-    public void onInitiate(SkillContainer skillContainer, EntityEventListener eventListener) {
+    public void onInitiateClient(SkillContainer skillContainer) {
+        super.onInitiateClient(skillContainer);
+        
+        if (!skillContainer.getExecutor().getOriginal().isLocalPlayer()) {
+            this.registerGuardMotion(skillContainer, skillContainer.getExecutor().getEventListener());
+        }
+    }
+    
+    @Override
+    public void onRemoveClient(SkillContainer skillContainer) {
+        super.onRemoveClient(skillContainer);
+        
+        if (!skillContainer.getExecutor().getOriginal().isLocalPlayer()) {
+            skillContainer.getExecutor().getEventListener().removeListenersBelongTo(this);
+        }
+    }
+    
+    /// Shows the guard motion while the skill is active, for local and remote players.
+    private void registerGuardMotion(SkillContainer skillContainer, EntityEventListener eventListener) {
         eventListener.registerEvent(
             EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE,
             event -> {
@@ -144,6 +162,11 @@ public class GuardSkill extends Skill implements HoldableSkill {
             },
             this
         );
+    }
+    
+    @Override
+    public void onInitiate(SkillContainer skillContainer, EntityEventListener eventListener) {
+        this.registerGuardMotion(skillContainer, eventListener);
 
         eventListener.registerEvent(
             EpicFightClientEventHooks.Control.MAPPED_MOVEMENT_INPUT_UPDATE,
@@ -174,8 +197,7 @@ public class GuardSkill extends Skill implements HoldableSkill {
                     Vec3 sourceLocation = damageSource.getSourcePosition();
 
                     if (sourceLocation != null) {
-                        Vec3 viewVector = skillContainer.getExecutor().getOriginal().getViewVector(1.0F);
-                        viewVector = viewVector.subtract(0, viewVector.y, 0).normalize();
+                        Vec3 viewVector = Vec3.directionFromRotation(0.0F, skillContainer.getExecutor().getOriginal().getViewYRot(1.0F));
                         Vec3 toSourceLocation = sourceLocation.subtract(skillContainer.getExecutor().getOriginal().position()).normalize();
 
                         if (toSourceLocation.dot(viewVector) > 0.0D) {

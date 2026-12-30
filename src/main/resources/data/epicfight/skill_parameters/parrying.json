@@ -1,4 +1,6 @@
 {
 	"penalizer": 0.6,
-	"parry_window": 8
+	"parry_window": 8,
+	"parry_knockback": 0.5,
+	"parry_stun_time": 0.25
 }

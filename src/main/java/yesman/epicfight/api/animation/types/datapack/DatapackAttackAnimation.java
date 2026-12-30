@@ -166,6 +166,15 @@ public class DatapackAttackAnimation extends AttackAnimation implements Datapack
 				trailObj.addProperty("end_time", trailInfo.endTime());
 				trailObj.addProperty("joint", trailInfo.joint());
 				trailObj.addProperty("item_skin_hand", trailInfo.hand().toString());
+				
+				if (trailInfo.trailLifetime() >= 0) {
+					trailObj.addProperty("lifetime", trailInfo.trailLifetime());
+				}
+				
+				if (trailInfo.interpolateCount() >= 0) {
+					trailObj.addProperty("interpolations", trailInfo.interpolateCount());
+				}
+				
 				trailArray.add(trailObj);
 			}
 			

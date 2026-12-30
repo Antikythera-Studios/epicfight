@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -25,6 +26,7 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			E entity = entitypatch.getOriginal();
 			OpenMatrix4f modelMatrix = new OpenMatrix4f();
 			modelMatrix.scale(new Vec3f(-1.0F, -1.0F, 1.0F)).mulFront(poses[9]).translate(0, 0.02F, 0);
+			PartPose before = model.storePose();
 			model.x = 0;
 			model.y = 0;
 			model.z = 0;
@@ -42,6 +44,7 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			
 			vanillaLayer.render(postStack, buffer, packedLightIn, entity, entity.walkAnimation.position(), entity.walkAnimation.speed(), packedLightIn, entity.tickCount, yRot, xRot);
 			postStack.popPose();
+			model.loadPose(before);
 		}
 	}
 }

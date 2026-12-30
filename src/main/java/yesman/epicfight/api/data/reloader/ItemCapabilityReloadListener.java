@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.collider.Collider;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.data.conditions.Condition;
 import yesman.epicfight.gameasset.ColliderPreset;
 import yesman.epicfight.main.EpicFightMod;
@@ -127,8 +128,13 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 
     private static void setSound(String location, Function<Holder<SoundEvent>, WeaponCapability.Builder> setter) {
         ResourceLocation soundLocation = ResourceLocation.parse(location);
-        Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(soundLocation).get();
-        setter.apply(sound);
+        Optional<Holder.Reference<SoundEvent>> sound = BuiltInRegistries.SOUND_EVENT.getHolder(soundLocation);
+        
+        if (sound.isPresent()) {
+            setter.apply(sound.get());
+        } else {
+            EpicFight.LOGGER.warn("Sound not found: {}", soundLocation);
+        }
     }
 
     public static CapabilityItem deserializeWeapon(Item item, CompoundTag tag) {
@@ -219,10 +225,10 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
                 if (tag.contains("hit_particle"))
                 {
                     ResourceLocation hitParticleLocation = ResourceLocation.parse(tag.getString("hit_particle"));
-                    Holder<ParticleType<?>> hitParticle = BuiltInRegistries.PARTICLE_TYPE.getHolder(hitParticleLocation).get();
-                    if (hitParticle.value() instanceof HitParticleType trueParticle)
+                    Optional<Holder.Reference<ParticleType<?>>> hitParticle = BuiltInRegistries.PARTICLE_TYPE.getHolder(hitParticleLocation);
+                    if (hitParticle.isPresent() && hitParticle.get().value() instanceof HitParticleType)
                     {
-                        weaponBuilder.hitParticle(hitParticle);
+                        weaponBuilder.hitParticle(hitParticle.get());
                     }
                     else
                     {
@@ -232,7 +238,7 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 
                 if (tag.contains("custom_tags")) {
                     for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                        weaponBuilder.addTag(ResourceLocation.parse(customTag.getAsString()));
+                        weaponBuilder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
                     }
                 }
             }
@@ -271,6 +277,9 @@ public class ItemCapabilityReloadListener extends SimpleJsonResourceReloadListen
 		}
 		if (tag.contains("speed_bonus")) {
 			modifierMap.put(Attributes.ATTACK_SPEED, EpicFightAttributes.getSpeedBonusModifier(tag.getDouble("speed_bonus")));
+		}
+		if (tag.contains("reach")) {
+			modifierMap.put(Attributes.ENTITY_INTERACTION_RANGE, EpicFightAttributes.getReachModifier(tag.getDouble("reach")));
 		}
 		
 		return modifierMap;

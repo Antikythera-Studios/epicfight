@@ -400,5 +400,10 @@ public abstract class ParseUtil {
         return ResourceLocation.isValidNamespace(astring[0]) && ResourceLocation.isValidPath(astring[1]);
     }
 
+	/// Converts the location to lowercase if it isn't allowed as a [ResourceLocation] the way it is written.
+	public static String toValidLocation(String location) {
+		return ResourceLocation.tryParse(location) != null ? location : location.toLowerCase(Locale.ROOT);
+	}
+	
 	private ParseUtil() {}
 }

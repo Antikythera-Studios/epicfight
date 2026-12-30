@@ -59,4 +59,10 @@ public class SkillBuilder<B extends SkillBuilder<?>> {
 
 		return (T)this.constructor.apply((B)this);
 	}
+	
+	/// Kept so addons made for older versions still work, new ones use [#build(ResourceLocation)].
+	@Deprecated
+	public <T extends Skill> T build(ResourceLocation key, Class<T> skillClass) {
+		return this.build(key);
+	}
 }

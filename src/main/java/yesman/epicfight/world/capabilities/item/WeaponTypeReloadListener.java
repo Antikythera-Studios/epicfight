@@ -23,11 +23,13 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.EpicFight;
+import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
+import yesman.epicfight.api.data.reloader.SkillReloadListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.registry.WeaponCapabilityPresetRegistryEvent;
 import yesman.epicfight.api.ex_cap.managers.ItemPresetManager;
@@ -75,13 +77,15 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> packEntry, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
         clear();
+        CAPABILITY_COMPOUNDS.clear();
         packEntry.forEach((key, value) -> {
-            CompoundTag compTag = null;
+            CompoundTag compTag;
 
             try {
                 compTag = TagParser.parseTag(value.toString());
             } catch (CommandSyntaxException e) {
-                e.printStackTrace();
+                EpicFight.LOGGER.warn("Error while deserializing weapon type datapack: {}: {}", key, e.getLocalizedMessage());
+                return;
             }
 
             try {
@@ -96,17 +100,18 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> getOrThrow(String typeName) {
-        ResourceLocation rl = ResourceLocation.parse(typeName);
+        Function<Item, ? extends CapabilityItem.Builder<?>> type = get(typeName);
 
-        if (!PRESETS.containsKey(rl)) {
-            throw new IllegalArgumentException("Can't find weapon type: " + rl);
+        if (type == null) {
+            throw new IllegalArgumentException("Can't find weapon type: " + typeName);
         }
 
-        return PRESETS.get(rl);
+        return type;
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> get(String typeName) {
-        return get(ResourceLocation.parse(typeName));
+        Function<Item, ? extends CapabilityItem.Builder<?>> type = get(ResourceLocation.parse(ParseUtil.toValidLocation(typeName)));
+        return type == null ? get(ResourceLocation.parse(typeName.toLowerCase(Locale.ROOT))) : type;
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> get(ResourceLocation typeName) {
@@ -149,15 +154,11 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
         }
 
         if (tag.contains("swing_sound")) {
-            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(ResourceLocation.parse(tag.getString("swing_sound"))).get();
-
-            builder.swingSound(sound);
+            getSound(rl, tag.getString("swing_sound")).ifPresent(builder::swingSound);
         }
 
         if (tag.contains("hit_sound")) {
-            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(ResourceLocation.parse(tag.getString("hit_sound"))).get();
-
-            builder.hitSound(sound);
+            getSound(rl, tag.getString("hit_sound")).ifPresent(builder::hitSound);
         }
 
         CompoundTag combosTag = tag.getCompound("combos");
@@ -185,9 +186,9 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
         for (String key : innateSkillsTag.getAllKeys()) {
             Style style = Style.ENUM_MANAGER.getOrThrow(key);
-            Skill skill = EpicFightRegistries.SKILL.get(ResourceLocation.parse(innateSkillsTag.getString(key)));
+            String skillName = innateSkillsTag.getString(key);
 
-            builder.innateSkill(style, itemstack -> skill);
+            builder.innateSkill(style, itemstack -> SkillReloadListener.getSkill(skillName));
         }
 
         CompoundTag livingmotionModifierTag = tag.getCompound("livingmotion_modifier");
@@ -272,7 +273,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
         if (tag.contains("custom_tags")) {
             for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                builder.addTag(ResourceLocation.parse(customTag.getAsString()));
+                builder.addTag(ResourceLocation.parse(ParseUtil.toValidLocation(customTag.getAsString())));
             }
         }
 
@@ -280,6 +281,17 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
         builder.addTag(rl);
 
         return builder;
+    }
+
+    private static Optional<Holder.Reference<SoundEvent>> getSound(ResourceLocation weaponType, String soundName) {
+        ResourceLocation soundId = ResourceLocation.tryParse(soundName);
+        Optional<Holder.Reference<SoundEvent>> sound = soundId == null ? Optional.empty() : BuiltInRegistries.SOUND_EVENT.getHolder(soundId);
+
+        if (sound.isEmpty()) {
+            EpicFight.LOGGER.warn("Can't find a sound named {} in {}", soundName, weaponType);
+        }
+
+        return sound;
     }
 
     public static Stream<CompoundTag> getWeaponTypeDataStream() {
@@ -306,7 +318,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
             registerDefaultWeaponTypes();
 
             for (CompoundTag tag : packet.tags()) {
-                ResourceLocation rl = ResourceLocation.parse(tag.getString("registry_name"));
+                ResourceLocation rl = ResourceLocation.parse(ParseUtil.toValidLocation(tag.getString("registry_name")));
 
                 try
                 {

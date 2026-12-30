@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 import org.apache.logging.log4j.Logger;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Mesh;
@@ -103,16 +104,18 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 		Pose pose = entitypatch.getAnimator().getPose(1.0F);
 		patchedrenderer.setJointTransforms(entitypatch, entitypatch.getArmature(), pose, 1.0F);
 		this.poseMatrices = entitypatch.getArmature().getPoseAsTransformMatrix(pose, false);
-		this.modelMatrix = entitypatch.getModelMatrix(1.0F);
+		
+		Vector3f drawnScale = entitypatch.getDrawnScale();
+		this.modelMatrix = new OpenMatrix4f().scale(drawnScale.x, drawnScale.y, drawnScale.z).mulBack(entitypatch.getModelMatrix(1.0F));
 		
 		ImmutableList.Builder<RenderableFigure> builder = ImmutableList.builder();
 		
 		entitypatch.getOriginal().getArmorSlots().forEach(itemstack -> {
-			if (!(itemstack.getItem() instanceof ArmorItem)) {
+			if (!(itemstack.getItem() instanceof ArmorItem armorItem)) {
 				return;
 			}
 			
-			EquipmentSlot armorSlot = ((ArmorItem)itemstack.getItem()).getEquipmentSlot();
+			EquipmentSlot armorSlot = armorItem.getEquipmentSlot();
 			SkinnedMesh armor = WearableItemLayer.getCachedModel(itemstack.getItem());
 			ResourceLocation texture = WearableItemLayer.getArmorResource(entitypatch.getOriginal(), itemstack, armorSlot, null);
 			
@@ -136,7 +139,7 @@ public class EntitySnapshot<T extends LivingEntityPatch<?>> {
 		this.handItems = builder$2.build();
 		this.position = entitypatch.getOriginal().position();
 		this.yRot = Mth.wrapDegrees(entitypatch.getYRot());
-		this.heightHalf = entitypatch.getOriginal().getBbHeight() * 0.5F;
+		this.heightHalf = entitypatch.getOriginal().getBbHeight() / drawnScale.y * 0.5F;
 		this.entitypatch = entitypatch;
 	}
 	

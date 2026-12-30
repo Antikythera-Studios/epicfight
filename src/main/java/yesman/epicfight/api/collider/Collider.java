@@ -5,7 +5,13 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,6 +24,7 @@ import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.side.ClientOnly;
+import yesman.epicfight.model.armature.types.ToolHolderArmature;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 import javax.annotation.Nullable;
@@ -49,6 +56,9 @@ public abstract class Collider {
 	 *  embedded in the transform matrix so it propagates through {@code transform()} and shows up
 	 *  in the F3+B debug render. */
 	private static final float MOUNTED_COLLIDER_SCALE = 1.75F;
+	
+	/// The reach vanilla gives players in creative mode, which doesn't make weapons longer
+	private static final ResourceLocation CREATIVE_REACH_MODIFIER = ResourceLocation.withDefaultNamespace("creative_mode_entity_range");
 
 	public List<Entity> updateAndSelectCollideEntity(LivingEntityPatch<?> entitypatch, AttackAnimation attackAnimation, float prevElapsedTime, float elapsedTime, Joint joint, float attackSpeed) {
 		Armature armature = entitypatch.getArmature();
@@ -82,7 +92,9 @@ public abstract class Collider {
 			pose.loadDeep(attackAnimation.getPoseByTime(entitypatch, elapsedTime, 1.0F));
 			armature.getBoundTransformFor(pose, joint, transformMatrix);
 		}
-		
+
+		this.applyReach(entitypatch, joint, transformMatrix);
+
 		OpenMatrix4f toWorldCoord = OpenMatrix4f.ofTranslation(-(float)entitypatch.getOriginal().getX(), (float)entitypatch.getOriginal().getY(), -(float)entitypatch.getOriginal().getZ(), scratch[7]);
 		transformMatrix.mulFront(toWorldCoord.mulBack(entitypatch.getModelMatrix(1.0F)));
 
@@ -98,6 +110,49 @@ public abstract class Collider {
 		this.transform(transformMatrix);
 
 		return this.getCollideEntities(entitypatch.getOriginal());
+	}
+	
+	/// The distance from the joint to the far end of the collider, along the weapon.
+	protected double getLength() {
+		return Math.abs(this.modelCenter.z);
+	}
+	
+	/// Stretches a collider held in a hand along the weapon, so it covers the extra entity reach of a player and the [LivingEntityPatch#getReach] the weapon keeps from its target.
+	protected void applyReach(LivingEntityPatch<?> entitypatch, Joint joint, OpenMatrix4f transformMatrix) {
+		if (!(entitypatch.getArmature() instanceof ToolHolderArmature armature)) {
+			return;
+		}
+		
+		boolean rightHand = joint.getName().equals(armature.rightToolJoint().getName());
+		
+		if (!rightHand && !joint.getName().equals(armature.leftToolJoint().getName())) {
+			return;
+		}
+		
+		double length = this.getLength();
+		
+		if (length < 0.01D) {
+			return;
+		}
+		
+		double reachLength = length;
+		
+		if (entitypatch.getOriginal() instanceof Player player) {
+			AttributeInstance reach = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+			
+			if (reach != null) {
+				AttributeModifier creativeReach = reach.getModifier(CREATIVE_REACH_MODIFIER);
+				reachLength += reach.getValue() - reach.getAttribute().value().getDefaultValue() - (creativeReach == null ? 0.0D : creativeReach.amount());
+			}
+		}
+		
+		// In mirror mode the animation joint is flipped against the hand actually holding the weapon
+		boolean mainHand = rightHand != entitypatch.isMirrorMode();
+		reachLength = Math.max(reachLength, entitypatch.getReach(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND));
+		
+		if (Math.abs(reachLength - length) > 0.001D) {
+			transformMatrix.mulBack(OpenMatrix4f.createScale(1.0F, 1.0F, (float)Math.max(reachLength / length, 0.25D)));
+		}
 	}
 	
 	public List<Entity> getCollideEntities(Entity entity) {

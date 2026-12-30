@@ -1,6 +1,7 @@
 package yesman.epicfight.world.capabilities.item;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.google.common.collect.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -119,7 +120,7 @@ public class CapabilityItem {
 		ImmutableMap.Builder<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMapbuilder = ImmutableMap.builder();
 		
 		for (Map.Entry<Style, Map<Holder<Attribute>, AttributeModifier>> entry : builder.attributeMap.entrySet()) {
-			attributeMapbuilder.put(entry.getKey(), (entry.getValue()));
+			attributeMapbuilder.put(entry.getKey(), new HashMap<>(entry.getValue()));
 		}
 		
 		this.attributeMap = attributeMapbuilder.build();
@@ -156,7 +157,7 @@ public class CapabilityItem {
 			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
 
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
-				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
+				double value = (attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue()) * EpicFightEnchantments.getArmorNegationScale(itemStack);
 
 				if (value > 0.0D) {
 					itemTooltip.add(index, Component.literal(" ").append(Component.translatable(armorNegation.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
@@ -168,7 +169,7 @@ public class CapabilityItem {
 
 				if (value > 0.0D) {
 					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.KNOCKBACK).orElseThrow(), itemStack);
-					value *= (1.0F + i * 0.12F);
+					value *= (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(itemStack);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
 			}
@@ -182,12 +183,23 @@ public class CapabilityItem {
 			} else {
 				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(maxStrikes.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(maxStrikes.value().getDefaultValue()))));
 			}
+			
+			Holder<Attribute> reach = Attributes.ENTITY_INTERACTION_RANGE;
+			
+			if (attribute.containsKey(reach) && attribute.get(reach).amount() != 0.0D) {
+				double value = attribute.get(reach).amount();
+				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable("attribute.name.epicfight.reach.value", (value > 0.0D ? "+" : "") + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
+			}
 		}
 	}
 
 	public void modifyItemTooltip(ItemStack itemstack, List<Component> itemTooltip, LivingEntityPatch<?> entitypatch) {
-
 		Style style = this instanceof RangedWeaponCapability ? Styles.RANGED : this.getStyle(entitypatch);
+		
+		if (style == null) {
+			style = this.canBePlacedOffhand() ? Styles.ONE_HAND : Styles.TWO_HAND;
+		}
+		
 		itemTooltip.add(1, Component.translatable(EpicFight.MODID + ".style." + style.toString().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.DARK_GRAY));
 		
 		int index = 0;
@@ -220,7 +232,7 @@ public class CapabilityItem {
 			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
 			
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
-				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
+				double value = (attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue()) * EpicFightEnchantments.getArmorNegationScale(itemstack);
 
 				if (value > 0.0D) {
 					itemTooltip.add(index, Component.literal(" ").append(Component.translatable(armorNegation.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
@@ -232,7 +244,7 @@ public class CapabilityItem {
 
 				if (value > 0.0D) {
 					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.KNOCKBACK).orElseThrow(), itemstack);
-					value *= (1.0F + i * 0.12F);
+					value *= (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(itemstack);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
 			}
@@ -245,6 +257,13 @@ public class CapabilityItem {
 				}
 			} else {
 				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(maxStrikes.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(maxStrikes.value().getDefaultValue()))));
+			}
+			
+			Holder<Attribute> reach = Attributes.ENTITY_INTERACTION_RANGE;
+			
+			if (attribute.containsKey(reach) && attribute.get(reach).amount() != 0.0D) {
+				double value = attribute.get(reach).amount();
+				itemTooltip.add(index++, Component.literal(" ").append(Component.translatable("attribute.name.epicfight.reach.value", (value > 0.0D ? "+" : "") + ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 			}
 		}
 	}
@@ -489,8 +508,14 @@ public class CapabilityItem {
         return true;
     }
 
+	/// Style providers of other mods may return no style, which doesn't restrict the offhand.
+	public boolean canUseOffhand(LivingEntityPatch<?> entitypatch) {
+		Style style = this.getStyle(entitypatch);
+		return style == null || style.canUseOffhand();
+	}
+	
 	public boolean checkOffhandValid(LivingEntityPatch<?> entitypatch) {
-		return this.getStyle(entitypatch).canUseOffhand() && EpicFightCapabilities.getItemStackCapability(entitypatch.getOriginal().getOffhandItem()).canHoldInOffhandAlone();
+		return this.canUseOffhand(entitypatch) && EpicFightCapabilities.getItemStackCapability(entitypatch.getOriginal().getOffhandItem()).canHoldInOffhandAlone();
 	}
 	
 	public boolean canHoldInOffhandAlone() {
@@ -630,7 +655,7 @@ public class CapabilityItem {
 			Builder<T> result = new Builder<>();
 			result.parent = this.parent;
 			result.identifier = this.identifier;
-			result.attributeMap = this.attributeMap;
+			result.attributeMap = copyAttributes(this.attributeMap);
 			result.category = this.category;
 			result.collider = this.collider;
 			return (T) result;
@@ -640,10 +665,17 @@ public class CapabilityItem {
 		{
 			builder.parent = this.parent;
 			builder.identifier = this.identifier;
-			builder.attributeMap = this.attributeMap;
+			builder.attributeMap = copyAttributes(this.attributeMap);
 			builder.category = this.category;
 			builder.collider = this.collider;
-			builder.customData = this.customData;
+			builder.customData = Maps.newHashMap(this.customData);
+		}
+		
+		/// Copies the attributes of each style, so builders and capabilities made from one another never share them.
+		protected static Map<Style, Map<Holder<Attribute>, AttributeModifier>> copyAttributes(Map<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMap) {
+			Map<Style, Map<Holder<Attribute>, AttributeModifier>> copy = Maps.newHashMap();
+			attributeMap.forEach((style, attributes) -> copy.put(style, new HashMap<>(attributes)));
+			return copy;
 		}
 
 		public T parent(ResourceLocation parent)
@@ -755,7 +787,7 @@ public class CapabilityItem {
 				result.constructor = builder.constructor;
 			}
 			if (builder.attributeMap != null) {
-				result.attributeMap.putAll(builder.attributeMap);
+				result.attributeMap.putAll(copyAttributes(builder.attributeMap));
 			}
 			if (builder.category != null) {
 				result.category = builder.category;

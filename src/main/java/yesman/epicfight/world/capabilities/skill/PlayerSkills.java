@@ -11,7 +11,9 @@ import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillCategory;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlot;
+import yesman.epicfight.skill.SkillSlots;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -127,6 +129,17 @@ public class PlayerSkills {
 		return this.containersBySkill.get(skill);
 	}
 	
+	/// Lists the passive slots of Epic Fight, without the ones of addons
+	public Stream<SkillContainer> listCorePassives() {
+		return this.listSkillContainers().filter(SkillContainer::isCorePassive);
+	}
+	
+	/// Checks if the `maxPassiveSkills` game rule allows one more passive skill
+	public boolean hasRoomForPassive() {
+		int max = EpicFightGameRules.MAX_PASSIVE_SKILLS.getRuleValue(this.skillContainers[0].getExecutor().getOriginal().level());
+		return this.listCorePassives().filter(container -> !container.isEmpty()).count() < max;
+	}
+	
 	public Stream<SkillContainer> listSkillContainers() {
 		return Stream.of(this.skillContainers);
 	}
@@ -152,12 +165,17 @@ public class PlayerSkills {
 	}
 	
 	public void copyFrom(PlayerSkills capabilitySkill) {
+		this.copyFrom(capabilitySkill, false);
+	}
+	
+	/// Copies the skills of the other one, without the innate skill of the held weapon after a death.
+	public void copyFrom(PlayerSkills capabilitySkill, boolean isDeath) {
 		int i = 0;
 		
 		for (SkillContainer container : this.skillContainers) {
 			Skill oldone = capabilitySkill.skillContainers[i].getSkill();
 			
-			if (oldone != null && oldone.getCategory().shouldSynchronize()) {
+			if (oldone != null && oldone.getCategory().shouldSynchronize() && !(isDeath && container.getSlot() == SkillSlots.WEAPON_INNATE)) {
 				container.setSkill(capabilitySkill.skillContainers[i].getSkill());
 				container.setReplaceCooldown(capabilitySkill.skillContainers[i].getReplaceCooldown());
 			}

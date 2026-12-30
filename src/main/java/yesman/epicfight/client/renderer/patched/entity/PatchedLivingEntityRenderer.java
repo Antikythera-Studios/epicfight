@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -31,15 +32,17 @@ import yesman.epicfight.api.client.event.types.registry.RegisterPatchedRenderers
 import yesman.epicfight.api.client.event.types.render.PrepareModelEvent;
 import yesman.epicfight.api.extension.EntityExtension;
 import yesman.epicfight.api.client.model.SkinnedMesh;
+import yesman.epicfight.api.client.model.rebake.ModelSnapshot;
+import yesman.epicfight.api.client.model.rebake.VanillaPoseSync;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec2i;
-import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.renderer.LayerRenderer;
+import yesman.epicfight.client.renderer.ModelOverlays;
 import yesman.epicfight.client.renderer.patched.layer.LayerUtil;
 import yesman.epicfight.client.renderer.patched.layer.PatchedLayer;
-import yesman.epicfight.client.renderer.patched.layer.RenderOriginalModelLayer;
+import yesman.epicfight.client.renderer.patched.layer.SyncedModelLayer;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.mixin.client.MixinLivingEntityRenderer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
@@ -48,6 +51,9 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+
+import javax.annotation.Nullable;
 
 public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>, R extends LivingEntityRenderer<E, M>, AM extends SkinnedMesh> extends PatchedEntityRenderer<E, T, R, AM> implements LayerRenderer<E, T, M> {
 	protected final Map<Class<?>, PatchedLayer<E, T, M, ? extends RenderLayer<E, M>>> patchedLayers = Maps.newHashMap();
@@ -103,15 +109,62 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 					layerClass = layer.getClass().getSuperclass();
 				}
 				
-				if (this.patchedLayers.containsKey(layerClass)) {
-					continue;
-				}
-				
-				this.addPatchedLayer(layerClass, new RenderOriginalModelLayer<> ("Root", new Vec3f(0.0F, this.getDefaultLayerHeightCorrection(), 0.0F), new Vec3f(0.0F, 0.0F, 0.0F)));
+				this.handlerFor(layerClass);
 			}
 		}
 		
 		return this;
+	}
+	
+	private static final Map<Class<?>, Supplier<PatchedLayer<?, ?, ?, ?>>> CLAIMED = Maps.newHashMap();
+
+	public static void claimLayer(Class<?> layerClass, Supplier<PatchedLayer<?, ?, ?, ?>> handler) {
+		CLAIMED.put(layerClass, handler);
+	}
+
+	@SuppressWarnings("unchecked")
+	@Nullable
+	private PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> claimed(Class<?> layerClass) {
+		Supplier<PatchedLayer<?, ?, ?, ?>> handler = CLAIMED.get(layerClass);
+
+		return handler == null ? null : (PatchedLayer<E, T, M, ? extends RenderLayer<E, M>>) handler.get();
+	}
+
+	protected PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> handlerFor(Class<?> layerClass) {
+		PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> exact = this.patchedLayers.get(layerClass);
+
+		if (exact != null) {
+			return exact;
+		}
+
+		PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> claimed = this.claimed(layerClass);
+
+		if (claimed != null) {
+			this.patchedLayers.put(layerClass, claimed);
+
+			return claimed;
+		}
+
+		for (Class<?> ancestor = layerClass.getSuperclass();
+				ancestor != null && RenderLayer.class.isAssignableFrom(ancestor);
+				ancestor = ancestor.getSuperclass()) {
+			PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> inherited = this.patchedLayers.get(ancestor);
+
+			if (inherited == null) {
+				inherited = this.claimed(ancestor);
+			}
+
+			if (inherited != null) {
+				this.patchedLayers.put(layerClass, inherited);
+
+				return inherited;
+			}
+		}
+
+		PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> fallback = new SyncedModelLayer<> ();
+		this.patchedLayers.put(layerClass, fallback);
+
+		return fallback;
 	}
 	
 	@Override
@@ -130,9 +183,12 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 			return;
 		}
 		poseStack.pushPose();
+		poseStack.scale(entity.getScale(), entity.getScale(), entity.getScale());
 		this.mulPoseStack(poseStack, armature, entity, entitypatch, partialTicks);
 		this.prepareVanillaModel(entity, renderer.getModel(), renderer, partialTicks);
 		this.setArmaturePose(entitypatch, armature, partialTicks);
+		ModelSnapshot vanillaPose = ModelSnapshot.of(renderer.getModel());
+		this.syncVanillaModelPose(renderer.getModel(), armature);
 		
 		if (renderType != null) {
 			AM mesh = this.getMeshProvider(entitypatch).get();
@@ -150,6 +206,10 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 				int modifiedLight = LightTexture.pack(lightUv.x, lightUv.y);
 				mesh.draw(poseStack, buffer, renderType, modifiedLight, color.x(), color.y(), color.z(), color.w(), this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
 				
+				for (ModelOverlays.Overlay overlay : ModelOverlays.of(renderType, modifiedLight)) {
+					mesh.draw(poseStack, buffer, overlay.renderType(), overlay.packedLight(), color.x(), color.y(), color.z(), color.w(), this.getOverlayCoord(entity, entitypatch, partialTicks), armature, armature.getPoseMatrices());
+				}
+				
 				entitypatch.getEntityDecorations().listDecorationOverlays().forEach(decorationOverlay -> {
 					if (decorationOverlay.shouldRender()) {
 						Vector4f overlayColor = decorationOverlay.color(partialTicks);
@@ -163,6 +223,10 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 			this.renderLayer(renderer, entitypatch, entity, armature.getPoseMatrices(), buffer, poseStack, packedLight, partialTicks);
 		}
 		
+		if (vanillaPose != null) {
+			vanillaPose.restore();
+		}
+		
 		if (renderType != null) {
 			if (Minecraft.getInstance().getEntityRenderDispatcher().shouldRenderHitBoxes()) {
 				entitypatch.getClientAnimator().renderDebuggingInfoForAllLayers(poseStack, buffer, partialTicks);
@@ -170,6 +234,15 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 		}
 		
 		poseStack.popPose();
+	}
+	
+	protected void syncVanillaModelPose(M model, Armature armature) {
+		if (model instanceof HumanoidModel<?> humanoidModel) {
+			try {
+				VanillaPoseSync.apply(humanoidModel, armature, armature.getPoseMatrices());
+			} catch (Exception e) {
+			}
+		}
 	}
 	
 	protected void prepareVanillaModel(E entity, M model, LivingEntityRenderer<E, M> renderer, float partialTicks) {
@@ -245,9 +318,7 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 				layerClass = layerClass.getSuperclass();
 			}
 			
-			if (this.patchedLayers.containsKey(layerClass)) {
-				this.patchedLayers.get(layerClass).renderLayer(entity, entitypatch, layer, poseStack, buffer, packedLight, poses, bob, f2, f7, partialTicks);
-			}
+			this.handlerFor(layerClass).renderLayer(entity, entitypatch, layer, poseStack, buffer, packedLight, poses, bob, f2, f7, partialTicks);
 		}
 		
 		for (PatchedLayer<E, T, M, ? extends RenderLayer<E, M>> patchedLayer : this.customLayers) {

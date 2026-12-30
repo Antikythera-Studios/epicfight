@@ -143,7 +143,7 @@ public final class VanillaPlayerEventHooks {
 
             if (!playerpatch.getEntityState().canUseItem()) {
                 return true;
-            } else if (itemstack.getUseAnimation() == UseAnim.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+            } else if (itemstack.getUseAnimation() == UseAnim.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(playerpatch)) {
                 StartUsingItemEvent startUsingItemEvent = new StartUsingItemEvent(playerpatch);
                 EpicFightEventHooks.Player.USE_ITEM.postWithListener(startUsingItemEvent, playerpatch.getEventListener());
 

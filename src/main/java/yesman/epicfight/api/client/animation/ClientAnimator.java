@@ -6,6 +6,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.ApiStatus;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.animation.*;
@@ -32,6 +34,10 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class ClientAnimator extends Animator {
+	private static final float MIN_WALK_SPEED = 0.05F;
+	private static final float LEG_WEIGHT_STEP = 0.2F;
+	private static final float GROUND_WEIGHT_STEP = 0.5F;
+	
 	public static Animator getAnimator(LivingEntityPatch<?> entitypatch) {
 		return entitypatch.isLogicalClient() ? new ClientAnimator(entitypatch) : ServerAnimator.getAnimator(entitypatch);
 	}
@@ -43,6 +49,10 @@ public class ClientAnimator extends Animator {
 	private LivingMotion currentMotion;
 	private LivingMotion currentCompositeMotion;
 	private boolean hardPaused;
+	private float livingLegWeight;
+	private float livingLegWeightO;
+	private float groundedWeight;
+	private float groundedWeightO;
 
 	/**
 	 * Pose-evaluation pooling. {@link #poseCache} memoizes composed poses keyed by
@@ -271,6 +281,7 @@ public class ClientAnimator extends Animator {
 			return;
 		}
 		
+		this.updateLegWeights();
 		this.baseLayer.update(this.entitypatch);
 		
 		if (this.baseLayer.animationPlayer.isEnd() && this.baseLayer.nextAnimation == null && this.currentMotion != LivingMotions.DEATH) {
@@ -329,6 +340,28 @@ public class ClientAnimator extends Animator {
 			// Non-stiff combo attacks play on the HIGHEST composite layer, which the line above never shows.
 			EpicFight.LOGGER.info("[ANIMDBG]   hardPaused={} layers={}", this.hardPaused, this.getAllLayers());
 		}
+	}
+	
+	private void updateLegWeights() {
+		LivingEntity entity = this.entitypatch.getOriginal();
+		boolean grounded = entity.onGround() && !entity.isPassenger() && !entity.isVisuallySwimming();
+		boolean floating = entity.isPassenger() || entity.isInWater() || entity.onClimbable() || entity.isFallFlying() || entity instanceof Player player && player.getAbilities().flying;
+		boolean followLivingMotion = grounded ? entity.walkAnimation.speed() > MIN_WALK_SPEED : floating;
+		
+		this.livingLegWeightO = this.livingLegWeight;
+		this.groundedWeightO = this.groundedWeight;
+		this.livingLegWeight = Mth.approach(this.livingLegWeight, followLivingMotion ? 1.0F : 0.0F, LEG_WEIGHT_STEP);
+		this.groundedWeight = Mth.approach(this.groundedWeight, grounded ? 1.0F : 0.0F, GROUND_WEIGHT_STEP);
+	}
+	
+	/// How much the legs follow the living motion over the action being played
+	public float getLivingLegWeight(float partialTick) {
+		return Mth.lerp(partialTick, this.livingLegWeightO, this.livingLegWeight);
+	}
+	
+	/// How much the feet are bound to the ground
+	public float getGroundedWeight(float partialTick) {
+		return Mth.lerp(partialTick, this.groundedWeightO, this.groundedWeight);
 	}
 	
 	@Override
@@ -530,10 +563,20 @@ public class ClientAnimator extends Animator {
 				+ 31 * Float.floatToRawIntBits(entity.xRotO);
 		h = 31 * h + Float.floatToRawIntBits(this.entitypatch.getAttackDirectionPitch(1.0F));
 		h = 31 * h + Float.floatToRawIntBits(this.entitypatch.getMirrorBlend(1.0F));
+		// HumanoidLegSolver (JointMask.ADAPT_LEGS) reads these while composing the pose
+		h = 31 * h + Float.floatToRawIntBits(this.livingLegWeight);
+		h = 31 * h + Float.floatToRawIntBits(this.livingLegWeightO);
+		h = 31 * h + Float.floatToRawIntBits(this.groundedWeight);
+		h = 31 * h + Float.floatToRawIntBits(this.groundedWeightO);
 
 		if (entity != null) {
 			h = 31 * h + (entity.isUsingItem() ? 1 : 0) + (entity.isSprinting() ? 2 : 0)
 					+ (entity.isCrouching() ? 4 : 0) + (entity.isPassenger() ? 8 : 0);
+			// AbstractClientPlayerPatch#poseTick reads these for the gliding head/body
+			// rotation; fallFlyingTicks is capped where getGlidingProgress saturates
+			// (ticks^2/100 hits 1.0 at 10) so a long level glide doesn't keep evicting
+			h = 31 * h + (entity.isFallFlying() ? 1 : 0) + (entity.isAutoSpinAttack() ? 2 : 0);
+			h = 31 * h + Math.min(entity.getFallFlyingTicks(), 10);
 			h = 31 * h + System.identityHashCode(entity.getMainHandItem().getItem());
 			h = 31 * h + System.identityHashCode(entity.getOffhandItem().getItem());
 		}

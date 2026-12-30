@@ -24,6 +24,7 @@ import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.gui.ScreenCalculations.AlignDirection;
 import yesman.epicfight.client.gui.ScreenCalculations.HorizontalBasis;
 import yesman.epicfight.client.gui.ScreenCalculations.VerticalBasis;
+import yesman.epicfight.client.gui.screen.config.ItemsPreferenceScreen;
 import yesman.epicfight.client.gui.widgets.ColorDeterminator;
 import yesman.epicfight.client.online.EpicFightServerConnectionHelper;
 import yesman.epicfight.main.AuthenticationHelper.AuthenticationProvider;
@@ -47,13 +48,15 @@ public class ClientConfig {
     public static final BooleanValue SHOW_EPICFIGHT_ATTRIBUTES_IN_TOOLTIP = BUILDER.define("ingame.show_epicfight_attributes", () -> true);
     public static final DoubleValue TARGET_OUTLINE_COLOR = BUILDER.defineInRange("ingame.target_outline_color", 0.0D, 0.0D, 1.0D);
     public static final EnumValue<BlockGuideOptions> MINE_BLOCK_GUIDE_OPTION = BUILDER.defineEnum("ingame.mine_block_guide_option", BlockGuideOptions.CROSSHAIR);
-    public static final BooleanValue ENABLE_TARGET_ENTITY_GUIDE = BUILDER.define("ingame.enable_target_entity_guide", () -> true);
+    public static final BooleanValue ENABLE_TARGET_ENTITY_GUIDE = BUILDER.define("ingame.enable_target_entity_guide", () -> false);
 
     // Graphics
     public static final BooleanValue BLOOD_EFFECTS = BUILDER.define("ingame.blood_effects", () -> true);
     public static final BooleanValue ACTIVATE_COMPUTE_SHADER = BUILDER.define("ingame.use_compute_shader", () -> true);
     public static final BooleanValue ACTIVATE_PERSISTENT_BUFFER = BUILDER.define("ingame.use_persistent_buffer", () -> true);
     public static final BooleanValue GROUND_SLAMS = BUILDER.define("ingame.ground_slams", () -> true);
+    public static final BooleanValue CUSTOM_CHARGED_SKILL_COLOR = BUILDER.define("ingame.custom_charged_skill_color", () -> false);
+    public static final DoubleValue CHARGED_SKILL_COLOR = BUILDER.defineInRange("ingame.charged_skill_color", 2.0D / 3.0D, 0.0D, 1.0D);
 
     // Model
     public static final IntValue MAX_STUCK_PROJECTILES = BUILDER.defineInRange("ingame.max_hit_projectiles", 30, 0, 30);
@@ -68,11 +71,13 @@ public class ClientConfig {
     public static final IntValue CAMERA_VERTICAL_LOCATION = BUILDER.defineInRange("ingame.camera.vertical_location", 0, -2, 5);
     public static final IntValue CAMERA_ZOOM = BUILDER.defineInRange("ingame.camera.zoom", 3, 6, 10);
     public static final BooleanValue LOCK_ON_SNAPPING = BUILDER.define("ingame.camera.lock_on_quick_shift", () -> true);
+    public static final BooleanValue LOCK_ON_RIDER = BUILDER.define("ingame.camera.lock_on_rider", () -> true);
     public static final IntValue ENTITY_FOCUSING_RANGE = BUILDER.defineInRange("ingame.camera.lock_on_range", 20, 5, 25);
 
     // Controls
     public static final IntValue HOLDING_THRESHOLD = BUILDER.defineInRange("ingame.long_press_count", 2, 1, 10);
     public static final BooleanValue AUTO_PERSPECTIVE_SWITCHING = BUILDER.define("ingame.camera_auto_switch", () -> false);
+    public static final BooleanValue DODGE_BACKWARD_BY_DEFAULT = BUILDER.define("ingame.dodge_backward_by_default", () -> false);
     public static final EnumValue<CanceledVanillaActions> CANCEL_VANILLA_ACTION = BUILDER.defineEnum("ingame.key_conflict_resolve_scope", CanceledVanillaActions.INTERACTION);
     public static final EnumValue<PlayerBehaviorStrategy> PLAYER_BEHAVIOR_STRATEGY = BUILDER.defineEnum("ingame.preference_work", PlayerBehaviorStrategy.ADAPTIVE);
     public static final EnumValue<CameraPerspectiveToggleMode> CAMERA_PERSPECTIVE_TOGGLE_MODE = BUILDER
@@ -104,6 +109,8 @@ public class ClientConfig {
 
         return false;
     });
+
+    public static final ConfigValue<List<? extends String>> CENTERED_CAMERA_ITEMS = BUILDER.defineList("ingame.camera.centered_camera_items", Lists.newArrayList(), null, element -> element instanceof String str && ResourceLocation.tryParse(str) != null);
 
     // UI Component positions
 
@@ -144,6 +151,8 @@ public class ClientConfig {
     public static boolean activateComputeShader = true;
     public static boolean activatePersistentBuffer = true;
     public static boolean groundSlams = true;
+    public static boolean customChargedSkillColor = false;
+    public static double chargedSkillColor = 2.0D / 3.0D;
 
     // Model Config values
     public static int maxStuckProjectiles = 30;
@@ -162,15 +171,32 @@ public class ClientConfig {
     public static int cameraZoom = 3;
     public static int entityFocusingRange = 20;
     public static boolean lockOnSnapping = true;
+    public static boolean lockOnRider = true;
 
     // Control Config values
     public static int holdingThreshold = 2;
     public static boolean autoPerspectiveSwithing = false;
+    public static boolean dodgeBackwardByDefault = false;
     public static CanceledVanillaActions canceledVanillaActions = CanceledVanillaActions.INTERACTION;
     public static PlayerBehaviorStrategy playerBehaviorStrategy = PlayerBehaviorStrategy.ADAPTIVE;
     public static CameraPerspectiveToggleMode cameraPerspectiveToggleMode = CameraPerspectiveToggleMode.VANILLA;
     public static Set<Item> combatCategorizedItems = new java.util.HashSet<>();
     public static Set<Item> miningCategorizedItems = new java.util.HashSet<>();
+
+    /// The old name of [#combatCategorizedItems], kept for addons.
+    @Deprecated
+    public static Set<Item> combatPreferredItems;
+
+    /// The old name of [#miningCategorizedItems], kept for addons.
+    @Deprecated
+    public static Set<Item> miningPreferredItems;
+
+    /// The item lists as they were loaded. The config is empty until the default lists are changed.
+    private static Set<Item> savedCombatItems = Set.of();
+    private static Set<Item> savedMiningItems = Set.of();
+
+    /// Items that keep the TPS camera behind the player, without [#cameraHorizontalLocation]
+    public static Set<Item> centeredCameraItems;
 
     // UI Config values
     public static boolean showTargetIndicator = true;
@@ -179,7 +205,7 @@ public class ClientConfig {
     public static double targetOutlineColor = 0.0;
     public static int packedTargetOutlineColor = 0xFFFFFFFF;
     public static BlockGuideOptions mineBlockGuideOption = BlockGuideOptions.CROSSHAIR;
-    public static boolean enableTargetEntityGuide = true;
+    public static boolean enableTargetEntityGuide = false;
 
     // UI Component position values
     public static int staminaBarX = 120;
@@ -214,6 +240,8 @@ public class ClientConfig {
         activateComputeShader = ACTIVATE_COMPUTE_SHADER.get();
         activatePersistentBuffer = ACTIVATE_PERSISTENT_BUFFER.get();
         groundSlams = GROUND_SLAMS.get();
+        customChargedSkillColor = CUSTOM_CHARGED_SKILL_COLOR.get();
+        chargedSkillColor = CHARGED_SKILL_COLOR.get();
         enableAnimatedFirstPersonModel = ENABLE_ANIMATED_FIRST_PERSON_MODEL.get();
         mineBlockGuideOption = MINE_BLOCK_GUIDE_OPTION.get();
         enableTargetEntityGuide = ENABLE_TARGET_ENTITY_GUIDE.get();
@@ -228,7 +256,9 @@ public class ClientConfig {
 
         holdingThreshold = HOLDING_THRESHOLD.get();
         autoPerspectiveSwithing = AUTO_PERSPECTIVE_SWITCHING.get();
+        dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get();
         lockOnSnapping = LOCK_ON_SNAPPING.get();
+        lockOnRider = LOCK_ON_RIDER.get();
 
         canceledVanillaActions = CANCEL_VANILLA_ACTION.get();
         playerBehaviorStrategy = PLAYER_BEHAVIOR_STRATEGY.get();
@@ -240,6 +270,9 @@ public class ClientConfig {
         miningCategorizedItems = MINING_CATEGORIZED_ITEMS.get().stream()
                 .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
                 .collect(Collectors.toSet());
+        combatPreferredItems = combatCategorizedItems;
+        miningPreferredItems = miningCategorizedItems;
+        centeredCameraItems = readCenteredCameraItems();
 
         showTargetIndicator = SHOW_TARGET_INDICATOR.get();
         healthBarVisibility = HEALTH_BAR_VISIBILITY.get();
@@ -280,6 +313,39 @@ public class ClientConfig {
         if (EpicFightServerConnectionHelper.supported() && ClientEngine.getInstance().getAuthHelper().valid()) {
             ClientEngine.getInstance().getAuthHelper().initialize(ACCESS_TOKEN, REFRESH_TOKNE, PROVIDER);
         }
+    }
+
+    /// Fills the item lists with their defaults if the config has none
+    @ApiStatus.Internal
+    public static void initItemCategories() {
+        if (combatCategorizedItems.isEmpty() && miningCategorizedItems.isEmpty()) {
+            ItemsPreferenceScreen.resetItems();
+        }
+
+        rememberSavedItems();
+    }
+
+    private static void rememberSavedItems() {
+        savedCombatItems = Set.copyOf(combatCategorizedItems);
+        savedMiningItems = Set.copyOf(miningCategorizedItems);
+    }
+
+    private static void trackItems(Set<Item> current, Set<Item> saved, ConfigValue<List<? extends String>> config, List<Runnable> save, List<Runnable> discard) {
+        if (!current.equals(saved)) {
+            save.add(() -> {
+                config.set(current.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList());
+                config.save();
+                rememberSavedItems();
+            });
+            discard.add(() -> {
+                current.clear();
+                current.addAll(saved);
+            });
+        }
+    }
+
+    private static Set<Item> readCenteredCameraItems() {
+        return CENTERED_CAMERA_ITEMS.get().stream().map(ResourceLocation::parse).filter(BuiltInRegistries.ITEM::containsKey).map(BuiltInRegistries.ITEM::get).collect(Collectors.toSet());
     }
 
     /// Gathers unsaved configuration changes and enqueues work for each case the user save or discard changes
@@ -344,6 +410,22 @@ public class ClientConfig {
                 GROUND_SLAMS.save();
             });
             discard.add(() -> groundSlams = GROUND_SLAMS.get());
+        }
+
+        if (customChargedSkillColor != CUSTOM_CHARGED_SKILL_COLOR.get()) {
+            save.add(() -> {
+                CUSTOM_CHARGED_SKILL_COLOR.set(customChargedSkillColor);
+                CUSTOM_CHARGED_SKILL_COLOR.save();
+            });
+            discard.add(() -> customChargedSkillColor = CUSTOM_CHARGED_SKILL_COLOR.get());
+        }
+
+        if (chargedSkillColor != CHARGED_SKILL_COLOR.get()) {
+            save.add(() -> {
+                CHARGED_SKILL_COLOR.set(chargedSkillColor);
+                CHARGED_SKILL_COLOR.save();
+            });
+            discard.add(() -> chargedSkillColor = CHARGED_SKILL_COLOR.get());
         }
 
         if (enableAnimatedFirstPersonModel != ENABLE_ANIMATED_FIRST_PERSON_MODEL.get()) {
@@ -443,12 +525,28 @@ public class ClientConfig {
             discard.add(() -> autoPerspectiveSwithing = AUTO_PERSPECTIVE_SWITCHING.get());
         }
 
+        if (dodgeBackwardByDefault != DODGE_BACKWARD_BY_DEFAULT.get()) {
+            save.add(() -> {
+                DODGE_BACKWARD_BY_DEFAULT.set(dodgeBackwardByDefault);
+                DODGE_BACKWARD_BY_DEFAULT.save();
+            });
+            discard.add(() -> dodgeBackwardByDefault = DODGE_BACKWARD_BY_DEFAULT.get());
+        }
+
         if (lockOnSnapping != LOCK_ON_SNAPPING.get()) {
             save.add(() -> {
                 LOCK_ON_SNAPPING.set(lockOnSnapping);
                 LOCK_ON_SNAPPING.save();
             });
             discard.add(() -> lockOnSnapping = LOCK_ON_SNAPPING.get());
+        }
+
+        if (lockOnRider != LOCK_ON_RIDER.get()) {
+            save.add(() -> {
+                LOCK_ON_RIDER.set(lockOnRider);
+                LOCK_ON_RIDER.save();
+            });
+            discard.add(() -> lockOnRider = LOCK_ON_RIDER.get());
         }
 
         if (canceledVanillaActions != CANCEL_VANILLA_ACTION.get()) {
@@ -467,37 +565,15 @@ public class ClientConfig {
             discard.add(() -> playerBehaviorStrategy = PLAYER_BEHAVIOR_STRATEGY.get());
         }
 
-        if (!combatCategorizedItems.equals(
-            COMBAT_CATEGORIZED_ITEMS.get().stream()
-                .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                .collect(Collectors.toSet())
-        )
-        ) {
-            save.add(() -> {
-                COMBAT_CATEGORIZED_ITEMS.set(combatCategorizedItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).toList());
-                COMBAT_CATEGORIZED_ITEMS.save();
-            });
-            discard.add(() -> {
-                combatCategorizedItems.clear();
-                combatCategorizedItems.addAll(COMBAT_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
-            });
-        }
+        trackItems(combatCategorizedItems, savedCombatItems, COMBAT_CATEGORIZED_ITEMS, save, discard);
+        trackItems(miningCategorizedItems, savedMiningItems, MINING_CATEGORIZED_ITEMS, save, discard);
 
-        if (
-            !miningCategorizedItems.equals(
-                MINING_CATEGORIZED_ITEMS.get().stream()
-                    .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                    .collect(Collectors.toSet())
-            )
-        ) {
+        if (!centeredCameraItems.equals(readCenteredCameraItems())) {
             save.add(() -> {
-                MINING_CATEGORIZED_ITEMS.set(miningCategorizedItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).toList());
-                MINING_CATEGORIZED_ITEMS.save();
+                CENTERED_CAMERA_ITEMS.set(centeredCameraItems.stream().map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList());
+                CENTERED_CAMERA_ITEMS.save();
             });
-            discard.add(() -> {
-                miningCategorizedItems.clear();
-                miningCategorizedItems.addAll(MINING_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
-            });
+            discard.add(() -> centeredCameraItems = readCenteredCameraItems());
         }
 
         if (showTargetIndicator != SHOW_TARGET_INDICATOR.get()) {

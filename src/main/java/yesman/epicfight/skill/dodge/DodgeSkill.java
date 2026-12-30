@@ -16,6 +16,7 @@ import yesman.epicfight.api.client.input.MovementDirection;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.input.InputUtils;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
+import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.registry.entries.EpicFightMovesetData;
 import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillBuilder;
@@ -66,8 +67,8 @@ public class DodgeSkill extends Skill {
 		InputUtils.sneakingTick(localPlayer, false, pulse);
 		
         final MovementDirection movementDirection = MovementDirection.fromInputState(InputManager.getInputState(localPlayer.input));
-		final int vertic = movementDirection.vertical();
 		final int horizon = movementDirection.horizontal();
+		final int vertic = movementDirection.vertical() == 0 && horizon == 0 && ClientConfig.dodgeBackwardByDefault ? -1 : movementDirection.vertical();
         float yRot = EpicFightCameraAPI.getInstance().getForwardYRot();
 		float degree = Mth.wrapDegrees(-(90 * horizon * (1 - Math.abs(vertic)) + 45 * vertic * horizon) + yRot);
 		

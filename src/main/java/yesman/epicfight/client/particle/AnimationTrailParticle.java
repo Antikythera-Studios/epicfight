@@ -3,6 +3,7 @@ package yesman.epicfight.client.particle;
 import java.util.List;
 import java.util.Optional;
 
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -96,6 +97,10 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		this.animation = animation;
 		this.invisibleTrailEdges = Lists.newLinkedList();
 		
+		Vector3f drawnScale = this.owner.getDrawnScale();
+		float maxScale = drawnScale.get(drawnScale.maxComponent());
+		this.setSize(this.bbWidth * maxScale, this.bbHeight * maxScale);
+		
 		Pose prevPose = this.owner.getAnimator().getPose(0.0F);
 		Pose middlePose = this.owner.getAnimator().getPose(0.5F);
 		Pose currentPose = this.owner.getAnimator().getPose(1.0F);
@@ -110,6 +115,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		
 		OpenMatrix4f.ofTranslation((float)posOld.x, (float)posOld.y, (float)posOld.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(this.owner.getModelMatrix(0.0F));
 		armature.getBoundTransformFor(prevPose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 prevStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());
@@ -117,6 +123,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		
 		OpenMatrix4f.ofTranslation((float)posMid.x, (float)posMid.y, (float)posMid.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(this.owner.getModelMatrix(0.5F));
 		armature.getBoundTransformFor(middlePose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 middleStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());
@@ -124,6 +131,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		
 		OpenMatrix4f.ofTranslation((float)posCur.x, (float)posCur.y, (float)posCur.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(this.owner.getModelMatrix(1.0F));
 		armature.getBoundTransformFor(currentPose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 currentStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());
@@ -221,6 +229,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		}
 		
 		TrailInfo trailInfo = this.trailInfo;
+		Vector3f drawnScale = this.owner.getDrawnScale();
 		Pose prevPose = this.owner.getAnimator().getPose(0.0F);//this.lastPose;
 		Pose currentPose = this.owner.getAnimator().getPose(1.0F);
 		Pose middlePose = this.owner.getAnimator().getPose(0.5F);//Pose.interpolatePose(prevPose, currentPose, 0.5F);
@@ -238,6 +247,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		// prev
 		OpenMatrix4f.ofTranslation((float)posOld.x, (float)posOld.y, (float)posOld.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(this.owner.getModelMatrix(0.0F));
 		armature.getBoundTransformFor(prevPose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 prevStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());
@@ -247,6 +257,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		// current model matrix, i.e. identical to it -- only the position lerps.
 		OpenMatrix4f.ofTranslation((float)posMid.x, (float)posMid.y, (float)posMid.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(curModelMatrix);
 		armature.getBoundTransformFor(middlePose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 middleStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());
@@ -255,6 +266,7 @@ public class AnimationTrailParticle extends AbstractTrailParticle<LivingEntityPa
 		// current
 		OpenMatrix4f.ofTranslation((float)posCur.x, (float)posCur.y, (float)posCur.z, modelTf)
 			.rotateDeg(180.0F, Vec3f.Y_AXIS)
+			.scale(drawnScale.x, drawnScale.y, drawnScale.z)
 			.mulBack(curModelMatrix);
 		armature.getBoundTransformFor(currentPose, this.joint, jointTf).mulFront(modelTf);
 		Vec3 currentStartPos = OpenMatrix4f.transform(jointTf, trailInfo.start());

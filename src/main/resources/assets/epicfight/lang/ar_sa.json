@@ -511,5 +511,15 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "ما هو الكيان الذي يجب عرضه على شريط الصحة؟\n\nمصاب: الكيانات التي لديها أقل من الصحة الكاملة.\nالهدف: الهدف الحالي للاعب.\nعدم: تعطيل شريط الصحة.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "إظهار مؤشر الهدف",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "تشغيل/إيقاف مؤشر الهدف",
+	"gui.epicfight.widget.settings.model.export_armor_models": "تصدير نماذج الدروع",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "تصدير جميع نماذج الدروع المخصصة كحزمة موارد",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "مدة الضغط المطول",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "يحدد عدد الدقائق التي سيستغرقها للتعرف على ضغطة طويلة. تستخدم لمهارات الأسلحة و المراوغة",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "التغيير التلقائي للكاميرا",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "التبديل التلقائي إلى الشخص الأول/الثالث عند تغيير وضع التعدين/المعركة"
 }

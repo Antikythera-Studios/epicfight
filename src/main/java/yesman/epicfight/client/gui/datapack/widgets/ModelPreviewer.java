@@ -639,7 +639,11 @@ public class ModelPreviewer extends AbstractWidget implements ResizableComponent
 		if (scissorApplied) {
 			guiGraphics.enableScissor(screenrectangle.left(), screenrectangle.top(), screenrectangle.right(), screenrectangle.bottom());
 		}
-
+		
+		if (this.backgroundClearColor == null) {
+			EditorTextures.field(guiGraphics, this._getX(), this._getY(), this._getWidth(), this._getHeight(), true, false);
+		}
+		
 		this.modelRenderTarget.blitToScreen(guiGraphics);
 
 		if (this.animator != null) {
@@ -879,7 +883,10 @@ public class ModelPreviewer extends AbstractWidget implements ResizableComponent
 				this.prevElapsedTime = this.elapsedTime;
 				this.elapsedTime += EpicFightSharedConstants.A_TICK * (this.isReversed() && nowPlay.canBePlayedReverse() ? -1.0F : 1.0F);
 				
-				if (this.elapsedTime >= nowPlay.getTotalTime()) {
+				if (nowPlay.isRepeat() && nowPlay.getTotalTime() <= 0.0F) {
+					this.prevElapsedTime = 0.0F;
+					this.elapsedTime = 0.0F;
+				} else if (this.elapsedTime >= nowPlay.getTotalTime()) {
 					if (nowPlay.isRepeat()) {
 						this.prevElapsedTime = 0;
 						this.elapsedTime %= nowPlay.getTotalTime();
@@ -1350,9 +1357,9 @@ public class ModelPreviewer extends AbstractWidget implements ResizableComponent
 		}
 	}
 	
-	/*******************************************************************
-	 * @ResizableComponent variables                                   *
-	 *******************************************************************/
+	// ***************************************************************
+	// ResizableComponent
+	// ***************************************************************
 	private int x1;
 	private int x2;
 	private int y1;

@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -29,6 +28,8 @@ import yesman.epicfight.data.conditions.Condition.EntityPatchCondition;
 import yesman.epicfight.data.conditions.Condition.ParameterEditor;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.entries.EpicFightConditions;
+import yesman.epicfight.client.gui.datapack.widgets.EditorTextures;
+import yesman.epicfight.client.gui.datapack.widgets.EditorButton;
 
 public class OffhandValidatorScreen extends Screen {
 	private final Screen parentScreen;
@@ -38,7 +39,7 @@ public class OffhandValidatorScreen extends Screen {
 	private Grid parameterGrid;
 	
 	public OffhandValidatorScreen(Screen parentScreen, CompoundTag rootTag) {
-		super(Component.translatable("datapack_edit.weapon_type.offhand_validator"));
+		super(Component.translatable("datapack_edit.weapon_type.offhand_visibility"));
 		
 		this.minecraft = Minecraft.getInstance();
 		this.font = Minecraft.getInstance().font;
@@ -171,7 +172,7 @@ public class OffhandValidatorScreen extends Screen {
 		this.addRenderableWidget(this.conditionGrid);
 		this.addRenderableWidget(this.parameterGrid);
 		
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button) -> {
+		this.addRenderableWidget(new EditorButton(Button.builder(CommonComponents.GUI_OK, (button) -> {
 			ListTag newListTag = new ListTag();
 			int idx = 0;
 			
@@ -181,25 +182,25 @@ public class OffhandValidatorScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save row " + idx + ": " + e.getMessage(), this, (button2) -> {
+					this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.save_failed", EditorException.from(e).at(Component.translatable("datapack_edit.error.row", idx + 1).getString()), this, (button2) -> {
 						this.minecraft.setScreen(this);
-					}, 180, 90).autoCalculateHeight());
+					}));
 					return;
 				}
 			}
 			
 			this.rootTag.put("offhand_item_compatible_predicate", newListTag);
 			this.onClose();
-		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21)));
 		
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
+		this.addRenderableWidget(new EditorButton(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 														(button2) -> {
 															this.onClose();
 														}, (button2) -> {
 															this.minecraft.setScreen(this);
 														}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21)));
 	}
 	
 	@Override
@@ -209,27 +210,17 @@ public class OffhandValidatorScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
 		int yBegin = 32;
 		int yEnd = this.height - 45;
 		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
+		EditorTextures.titledBackground(guiGraphics, this, yBegin, yEnd);
 		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		for (net.minecraft.client.gui.components.Renderable renderable : this.renderables) {
-			renderable.render(guiGraphics, mouseX, mouseY, partialTick);
-		}
+		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	}
+	
+	/// Left empty because [#render] draws the editor background
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 	}
 	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
@@ -237,7 +228,7 @@ public class OffhandValidatorScreen extends Screen {
 			Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(tag.getString("predicate")));
 			condition.get().read(tag);
 		} catch (Exception e) {
-			throw new IllegalStateException(e.getMessage());
+			throw EditorException.from(e);
 		}
 	}
 }

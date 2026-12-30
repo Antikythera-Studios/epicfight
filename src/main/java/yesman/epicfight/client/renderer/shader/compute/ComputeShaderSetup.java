@@ -70,7 +70,7 @@ public abstract class ComputeShaderSetup {
 
         this.arrayObjectId = GlStateManager._glGenVertexArrays();
         int currentBoundVao = GlStateManager._getInteger(GLConstants.GL_VERTEX_ARRAY_BINDING);
-        int currentBoundVbo = GlStateManager._getInteger(GLConstants.GL_VERTEX_ARRAY_BUFFER_BINDING);
+        int currentBoundVbo = GlStateManager._getInteger(GLConstants.GL_ARRAY_BUFFER_BINDING);
         GlStateManager._glBindVertexArray(this.arrayObjectId);
 
         List<Float> uvList = Lists.newArrayList();
@@ -199,7 +199,14 @@ public abstract class ComputeShaderSetup {
 
     public abstract int vertexCount();
 
+    private boolean destroyed;
+
     public void destroyBuffers() {
+        if (this.destroyed) {
+            return;
+        }
+
+        this.destroyed = true;
         this.vObjBO.close();
         this.jointBO.close();
         this.elementsBO.close();

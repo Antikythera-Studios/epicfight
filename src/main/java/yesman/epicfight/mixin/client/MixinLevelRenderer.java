@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+import yesman.epicfight.api.client.model.rebake.OffscreenCapture;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.client.renderer.EpicFightFrustumHolder;
 import yesman.epicfight.config.ClientConfig;
@@ -96,6 +97,13 @@ public class MixinLevelRenderer {
 				double dist2 = cam.distanceToSqr(x, y, z);
 				yesman.epicfight.EpicFight.LOGGER.info("[TRAILDBG]   addParticleInternal type={} force={} decreased={} spawnPos=({},{},{}) camDist2={} dropByDist={}", key, force, decreased, x, y, z, (long)dist2, !force && dist2 > 1024.0);
 			}
+		}
+	}
+	
+	@Inject(method = "shouldShowEntityOutlines()Z", at = @At("HEAD"), cancellable = true)
+	private void epicfight$shouldShowEntityOutlines(CallbackInfoReturnable<Boolean> callbackInfo) {
+		if (OffscreenCapture.isActive()) {
+			callbackInfo.setReturnValue(false);
 		}
 	}
 }

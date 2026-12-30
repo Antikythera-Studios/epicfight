@@ -13,12 +13,14 @@ import yesman.epicfight.api.client.event.types.render.RenderHandEvent;
 
 @Mixin(value = ItemInHandRenderer.class)
 public abstract class MixinItemInHandRenderer {
+    /// Runs before the hands are chosen, as vanilla skips the main hand while a bow or a crossbow is used with the offhand.
     @Inject(
         method = "renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            ordinal = 0
+            target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V",
+            ordinal = 1,
+            shift = At.Shift.AFTER
         ),
         cancellable = true
     )

@@ -160,8 +160,25 @@ public class VanillaModelTransformer extends HumanoidModelTransformer {
 		return SingleGroupVertexBuilder.loadVertexInformation(vertices, indices);
 	}
 	
+	/// Vanilla puts the limbs at their place when it draws, so a model may leave them at the origin.
+	private static PartPose getRootPose(String partName, ModelPart part) {
+		PartPose pose = part.getInitialPose();
+		
+		if (pose.x != 0.0F || pose.y != 0.0F || pose.z != 0.0F) {
+			return pose;
+		}
+		
+		return switch (partName) {
+			case "rightArm" -> PartPose.offsetAndRotation(-5.0F, 2.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "leftArm" -> PartPose.offsetAndRotation(5.0F, 2.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "rightLeg" -> PartPose.offsetAndRotation(-1.9F, 12.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			case "leftLeg" -> PartPose.offsetAndRotation(1.9F, 12.0F, 0.0F, pose.xRot, pose.yRot, pose.zRot);
+			default -> pose;
+		};
+	}
+	
 	private static void bake(PoseStack poseStack, String partName, VanillaModelPartition modelpartition, ModelPart part, List<SingleGroupVertexBuilder> vertices, Map<MeshPartDefinition, IntList> indices, List<String> path, PartTransformer.IndexCounter indexCounter, boolean bindPart) {
-		PartPose initialPose = part.getInitialPose();
+		PartPose initialPose = bindPart ? part.getInitialPose() : getRootPose(partName, part);
 		
 		poseStack.pushPose();
 		poseStack.translate(initialPose.x, initialPose.y, initialPose.z);
@@ -389,14 +406,18 @@ public class VanillaModelTransformer extends HumanoidModelTransformer {
 				return new VertexWeight(y, 0.0F, 1.0F);
 			}
 			
-			int index = -1;
-			for (int i = 0; i < WEIGHT_ALONG_Y.length; i++) {
+			for (int i = 0; i < WEIGHT_ALONG_Y.length - 1; i++) {
+				VertexWeight lower = WEIGHT_ALONG_Y[i];
+				VertexWeight upper = WEIGHT_ALONG_Y[i + 1];
 				
-			}
-			
-			if (index > 0) {
-				VertexWeight pair = WEIGHT_ALONG_Y[index];
-				return new VertexWeight(y, pair.chestWeight, pair.torsoWeight);
+				if (y >= lower.yClipCoord && y <= upper.yClipCoord) {
+					float span = upper.yClipCoord - lower.yClipCoord;
+					float t = span > 1.0E-5F ? (y - lower.yClipCoord) / span : 0.0F;
+					
+					return new VertexWeight(y,
+						lower.chestWeight + (upper.chestWeight - lower.chestWeight) * t,
+						lower.torsoWeight + (upper.torsoWeight - lower.torsoWeight) * t);
+				}
 			}
 			
 			return new VertexWeight(y, 1.0F, 0.0F);
@@ -561,9 +582,9 @@ public class VanillaModelTransformer extends HumanoidModelTransformer {
 		double minX = Double.MAX_VALUE;
 		double minY = Double.MAX_VALUE;
 		double minZ = Double.MAX_VALUE;
-		double maxX = Double.MIN_VALUE;
-		double maxY = Double.MIN_VALUE;
-		double maxZ = Double.MIN_VALUE;
+		double maxX = -Double.MAX_VALUE;
+		double maxY = -Double.MAX_VALUE;
+		double maxZ = -Double.MAX_VALUE;
 		
 		Matrix4f matrix = poseStack.last().pose();
 		
