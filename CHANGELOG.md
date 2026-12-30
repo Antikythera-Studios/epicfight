@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `neoforge_compat` is now a fully optional integration: dropped from `depends`, removed from the build classpath, and all event bridging goes through `NeoForgeCompatBridge` via reflection when the mod is present
 
 ### Fixed
+- Armor trims drawn as scattered pixels on players in battle mode
+- Weapons of other players shrinking to nothing for a moment when they come back into view
 - Config class collision with ForgeConfigAPIPort causing `NoSuchMethodError` on startup
 - Mouse binding and block breaking not working in Epic Fight combat mode
 - Inverted block outline cancellation logic

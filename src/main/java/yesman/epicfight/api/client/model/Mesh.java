@@ -76,13 +76,14 @@ public interface Mesh {
 	
 	@FunctionalInterface
 	public interface DrawingFunction {
+		/// Not chained, as the vanilla sprite wrapper of armor trims returns the buffer it wraps, which would skip its UV mapping.
 		public static final DrawingFunction NEW_ENTITY = (builder, posX, posY, posZ, normX, normY, normZ, packedLight, r, g, b, a, u, v, overlay) -> {
-			builder.addVertex(posX, posY, posZ)
-			        .setColor(r, g, b, a)
-			        .setUv(u, v)
-			        .setOverlay(overlay)
-			        .setLight(packedLight)
-			        .setNormal(normX, normY, normZ);
+			builder.addVertex(posX, posY, posZ);
+			builder.setColor(r, g, b, a);
+			builder.setUv(u, v);
+			builder.setOverlay(overlay);
+			builder.setLight(packedLight);
+			builder.setNormal(normX, normY, normZ);
 		};
 		
 		public static final DrawingFunction POSITION_TEX = (builder, posX, posY, posZ, normX, normY, normZ, packedLight, r, g, b, a, u, v, overlay) -> {
