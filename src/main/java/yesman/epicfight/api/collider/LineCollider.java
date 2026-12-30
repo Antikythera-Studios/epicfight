@@ -2,12 +2,12 @@ package yesman.epicfight.api.collider;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.model.Armature;
@@ -15,6 +15,7 @@ import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import yesman.epicfight.client.renderer.RenderingTool;
 
 public class LineCollider extends Collider {
 	protected Vec3 modelVec;
@@ -61,8 +62,8 @@ public class LineCollider extends Collider {
 			}
 		}
 		
-		startX = Mth.clamp((opponent.minX + this.worldCenter.x) / -this.worldVec.x, 0, 1);
-		endX = Mth.clamp((opponent.maxX + this.worldCenter.x) / -this.worldVec.x, 0, 1);
+		startX = Math.clamp((opponent.minX + this.worldCenter.x) / -this.worldVec.x, 0, 1);
+		endX = Math.clamp((opponent.maxX + this.worldCenter.x) / -this.worldVec.x, 0, 1);
 
 		if (startX > endX) {
 			double temp = startX;
@@ -83,8 +84,8 @@ public class LineCollider extends Collider {
 			}
 		}
 		
-		startY = Mth.clamp((float)(opponent.minY - this.worldCenter.y) / this.worldVec.y, 0, 1);
-		endY = Mth.clamp((float)(opponent.maxY - this.worldCenter.y) / this.worldVec.y, 0, 1);
+		startY = Math.clamp((float)(opponent.minY - this.worldCenter.y) / this.worldVec.y, 0, 1);
+		endY = Math.clamp((float)(opponent.maxY - this.worldCenter.y) / this.worldVec.y, 0, 1);
 		
 		if (startY > endY) {
 			double temp = startY;
@@ -105,8 +106,8 @@ public class LineCollider extends Collider {
 			}
 		}
 		
-		startZ = Mth.clamp((float)(opponent.minZ + this.worldCenter.z) / -this.worldVec.z, 0, 1);
-		endZ = Mth.clamp((float)(opponent.maxZ + this.worldCenter.z) / -this.worldVec.z, 0, 1);
+		startZ = Math.clamp((float)(opponent.minZ + this.worldCenter.z) / -this.worldVec.z, 0, 1);
+		endZ = Math.clamp((float)(opponent.maxZ + this.worldCenter.z) / -this.worldVec.z, 0, 1);
 		
 		if (startZ > endZ) {
 			double temp = startZ;
@@ -130,26 +131,34 @@ public class LineCollider extends Collider {
 		return EpicFightRenderTypes.debugCollider();
 	}
 	
-	@Override @ClientOnly
-	public void drawInternal(PoseStack poseStack, VertexConsumer vertexConsumer, Armature armature, Joint joint, Pose pose1, Pose pose2, float partialTicks, int color) {
-		OpenMatrix4f poseMatrix;
-		Pose interpolatedPose = Pose.interpolatePose(pose1, pose2, partialTicks);
-		
-		if (armature.rootJoint.equals(joint)) {
-			poseMatrix = interpolatedPose.orElseEmpty("Root").getAnimationBoundMatrix(armature.rootJoint, new OpenMatrix4f()).removeTranslation();
-		} else {
-			poseMatrix = armature.getBoundTransformFor(interpolatedPose, joint);
-		}
-		
-		MathUtils.mulStack(poseStack, poseMatrix);
-        Matrix4f matrix = poseStack.last().pose();
-        float startX = (float)this.modelCenter.x;
-        float startY = (float)this.modelCenter.y;
-        float startZ = (float)this.modelCenter.z;
-        float endX = (float)(this.modelCenter.x + this.modelVec.x);
-        float endY = (float)(this.modelCenter.y + this.modelVec.y);
-        float endZ = (float)(this.modelCenter.z + this.modelVec.z);
-        vertexConsumer.addVertex(matrix, startX, startY, startZ).setColor(color);
-        vertexConsumer.addVertex(matrix, endX, endY, endZ).setColor(color);
-	}
+    @Override @ClientOnly
+    public void drawInternal(PoseStack poseStack, VertexConsumer output, Armature armature, Joint joint,
+                             Pose previous, Pose current, float partialTick, int color) {
+        poseStack.pushPose();
+        try {
+            MathUtils.mulStack(poseStack, boundTransform(armature, joint, Pose.interpolatePose(previous, current, partialTick)));
+            this.drawLine(poseStack.last(), output, color);
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
+    @Override @ClientOnly
+    protected void submitDebugShape(PoseStack poseStack, SubmitNodeCollector collector, Armature armature, Joint joint,
+                                    Pose previous, Pose current, float partialTick, float scale, int color) {
+        poseStack.pushPose();
+        try {
+            MathUtils.mulStack(poseStack, boundTransform(armature, joint, Pose.interpolatePose(previous, current, partialTick)));
+            poseStack.scale(scale, scale, scale);
+            collector.submitCustomGeometry(poseStack, this.getRenderType(),
+                (pose, output) -> this.drawLine(pose, output, color));
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
+    private void drawLine(PoseStack.Pose pose, VertexConsumer output, int color) {
+        RenderingTool.drawLine(pose, output, color, (float) this.modelCenter.x, (float) this.modelCenter.y, (float) this.modelCenter.z,
+            (float) (this.modelCenter.x + this.modelVec.x), (float) (this.modelCenter.y + this.modelVec.y), (float) (this.modelCenter.z + this.modelVec.z));
+    }
 }

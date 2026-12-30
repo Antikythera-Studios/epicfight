@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:wooden_dagger"
+        "recipes": "epicfight:wooden_dagger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

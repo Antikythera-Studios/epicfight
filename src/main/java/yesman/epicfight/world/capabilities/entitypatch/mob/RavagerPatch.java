@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.Ravager;
 
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -28,8 +29,8 @@ public class RavagerPatch extends MobPatch<Ravager> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.RAVAGER, EpicFightAttributes.MAX_STRIKES, 8.0D);
-		event.add(EntityType.RAVAGER, EpicFightAttributes.IMPACT, 6.0D);
+		event.add(EntityTypes.RAVAGER, EpicFightAttributes.MAX_STRIKES, 8.0D);
+		event.add(EntityTypes.RAVAGER, EpicFightAttributes.IMPACT, 6.0D);
 	}
 	
 	@Override

@@ -6,7 +6,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -34,10 +34,6 @@ public class ThrownTridentPatch extends ProjectilePatch<ThrownTrident> {
 	private float independentXRotO;
 	private float independentXRot;
 	
-	public float renderXRot;
-	public float renderXRotO;
-	public float renderYRot;
-	public float renderYRotO;
 	
 	public ThrownTridentPatch(ThrownTrident original) {
 		super(original);
@@ -88,7 +84,8 @@ public class ThrownTridentPatch extends ProjectilePatch<ThrownTrident> {
 	}
 	
 	public void tickEnd() {
-		if (!this.isLogicalClient()) {
+		Entity owner = this.original.getOwner();
+		if (this.original.level() instanceof ServerLevel server) {
 			if (this.original.dealtDamage) {
 				EpicFightCapabilities.getUnparameterizedEntityPatch(this.original.getOwner(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
 					SkillContainer container = playerpatch.getSkill(SkillSlots.WEAPON_INNATE);
@@ -101,11 +98,11 @@ public class ThrownTridentPatch extends ProjectilePatch<ThrownTrident> {
 				});
 			}
 			
-			if (this.innateActivated) {
+			if (this.innateActivated && owner != null) {
 				List<Entity> entities = this.original.level().getEntities(this.original, this.original.getBoundingBox().inflate(1.0D, 1.0D, 1.0D));
 				EpicFightDamageSource source =
 					EpicFightDamageSources
-						.trident(this.original.getOwner(), this.original)
+						.trident(owner, this.original)
 						.setStunType(StunType.HOLD)
 						.addRuntimeTag(EpicFightDamageTypeTags.WEAPON_INNATE)
 						.addExtraDamage(ExtraDamageInstance.SWEEPING_EDGE_ENCHANTMENT.create())
@@ -113,27 +110,27 @@ public class ThrownTridentPatch extends ProjectilePatch<ThrownTrident> {
 						.attachDamageModifier(ValueModifier.multiplier(1.4F));
 				
 				for (Entity entity : entities) {
-					if (entity.is(this.original.getOwner())) {
+					if ((entity == owner)) {
 						continue;
 					}
 					
 					float f = 8.0F;
 					
 					if (entity instanceof LivingEntity livingentity) {
-						f = EnchantmentHelper.modifyDamage((ServerLevel)this.original.level(), this.original.getPickupItemStackOrigin(), livingentity, source, f);
+						f = EnchantmentHelper.modifyDamage(server, this.original.getPickupItemStackOrigin(), livingentity, source, f);
 						
-						if (entity.hurt(source, f)) {
+						if (livingentity.hurtServer(server, source, f)) {
 							entity.playSound(EpicFightSounds.BLADE_HIT.get(), 1.0F, 1.0F);
-							((ServerLevel)entity.level()).sendParticles(EpicFightParticles.HIT_BLADE.get(), entity.position().x, entity.position().y + entity.getBbHeight() * 0.5D, entity.position().z, 0, 0, 0, 0, 1.0D);
+							server.sendParticles(EpicFightParticles.HIT_BLADE.get(), entity.position().x, entity.position().y + entity.getBbHeight() * 0.5D, entity.position().z, 0, 0, 0, 0, 1.0D);
 						}
 					}
 				}
 			}
 		}
 		
-		if (this.innateActivated) {
+		if (this.innateActivated && owner != null) {
 			int elapsedTicks = Math.max(this.original.tickCount - this.returnTick - 10, 0);
-			Vec3 toOwner = this.original.getOwner().getEyePosition().subtract(this.original.position());
+			Vec3 toOwner = owner.getEyePosition().subtract(this.original.position());
 			double length = toOwner.length();
 			double speed = Math.min(Math.pow(elapsedTicks, 2.0D) * 0.0005D + Math.abs(elapsedTicks * 0.05D), Math.min(10.0D, length));
 			Vec3 toMaster = toOwner.normalize().scale(speed);

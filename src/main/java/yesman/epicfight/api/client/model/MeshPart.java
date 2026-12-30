@@ -10,10 +10,7 @@ import org.joml.Vector4f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
-import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 
 public abstract class MeshPart {
 	protected final List<VertexBuilder> verticies;
@@ -22,7 +19,7 @@ public abstract class MeshPart {
 	protected boolean isHidden;
 	
 	public MeshPart(List<VertexBuilder> vertices, @Nullable Mesh.RenderProperties renderProperties, @Nullable Supplier<OpenMatrix4f> vanillaPartTracer) {
-		this.verticies = vertices;
+		this.verticies = List.copyOf(vertices);
 		this.renderProperties = renderProperties;
 		this.vanillaPartTracer = vanillaPartTracer;
 	}
@@ -49,13 +46,7 @@ public abstract class MeshPart {
 		return this.vanillaPartTracer.get();
 	}
 	
-	public VertexConsumer getBufferBuilder(RenderType renderType, MultiBufferSource bufferSource) {
-		if (this.renderProperties.customTexturePath() != null) {
-			return bufferSource.getBuffer(EpicFightRenderTypes.replaceTexture(this.renderProperties.customTexturePath(), renderType));
-		}
-		
-		return bufferSource.getBuffer(renderType);
-	}
+
 	
 	protected static final Vector4f COLOR = new Vector4f();
 	

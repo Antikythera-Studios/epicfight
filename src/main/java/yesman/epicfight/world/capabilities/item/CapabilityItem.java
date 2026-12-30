@@ -6,7 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
@@ -15,7 +15,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.fabricmc.loader.api.FabricLoader;
@@ -108,7 +108,7 @@ public class CapabilityItem {
 	protected Map<Style, ItemAttributeModifiers> modifiers;
 	protected final Map<Holder<CustomData<?>>, Object> customData;
 	///For debugging only
-	protected ResourceLocation id;
+	protected Identifier id;
 	protected Collider collider;
 	
 	protected CapabilityItem(CapabilityItem.Builder<?> builder) {
@@ -119,7 +119,7 @@ public class CapabilityItem {
 		ImmutableMap.Builder<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMapbuilder = ImmutableMap.builder();
 		
 		for (Map.Entry<Style, Map<Holder<Attribute>, AttributeModifier>> entry : builder.attributeMap.entrySet()) {
-			attributeMapbuilder.put(entry.getKey(), (entry.getValue()));
+			attributeMapbuilder.put(entry.getKey(), ImmutableMap.copyOf(entry.getValue()));
 		}
 		
 		this.attributeMap = attributeMapbuilder.build();
@@ -151,9 +151,9 @@ public class CapabilityItem {
 				index++;
 			}
 
-			Holder<Attribute> armorNegation = EpicFightAttributes.ARMOR_NEGATION;
-			Holder<Attribute> impact = EpicFightAttributes.IMPACT;
-			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
+			Holder<Attribute> armorNegation = EpicFightAttributes.ARMOR_NEGATION.asHolder();
+			Holder<Attribute> impact = EpicFightAttributes.IMPACT.asHolder();
+			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES.asHolder();
 
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
 				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
@@ -167,7 +167,7 @@ public class CapabilityItem {
 				double value = attribute.get(impact).amount() + entitypatch.getOriginal().getAttribute(impact).getBaseValue();
 
 				if (value > 0.0D) {
-					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.KNOCKBACK).orElseThrow(), itemStack);
+					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK), itemStack);
 					value *= (1.0F + i * 0.12F);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
@@ -215,9 +215,9 @@ public class CapabilityItem {
 				index++;
 			}
 
-			Holder<Attribute> armorNegation = EpicFightAttributes.ARMOR_NEGATION;
-			Holder<Attribute> impact = EpicFightAttributes.IMPACT;
-			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES;
+			Holder<Attribute> armorNegation = EpicFightAttributes.ARMOR_NEGATION.asHolder();
+			Holder<Attribute> impact = EpicFightAttributes.IMPACT.asHolder();
+			Holder<Attribute> maxStrikes = EpicFightAttributes.MAX_STRIKES.asHolder();
 			
 			if (attribute.containsKey(armorNegation) && validateAttribute(entitypatch, armorNegation)) {
 				double value = attribute.get(armorNegation).amount() + entitypatch.getOriginal().getAttribute(armorNegation).getBaseValue();
@@ -231,7 +231,7 @@ public class CapabilityItem {
 				double value = attribute.get(impact).amount() + entitypatch.getOriginal().getAttribute(impact).getBaseValue();
 
 				if (value > 0.0D) {
-					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.KNOCKBACK).orElseThrow(), itemstack);
+					int i = EnchantmentHelper.getItemEnchantmentLevel(entitypatch.getOriginal().level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK), itemstack);
 					value *= (1.0F + i * 0.12F);
 					itemTooltip.add(index++, Component.literal(" ").append(Component.translatable(impact.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(value))));
 				}
@@ -290,8 +290,8 @@ public class CapabilityItem {
 
 	@SuppressWarnings("unchecked")
 	public <T> Optional<T> getCustomData(DeferredCustomData<? extends CustomData<T>> data) {
-		Object result = customData.get(data);
-		return Optional.of((T) result);
+		Object result = this.customData.get(data.asHolder());
+		return Optional.ofNullable((T) result);
 	}
 
 
@@ -408,8 +408,8 @@ public class CapabilityItem {
 	}
 	
 	public final Map<Holder<Attribute>, AttributeModifier> getDamageAttributesInCondition(Style style) {
-		Map<Holder<Attribute>, AttributeModifier> attributes = this.attributeMap.getOrDefault(style, Maps.newHashMap());
-		this.attributeMap.getOrDefault(Styles.COMMON, Maps.newHashMap()).forEach(attributes::putIfAbsent);
+		Map<Holder<Attribute>, AttributeModifier> attributes = new HashMap<>(this.attributeMap.getOrDefault(Styles.COMMON, Map.of()));
+		attributes.putAll(this.attributeMap.getOrDefault(style, Map.of()));
 		
 		return attributes;
 	}
@@ -519,8 +519,8 @@ public class CapabilityItem {
 	public void onStrike(LivingEntityPatch<?> entitypatch, AttackAnimation animation) {
 	}
 	
-	public UseAnim getUseAnimation(LivingEntityPatch<?> entitypatch) {
-		return UseAnim.NONE;
+	public ItemUseAnimation getUseAnimation(LivingEntityPatch<?> entitypatch) {
+		return ItemUseAnimation.NONE;
 	}
 	
 	public ZoomInType getZoomInType() {
@@ -609,12 +609,12 @@ public class CapabilityItem {
 	
 	@SuppressWarnings("unchecked")
 	public static class Builder<T extends Builder<T>> {
-		protected ResourceLocation parent;
+		protected Identifier parent;
 		protected Function<T, CapabilityItem> constructor;
 		protected Map<Style, Map<Holder<Attribute>, AttributeModifier>> attributeMap;
 		protected WeaponCategory category;
 		protected Collider collider;
-		protected ResourceLocation identifier;
+		protected Identifier identifier;
 		protected Map<Holder<CustomData<?>>, Object> customData;
 
 		protected Builder() {
@@ -630,7 +630,7 @@ public class CapabilityItem {
 			Builder<T> result = new Builder<>();
 			result.parent = this.parent;
 			result.identifier = this.identifier;
-			result.attributeMap = this.attributeMap;
+			this.copyAttributesTo(result);
 			result.category = this.category;
 			result.collider = this.collider;
 			return (T) result;
@@ -640,13 +640,17 @@ public class CapabilityItem {
 		{
 			builder.parent = this.parent;
 			builder.identifier = this.identifier;
-			builder.attributeMap = this.attributeMap;
+			this.copyAttributesTo(builder);
 			builder.category = this.category;
 			builder.collider = this.collider;
 			builder.customData = this.customData;
 		}
 
-		public T parent(ResourceLocation parent)
+        protected void copyAttributesTo(Builder<?> builder) {
+            this.attributeMap.forEach((style, modifiers) -> builder.attributeMap.put(style, new HashMap<>(modifiers)));
+        }
+
+		public T parent(Identifier parent)
 		{
 			this.parent = parent;
 			return (T) this;
@@ -657,7 +661,7 @@ public class CapabilityItem {
 			return this.parent(preset.getId());
 		}
 
-		public T identifier(ResourceLocation id)
+		public T identifier(Identifier id)
 		{
 			this.identifier = id;
 			return (T) this;
@@ -679,7 +683,7 @@ public class CapabilityItem {
 		}
 
 		public void setCustomDataInternal(DeferredCustomData<? extends CustomData<?>> data, Object obj) {
-			this.customData.put(data, obj);
+			this.setCustomDataInternal(data.asHolder(), obj);
 		}
 
 		public void setCustomDataInternal(Holder<CustomData<?>> data, Object obj) {
@@ -754,9 +758,7 @@ public class CapabilityItem {
 			if (builder.constructor != null) {
 				result.constructor = builder.constructor;
 			}
-			if (builder.attributeMap != null) {
-				result.attributeMap.putAll(builder.attributeMap);
-			}
+			builder.copyAttributesTo(result);
 			if (builder.category != null) {
 				result.category = builder.category;
 			}

@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
@@ -27,7 +28,7 @@ public class AreaEffectBreath extends AreaEffectCloud {
 	public AreaEffectBreath(EntityType<? extends AreaEffectBreath> entityType, Level level) {
 		super(entityType, level);
 		this.setDuration(5);
-		this.addEffect(new MobEffectInstance(MobEffects.HARM, 1, 1));
+		this.addEffect(new MobEffectInstance(MobEffects.INSTANT_DAMAGE, 1, 1));
 	}
 	
 	public AreaEffectBreath(Level level, double x, double y, double z) {
@@ -40,7 +41,7 @@ public class AreaEffectBreath extends AreaEffectCloud {
 	public void tick() {
 		this.move(MoverType.SELF, this.getDeltaMovement());
 		
-		if (!this.level().isClientSide()) {
+		if (this.level() instanceof ServerLevel level) {
 			if (this.tickCount >= this.getDuration()) {
 				this.discard();
 				return;
@@ -67,13 +68,13 @@ public class AreaEffectBreath extends AreaEffectCloud {
 			
 			if (!list1.isEmpty()) {
 				for (LivingEntity livingentity : list1) {
-					if (livingentity.is(this.getOwner())) {
+					if ((livingentity == this.getOwner())) {
 						continue;
 					}
 					
 					EpicFightDamageSource damageSource = EpicFightDamageSources.enderDragonBreath(this.getOwner(), this).setStunType(StunType.SHORT);
 					
-					if (livingentity.isInvulnerableTo(damageSource)) {
+					if (livingentity.isInvulnerableTo(level, damageSource)) {
 						continue;
 					}
 					
@@ -84,12 +85,12 @@ public class AreaEffectBreath extends AreaEffectCloud {
 						
 						if (d3 <= (double) (f * f)) {
 							((yesman.epicfight.mixin.common.AreaEffectCloudAccessor) this).epicfight$getVictims().put(livingentity, this.tickCount + 3);
-							livingentity.invulnerableTime = 0;
+							livingentity.setInvulnerableTime(0);
 							
-							damageSource.setInitialPosition(this.initialFirePosition);
+							damageSource.setInitialPosition(this.initialFirePosition == null ? this.position() : this.initialFirePosition);
 							damageSource.setBaseImpact(2.0F);
 							
-							livingentity.hurt(damageSource, 3.0F);
+							livingentity.hurtServer(level, damageSource, 3.0F);
 						}
 					}
 				}

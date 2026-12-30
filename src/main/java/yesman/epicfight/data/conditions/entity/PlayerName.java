@@ -23,7 +23,7 @@ public class PlayerName extends EntityPatchCondition {
 	
 	@Override
 	public PlayerName read(CompoundTag tag) {
-		this.name = this.assertTag("identifier", "string", tag, StringTag.class, CompoundTag::getString);
+		this.name = this.assertTag("identifier", "string", tag, StringTag.class, (values, key) -> values.getString(key).orElseThrow());
 		return this;
 	}
 	
@@ -48,6 +48,6 @@ public class PlayerName extends EntityPatchCondition {
     @Environment(EnvType.CLIENT) // TODO: Remove @Environment annotation and completely decouple the widget provider code
 	public List<ParameterEditor> getAcceptingParameters(Screen screen) {
 		ResizableEditBox editbox = new ResizableEditBox(Minecraft.getInstance().font, 0, 0, 0, 0, Component.literal("identifier"), null, null);
-		return List.of(ParameterEditor.of((name) -> StringTag.valueOf(name.toString()), (tag) -> ParseUtil.nullOrToString(tag, Tag::getAsString), editbox));
+		return List.of(ParameterEditor.of((name) -> StringTag.valueOf(name.toString()), (tag) -> ParseUtil.nullOrToString(tag, ParseUtil::tagText), editbox));
 	}
 }

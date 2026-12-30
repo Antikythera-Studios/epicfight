@@ -1,23 +1,25 @@
 package yesman.epicfight.client.gui.widgets;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractContainerWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.CommonInputs;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.PlainTextContents;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3x2fStack;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.Vec4f;
@@ -69,7 +71,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         Consumer<Holder.Reference<Emote>> onPressWheelButton,
         boolean editable
     ) {
-        super(0, 0, 0, 0, Component.empty());
+        super(0, 0, 0, 0, Component.empty(), ScrollbarSettings.NO_SCROLL);
 
         this.font = font;
         this.playerSkin = playerSkin;
@@ -106,6 +108,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             }
 
             emoteSlots.listEmotes(this::setWheelEmote);
+            this.edited = false;
             this.setPageIndex(0);
         }
 
@@ -121,6 +124,11 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             this.addPageButton = null;
             this.removePageButton = null;
         }
+    }
+
+    @Override
+    protected int contentHeight() {
+        return this.getHeight();
     }
 
     @Nullable
@@ -143,28 +151,31 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         if (this.isHoveringValidEmoteButton()) {
             this.hoveringWheel.getModelPreviewer().getAnimator().setHardPause(false);
             this.hoveringWheel.getModelPreviewer().tick();
-        } else if (this.getFocused() instanceof EmoteWheelButton wheelButton) {
+        } else if (this.getFocused() instanceof WheelPage page && page.getFocusedWheelButton() != null) {
+            EmoteWheelButton wheelButton = page.getFocusedWheelButton();
             wheelButton.getModelPreviewer().getAnimator().setHardPause(false);
             wheelButton.getModelPreviewer().tick();
         }
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
         WheelPage currentPage = this.wheelPages.get(this.pageIndex);
-        currentPage.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
+        currentPage.extractWidgetRenderState(guiGraphics);
 
         if (this.transitionTime > 0) {
             return;
         }
 
         for (TabButton tabButton : this.tabButtons) {
-            tabButton.render(guiGraphics, mouseX, mouseY, partialTick);
+            tabButton.extractRenderState(guiGraphics);
         }
 
         if (this.addPageButton != null && this.removePageButton != null) {
-            this.addPageButton.render(guiGraphics, mouseX, mouseY, partialTick);
-            this.removePageButton.render(guiGraphics, mouseX, mouseY, partialTick);
+            this.addPageButton.extractRenderState(guiGraphics);
+            this.removePageButton.extractRenderState(guiGraphics);
         }
 
         String emoteTitle = null;
@@ -176,7 +187,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         if (emoteTitle != null) {
-            guiGraphics.drawCenteredString(this.font, Component.translatable(emoteTitle), this.getX() + this.width / 2, this.getY() + this.height / 2 - 4, 0xFFFFFFFF);
+            guiGraphics.centeredText(this.font, Component.translatable(emoteTitle), this.getX() + this.width / 2, this.getY() + this.height / 2 - 4, 0xFFFFFFFF);
         }
     }
 
@@ -239,6 +250,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         WheelPage newPage = new WheelPage(this.playerSkin);
         newPage.relocateButtons(this.getRectangle());
         this.wheelPages.add(newPage);
+        this.edited = true;
         this.setPageIndex(this.tabButtons.size() - 1);
         this.addPageButton.active = this.tabButtons.size() < 9;
         this.removePageButton.active = this.tabButtons.size() > 1;
@@ -251,7 +263,11 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         this.tabButtons.remove(this.pageIndex);
-        this.wheelPages.remove(this.pageIndex);
+        var page = this.wheelPages.remove(this.pageIndex);
+        for (EmoteWheelButton wheelButton : page.wheelButtons) {
+            wheelButton.getModelPreviewer().onDestroy();
+        }
+        this.edited = true;
         this.addPageButton.active = this.tabButtons.size() < 9;
         this.removePageButton.active = this.tabButtons.size() > 1;
         this.setPageIndex(Math.min(this.pageIndex, this.tabButtons.size() - 1));
@@ -259,6 +275,8 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
     }
 
     public void setPageIndex(int pageIndex) {
+        this.setHoveringWidget(null);
+        this.lastPressedWheel = null;
         this.pageIndex = pageIndex;
     }
 
@@ -282,12 +300,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         ScreenRectangle widgetRect = this.getRectangle();
 
         for (WheelPage wheelPage : this.wheelPages) {
-            wheelPage.setPosition(this.getX(), this.getY());
-            wheelPage.setSize(this.getWidth(), this.getHeight());
-
-            for (EmoteWheelButton emoteWheelButton : wheelPage.wheelButtons) {
-                emoteWheelButton.relocate(widgetRect);
-            }
+            wheelPage.relocateButtons(widgetRect);
         }
 
         this.repositionTabButtons();
@@ -341,15 +354,15 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
     }
 
     public enum TransitionType {
-        ZOOM_IN((PoseStack poseStack, AbstractWidget widget, ScreenRectangle parentRectangle, float interpolation) -> {
+        ZOOM_IN((Matrix3x2fStack poseStack, ScreenRectangle parentRectangle, float interpolation) -> {
             float centerX = parentRectangle.left() + parentRectangle.width() / 2.0F;
             float centerY = parentRectangle.top() + parentRectangle.height() / 2.0F;
 
-            poseStack.translate(centerX, centerY, 0);
-            poseStack.scale(interpolation, interpolation, interpolation);
-            poseStack.translate(-centerX, -centerY, 0);
+            poseStack.translate(centerX, centerY);
+            poseStack.scale(interpolation, interpolation);
+            poseStack.translate(-centerX, -centerY);
         }),
-        SLIDE((PoseStack poseStack, AbstractWidget widget, ScreenRectangle parentRectangle, float interpolation) -> {
+        SLIDE((Matrix3x2fStack poseStack, ScreenRectangle parentRectangle, float interpolation) -> {
 
         });
 
@@ -362,7 +375,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
 
     @FunctionalInterface
     interface TransitionApplier {
-        void apply(PoseStack poseStack, AbstractWidget widget, ScreenRectangle parentRectangle, float interpolation);
+        void apply(Matrix3x2fStack poseStack, ScreenRectangle parentRectangle, float interpolation);
     }
 
     private class TabButton extends AnchoredButton {
@@ -386,16 +399,18 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
                 AnchoredWidget.HorizontalAnchorType.LEFT_WIDTH,
                 AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
                 BuiltInTheme.NUMBERED_TAB,
-                widget -> widget.isHoveredOrFocused() || tabButtons.get(pageIndex) == widget
+                widget -> widget.isHighlighted() || tabButtons.get(pageIndex) == widget
             );
         }
 
         @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             this.theme.renderBackground(this, guiGraphics, mouseX, mouseY, partialTick);
             boolean pageWidget = this.getMessage().getContents() == PlainTextContents.EMPTY;
 
-            guiGraphics.drawString(
+            guiGraphics.text(
                 font,
                 pageWidget ? Component.literal(String.valueOf(tabButtons.indexOf(this) + 1)) : this.getMessage(),
                 this.getX() + Math.round(this.getWidth() / 2.0F - font.width("0") / 2.0F),
@@ -410,7 +425,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         private final EmoteWheelButton[] wheelButtons;
 
         public WheelPage(PlayerSkin playerSkin) {
-            super(0, 0, 0, 0, Component.empty());
+            super(0, 0, 0, 0, Component.empty(), ScrollbarSettings.NO_SCROLL);
 
             this.wheelButtons = new EmoteWheelButton[] {
                 new EmoteWheelButton(-51, 45, -29, 54, AnchoredButton.BuiltInTheme.UPSIDE_EMOTE_WHEEL, playerSkin),
@@ -423,18 +438,20 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             for (EmoteWheelButton emoteWheelButton : this.wheelButtons) {
                 if (transitionType != null && transitionTime > 0) {
                     float animationScale = MathUtils.bezierCurve(1.0F - Math.max(transitionTime - partialTick, 0) / maxTransitionTime);
-                    guiGraphics.pose().pushPose();
-                    transitionType.transitionApplier.apply(guiGraphics.pose(), emoteWheelButton, getRectangle(), animationScale);
+                    guiGraphics.pose().pushMatrix();
+                    transitionType.transitionApplier.apply(guiGraphics.pose(), getRectangle(), animationScale);
                 }
 
-                emoteWheelButton.render(guiGraphics, mouseX, mouseY, partialTick);
+                emoteWheelButton.extractRenderState(guiGraphics);
 
                 if (transitionType != null && transitionTime > 0) {
-                    guiGraphics.pose().popPose();
+                    guiGraphics.pose().popMatrix();
                 }
             }
         }
@@ -454,7 +471,14 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             return this.getFocused() instanceof EmoteWheelButton emoteWheelButton ? emoteWheelButton : null;
         }
 
+        @Override
+        protected int contentHeight() {
+            return this.getHeight();
+        }
+
         private void relocateButtons(ScreenRectangle screenRectangle) {
+            this.setPosition(screenRectangle.left(), screenRectangle.top());
+            this.setSize(screenRectangle.width(), screenRectangle.height());
             for (EmoteWheelButton emoteWheelButton : this.wheelButtons) {
                 emoteWheelButton.relocate(screenRectangle);
             }
@@ -501,8 +525,8 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             );
 
             this.modelPreviewer.setBackgroundClearColor(new Vec4f(0.0F, 0.0F, 0.0F, 0.0F));
-            this.modelPreviewer.setFigureTexture(playerSkin.texture());
-            this.modelPreviewer.setMesh(playerSkin.model() == PlayerSkin.Model.SLIM ? Meshes.ALEX : Meshes.BIPED);
+            this.modelPreviewer.setFigureTexture(playerSkin.body().texturePath());
+            this.modelPreviewer.setMesh(playerSkin.model() == PlayerModelType.SLIM ? Meshes.ALEX : Meshes.BIPED);
             this.active = editable;
         }
 
@@ -512,10 +536,12 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             if (this.isActive() && this.isHovered() && hoveringWheel != this && (!editable || lastPressedWheel != this)) {
                 setHoveringWidget(this);
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(EpicFightSounds.HOVER_WIDGET.get(), 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(EpicFightSounds.HOVER_WIDGET.get())));
             } else if (hoveringWheel == this && !this.isHovered()) {
                 setHoveringWidget(null);
             }
@@ -523,7 +549,7 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             this.theme.renderBackground(this, guiGraphics, mouseX, mouseY, partialTick);
 
             if (this.emote != null) {
-                this.modelPreviewer.render(guiGraphics, mouseX, mouseY, partialTick);
+                this.modelPreviewer.extractRenderState(guiGraphics);
             }
         }
 
@@ -542,19 +568,26 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
         }
 
         @Override
+        public void onPress(InputWithModifiers input) {
+            this.onPress();
+        }
+
         public void onPress() {
+            if (!editable && this.emote == null) {
+                return;
+            }
             onPressWheelButton.accept(this.emote);
             lastPressedWheel = this;
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        public boolean keyPressed(KeyEvent event) {
             if (this.active && this.visible) {
-                if (CommonInputs.selected(keyCode)) {
+                if (event.isSelection()) {
                     this.playDownSound(Minecraft.getInstance().getSoundManager());
                     this.onPress();
                     return true;
-                } else if (keyCode == InputConstants.KEY_DELETE && this.emote != null) {
+                } else if (event.key() == InputConstants.KEY_DELETE && this.emote != null) {
                     this.setEmote(null);
                     return true;
                 } else {
@@ -575,16 +608,18 @@ public class EmoteWheelTab extends AbstractContainerWidget implements AnchoredWi
             super.setFocused(flag);
 
             if (flag) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(EpicFightSounds.HOVER_WIDGET.get(), 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(EpicFightSounds.HOVER_WIDGET.get())));
             }
         }
 
         public void setEmote(@Nullable Holder.Reference<Emote> emote) {
+            if (editable && this.emote != emote) {
+                edited = true;
+            }
             this.emote = emote;
 
             if (!editable) {
                 this.active = emote != null;
-                edited = true;
             }
 
             if (emote != null) {

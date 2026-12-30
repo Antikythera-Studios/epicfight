@@ -1,373 +1,332 @@
 package yesman.epicfight.client.gui.widgets;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.ObjectSelectionList;
-import net.minecraft.client.gui.narration.NarratedElementType;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.CommonInputs;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.Nullable;
-import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
-import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
-import yesman.epicfight.client.gui.widgets.common.PressableWidget;
-
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenDirection;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
+import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
+import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
+import yesman.epicfight.client.gui.widgets.common.GuiPopupQueue;
+import yesman.epicfight.client.gui.widgets.common.PressableWidget;
 
 public class ComboBox<T> extends AbstractWidget implements AnchoredWidget, DataBoundWidget<T>, PressableWidget {
-    private final ComboItemList comboItemList;
+    private static final int ROW_HEIGHT = 15;
+    private final ComboItemList options;
     private final Font font;
     private final int maxRows;
+    private final Callable<T> dataProvider;
+    private final Consumer<T> responder;
+    private ComboItemList.Option chosen;
 
-    public ComboBox(
-        Screen parent,
-        Font font,
-        int x1,
-        int x2,
-        int y1,
-        int y2,
-        AnchoredWidget.HorizontalAnchorType horizontalAnchor,
-        AnchoredWidget.VerticalAnchorType verticalAnchor,
-        Callable<T> dataProvider,
-        Consumer<T> onWidgetChanged,
-        int maxRows,
-        Component title,
-        Collection<T> items,
-        Function<T, String> displayStringMapper
-    ) {
-        super(0, 0, 0, 0, title);
-
+    public ComboBox(Screen parent, Font font, int x1, int x2, int y1, int y2, HorizontalAnchorType horizontalAnchor,
+                    VerticalAnchorType verticalAnchor, Callable<T> dataProvider, Consumer<T> responder,
+                    int maxRows, Component title, Collection<T> items, Function<T, String> displayStringMapper) {
+        super(x1, y1, x2, y2, title);
         this.font = font;
-        this.maxRows = Math.min(maxRows, items.size());
+        this.maxRows = Math.max(0, Math.min(maxRows, items.size()));
         this.dataProvider = dataProvider;
-        this.onWidgetChanged = onWidgetChanged;
-
-        this.comboItemList = new ComboItemList(Minecraft.getInstance(), this.maxRows, 15);
-
-        for (T item : items) {
-            this.comboItemList.addEntry(item, displayStringMapper.apply(item));
-        }
-
-        this.comboItemList.visible = false;
-        this.comboItemList.active = false;
-
+        this.responder = responder;
         this.x1 = x1;
         this.x2 = x2;
         this.y1 = y1;
         this.y2 = y2;
         this.horizontalAnchorType = horizontalAnchor;
         this.verticalAnchorType = verticalAnchor;
-
-        this.relocateComboList();
+        this.options = new ComboItemList(Minecraft.getInstance());
+        for (T item : items) {
+            this.options.addOption(item, Component.literal(displayStringMapper.apply(item)));
+        }
+        this.setSelectionListVisible(false);
+        this.positionOptions();
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        if (this.active && this.visible) {
-            if (this.comboItemList.isActive() && this.comboItemList.mouseClicked(x, y, button)) {
-                if (x < this.comboItemList.getScrollbarPosition() || x > this.comboItemList.getScrollbarPosition() + 6) {
-                    this.comboItemList.active = false;
-                    this.comboItemList.visible = false;
-                }
-
-                this.playDownSound(Minecraft.getInstance().getSoundManager());
-
-                return true;
-            } else {
-                if (this.isValidClickButton(button)) {
-                    boolean flag = this.clicked(x, y);
-
-                    if (flag) {
-                        if (this.arrowClicked(x, y)) {
-                            this.onPressed();
-                        } else {
-                            this.closeSelectionListIfActive();
-                        }
-
-                        return true;
-                    }
-                }
-            }
-
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!this.isActive() || !this.visible || !this.isValidClickButton(event.buttonInfo())) {
             return false;
         }
-
-        return false;
-    }
-
-    @Override
-    public boolean mouseScrolled(double x, double y, double xDelta, double yDelta) {
-        if (this.comboItemList.isActive()) {
-            return this.comboItemList.mouseScrolled(x, y, xDelta, yDelta);
+        if (this.isSelectionListVisible() && this.options.mouseClicked(event, doubleClick)) {
+            return true;
         }
-
-        return false;
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (this.comboItemList.isActive()) {
-            return this.comboItemList.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        if (!super.isMouseOver(event.x(), event.y())) {
+            this.setSelectionListVisible(false);
+            return false;
         }
-
-        return false;
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.active && this.visible) {
-            if (CommonInputs.selected(keyCode)) {
-                this.onPressed();
-                return true;
-            } else if (this.isSelectionListVisible()) {
-                switch (keyCode) {
-                    case 264 -> {
-                        int i = Math.min(this.comboItemList.children().size() - 1, this.comboItemList.children().indexOf(this.comboItemList.getSelected()) + 1);
-                        this.comboItemList.setSelected(this.comboItemList.children().get(i));
-                        return true;
-                    }
-                    case 265 -> {
-                        int i = Math.max(0, this.comboItemList.children().indexOf(this.comboItemList.getSelected()) - 1);
-                        this.comboItemList.setSelected(this.comboItemList.children().get(i));
-                        return true;
-                    }
-                }
-
-                return false;
-            } else {
-                return false;
-            }
+        if (event.x() >= this.getRight() - 14) {
+            this.onPressed();
         } else {
+            this.setSelectionListVisible(false);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        return this.isSelectionListVisible() && this.options.mouseScrolled(x, y, horizontal, vertical);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return this.isSelectionListVisible() && this.options.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return this.isSelectionListVisible() && this.options.mouseReleased(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!this.isActive() || !this.visible || this.maxRows == 0) {
             return false;
         }
+        if (event.isSelection()) {
+            if (this.isSelectionListVisible() && this.options.getSelected() != null) {
+                this.choose(this.options.getSelected());
+            } else {
+                this.onPressed();
+            }
+            return true;
+        }
+        if (!this.isSelectionListVisible()) {
+            return false;
+        }
+        if (event.key() == InputConstants.KEY_ESCAPE) {
+            this.setSelectionListVisible(false);
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_UP || event.key() == InputConstants.KEY_DOWN) {
+            this.options.moveHighlight(event.key() == InputConstants.KEY_DOWN ? ScreenDirection.DOWN : ScreenDirection.UP);
+            return true;
+        }
+        return false;
     }
 
     public boolean isSelectionListVisible() {
-        return this.comboItemList.isActive() && this.comboItemList.visible;
+        return this.options.isVisible() && this.isActive() && this.visible;
     }
 
-    public void setSelectionListVisible(boolean flag) {
-        this.comboItemList.active = flag;
-        this.comboItemList.visible = flag;
-    }
-
-    @Override
-    protected boolean clicked(double x, double y) {
-        return this.active && this.visible && x >= (double)this.getX() && y >= (double) this.getY() && x < (double) (this.getX() + this.width) && y < (double) (this.getY() + this.height);
+    public void setSelectionListVisible(boolean visible) {
+        boolean open = visible && this.maxRows > 0;
+        this.options.setVisible(open);
+        this.options.active = open;
+        if (open) {
+            this.positionOptions();
+            this.options.highlight(this.chosen != null ? this.chosen : this.options.children().getFirst());
+        } else {
+            this.options.setFocused(null);
+            this.options.setDragging(false);
+        }
     }
 
     @Override
     public boolean isMouseOver(double x, double y) {
-        if (this.isSelectionListVisible() && this.comboItemList.isMouseOver(x, y)) {
-            return true;
-        }
+        return super.isMouseOver(x, y) || this.isSelectionListVisible() && this.options.isMouseOver(x, y);
+    }
 
-        return this.active && this.visible && x >= (double)this.getX() && y >= (double) this.getY() && x < (double) (this.getX() + this.width) && y < (double) (this.getY() + this.height * (this.maxRows + 1));
+    @Override
+    public void setX(int x) {
+        super.setX(x);
+        this.positionOptions();
+    }
+
+    @Override
+    public void setY(int y) {
+        super.setY(y);
+        this.positionOptions();
     }
 
     @Override
     public void setWidth(int width) {
-        this.width = width;
-
-        int left = this.comboItemList.getX();
-        this.comboItemList.setWidth(width);
-        this.comboItemList.setX(left);
+        super.setWidth(Math.max(width, 0));
+        this.positionOptions();
     }
 
     @Override
-    public void relocate(ScreenRectangle screenRectangle) {
-        AnchoredWidget.super.relocate(screenRectangle);
-        this.relocateComboList();
+    public void setHeight(int height) {
+        super.setHeight(Math.max(height, 0));
+        this.positionOptions();
     }
 
-    private void relocateComboList() {
-        int entryHeight = 15;
-        int possibleTopPosition = this.getY() - (this.height * this.maxRows + 1);
-        int possibleBottomPosition = this.getY() + this.height + this.height * this.maxRows + 1;
-        int bottomSpace = Minecraft.getInstance().getWindow().getGuiScaledHeight() - possibleBottomPosition;
-
-        if (bottomSpace < possibleTopPosition) {
-            this.comboItemList.updateSizeAndPosition(this.width, entryHeight * this.maxRows, this.getY() - (entryHeight * this.maxRows + 1));
-        } else {
-            this.comboItemList.updateSizeAndPosition(this.width, entryHeight * this.maxRows, this.getY() + this.height + 1);
-        }
-
-        this.comboItemList.setX(this.getX());
-    }
-
-    private void openSelectionList() {
-        this.playDownSound(Minecraft.getInstance().getSoundManager());
-        this.setSelectionListVisible(!this.isSelectionListVisible());
-    }
-
-    private void closeSelectionListIfActive() {
-        if (!this.isSelectionListVisible()) {
+    private void positionOptions() {
+        if (this.options == null) {
             return;
         }
-
-        this.setSelectionListVisible(false);
-        this.playDownSound(Minecraft.getInstance().getSoundManager());
+        int above = Math.max(0, this.getY() - 1);
+        int below = Math.max(0, Minecraft.getInstance().getWindow().getGuiScaledHeight() - this.getBottom() - 1);
+        int desired = ROW_HEIGHT * this.maxRows + 4;
+        boolean opensUp = below < desired && above > below;
+        int height = Math.min(desired, opensUp ? above : below);
+        int top = opensUp ? this.getY() - height - 1 : this.getBottom() + 1;
+        this.options.updateSizeAndPosition(this.width, height, this.getX(), top);
     }
 
     @Override
     public void onPressed() {
-        if (this.isSelectionListVisible()) {
-            this.closeSelectionListIfActive();
-        } else {
-            this.openSelectionList();
+        if (this.isActive() && this.visible && this.maxRows > 0) {
+            this.setSelectionListVisible(!this.isSelectionListVisible());
+            this.playDownSound(Minecraft.getInstance().getSoundManager());
         }
-    }
-
-    private boolean arrowClicked(double x, double y) {
-        int openPressed = this.getX() + this.width - 14;
-        return this.active && this.visible && x >= (double)openPressed && y >= (double) this.getY() && x < (double) (this.getX() + this.width) && y < (double) (this.getY() + this.height);
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        int outline = this.isFocused() ? 0xFFFFFFFF : this.isActive() ? 0xFFA0A0A0 : 0xFF404040;
+        graphics.fill(this.getX() - 1, this.getY() - 1, this.getRight() + 1, this.getBottom() + 1, outline);
+        graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xFF000000);
+        int y = this.getY() + (this.height - this.font.lineHeight) / 2 + 1;
+        int color = this.isActive() ? 0xFFFFFFFF : 0xFF404040;
+        String selectedText = this.chosen == null ? "" : this.chosen.label.getString();
+        graphics.text(this.font, this.font.plainSubstrByWidth(selectedText, Math.max(0, this.width - 17)),
+            this.getX() + 4, y, color, false);
+        graphics.text(this.font, "▼", this.getRight() - 8, y, color, false);
 
-        guiGraphics.fill(this.getX() - 1, this.getY() - 1, this.getX() + this.width + 1, this.getY() + this.height + 1, outlineColor);
-        guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, -16777216);
-
-        String correctedString = this.font.plainSubstrByWidth(this.comboItemList.getSelected() == null ? "" : this.comboItemList.getSelected().displayName, this.width - 10);
-        int fontColor = this.isActive() ? 16777215 : 4210752;
-
-        guiGraphics.drawString(this.font, Component.literal(correctedString), this.getX() + 4, this.getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
-        guiGraphics.drawString(this.font, Component.literal("▼"), this.getX() + this.width - 8, this.getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
-
-        if (this.comboItemList.visible) {
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(0, 0, 10);
-            this.comboItemList.render(guiGraphics, mouseX, mouseY, partialTicks);
-            guiGraphics.pose().popPose();
+        if (this.isSelectionListVisible()) {
+            ((GuiPopupQueue) graphics).epicfight$deferPopup(() -> this.options.extractRenderState(graphics));
         }
     }
 
-    public void setValue(T value) {
-        this.comboItemList.setSelected(value);
+    public void setValue(@Nullable T value) {
+        this.chosen = this.options.entries.get(value);
+        if (this.isSelectionListVisible()) {
+            this.options.highlight(this.chosen);
+        }
         this.valueChangeCallback().accept(value);
+    }
+
+    @Nullable
+    public T getValue() {
+        return this.chosen == null ? null : this.chosen.value;
+    }
+
+    private void choose(ComboItemList.Option option) {
+        this.setSelectionListVisible(false);
+        this.setValue(option.value);
+        this.playDownSound(Minecraft.getInstance().getSoundManager());
     }
 
     @Override
     public void setFocused(boolean focused) {
         super.setFocused(focused);
-        this.comboItemList.setFocused(focused);
-
         if (!focused) {
             this.setSelectionListVisible(false);
         }
     }
 
     @Override
-    protected void updateWidgetNarration(NarrationElementOutput narrationElementInput) {
-        narrationElementInput.add(NarratedElementType.TITLE, this.createNarrationMessage());
+    protected void updateWidgetNarration(NarrationElementOutput output) {
+        output.add(NarratedElementType.TITLE, this.chosen == null
+            ? this.createNarrationMessage() : this.createNarrationMessage().append(" ").append(this.chosen.label));
     }
 
-    class ComboItemList extends ObjectSelectionList<ComboItemList.ComboItemEntry> {
-        private final Map<T, ComboItemEntry> entryMap = new HashMap<>();
+    private final class ComboItemList extends ObjectSelectionList<ComboItemList.Option> {
+        private final Map<T, Option> entries = new HashMap<>();
 
-        public ComboItemList(Minecraft minecraft, int maxRows, int itemHeight) {
-            super(minecraft, ComboBox.this.width, itemHeight * maxRows, 0, itemHeight);
-            this.setRenderHeader(false, 0);
+        ComboItemList(Minecraft client) {
+            super(client, ComboBox.this.width, 0, 0, ROW_HEIGHT);
         }
 
-        public void addEntry(T item, String displayName) {
-            ComboItemEntry entry = new ComboItemEntry(item, displayName);
-            this.entryMap.put(item, entry);
-            this.addEntry(entry);
+        void addOption(T value, Component label) {
+            var option = new Option(value, label);
+            this.entries.put(value, option);
+            this.addEntry(option);
+        }
+
+        void highlight(@Nullable Option option) {
+            this.setSelected(option);
+            if (option != null) {
+                this.scrollToEntry(option);
+            }
+        }
+
+        void moveHighlight(ScreenDirection direction) {
+            var current = this.getSelected();
+            int index = this.children().indexOf(current);
+            int next = direction == ScreenDirection.DOWN ? index + 1 : index - 1;
+            this.highlight(this.children().get(Math.clamp(next, 0, this.children().size() - 1)));
         }
 
         @Override
-        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-            guiGraphics.fill(this.getX() - 1, this.getY() - 1, this.getRight() + 1, this.getBottom() + 1, -1);
-            guiGraphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), -16777216);
-
-            super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
-        }
-
-        public void setSelected(@Nullable T item) {
-            this.setSelected(this.entryMap.get(item));
+        public int getRowLeft() {
+            return this.getX() + 1;
         }
 
         @Override
         public int getRowWidth() {
-            return this.width;
+            return Math.max(0, this.width - 2 - (this.maxScrollAmount() > 0 ? this.scrollbarWidth() : 0));
         }
 
         @Override
-        protected int getScrollbarPosition() {
-            return this.getRight() - 6;
+        protected int scrollBarX() {
+            return this.getRight() - this.scrollbarWidth();
         }
 
         @Override
-        public int getMaxScroll() {
-            return Math.max(0, this.getMaxPosition() - (this.getBottom() - this.getY()));
-        }
+        protected void extractListBackground(GuiGraphicsExtractor graphics) {}
 
         @Override
-        protected int getRowTop(int row) {
-            return this.getY() + 2 - (int) this.getScrollAmount() + row * this.itemHeight;
-        }
+        protected void extractListSeparators(GuiGraphicsExtractor graphics) {}
 
         @Override
-        public void setFocused(boolean focused) {
-            super.setFocused(focused);
-
-            if (!focused) {
-                this.active = false;
-                this.visible = false;
-            }
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            graphics.fill(this.getX() - 1, this.getY() - 1, this.getRight() + 1, this.getBottom() + 1, 0xFFFFFFFF);
+            graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xFF000000);
+            super.extractWidgetRenderState(graphics);
         }
 
-        class ComboItemEntry extends ObjectSelectionList.Entry<ComboItemList.ComboItemEntry> {
-            private final T item;
-            private final String displayName;
+        private final class Option extends Entry<Option> {
+            private final T value;
+            private final Component label;
 
-            protected ComboItemEntry(T item, String displayName) {
-                this.item = item;
-                this.displayName = displayName;
+            Option(T value, Component label) {
+                this.value = value;
+                this.label = label;
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
-                if (button == 0) {
-                    setSelected(this);
-                    ComboBox.this.setValue(this.item);
-                    return true;
-                } else {
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
                     return false;
                 }
+                ComboBox.this.choose(this);
+                return true;
             }
 
             @Override
             public Component getNarration() {
-                return Component.empty();
+                return this.label;
             }
 
             @Override
-            public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
-                guiGraphics.drawString(ComboBox.this.font, this.displayName, left + 2, top + 1, 16777215, false);
-            }
-
-            public T getItem() {
-                return this.item;
+            public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+                float partialTick = graphics.partialTicks();
+                graphics.text(ComboBox.this.font, this.label, this.getContentX(),
+                    this.getContentYMiddle() - ComboBox.this.font.lineHeight / 2, 0xFFFFFFFF, false);
             }
         }
     }
 
-    /*******************************************************************
-     * {@link AnchoredWidget} implementations                          *
-     *******************************************************************/
     private int x1;
     private int x2;
     private int y1;
@@ -428,8 +387,6 @@ public class ComboBox<T> extends AbstractWidget implements AnchoredWidget, DataB
     /*******************************************************************
      * {@link DataBoundWidget} implementations                         *
      *******************************************************************/
-    private final Callable<T> dataProvider;
-    private final Consumer<T> onWidgetChanged;
 
     @Override
     public Callable<T> getDataProvider() {
@@ -438,7 +395,7 @@ public class ComboBox<T> extends AbstractWidget implements AnchoredWidget, DataB
 
     @Override
     public Consumer<T> valueChangeCallback() {
-        return this.onWidgetChanged;
+        return this.responder;
     }
 
     @Override
@@ -448,6 +405,7 @@ public class ComboBox<T> extends AbstractWidget implements AnchoredWidget, DataB
 
     @Override
     public void reset() {
-        this.comboItemList.setSelected((T)null);
+        this.chosen = null;
+        this.setSelectionListVisible(false);
     }
 }

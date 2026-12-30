@@ -1,16 +1,17 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import yesman.epicfight.api.client.event.types.render.RenderLivingPreEvent;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
-public class EmptyLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>> extends UniqueLayer<E, T, M> {
-	// Do nothing
+public class EmptyLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>> extends UniqueLayer<E, T, M> {
 	@Override
-	protected void renderLayer(T entitypatch, E entityliving, PoseStack poseStack, MultiBufferSource buffer, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks) {
+	protected boolean submitLayer(E entity, T patch, RenderLayer<?, ?> layer, RenderLivingPreEvent event, OpenMatrix4f[] poses) {
+		return true;
 	}
+
 }

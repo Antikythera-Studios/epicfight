@@ -17,11 +17,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.EpicFight;
+import yesman.epicfight.world.item.GearTraits;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
 import yesman.epicfight.api.animation.LivingMotion;
@@ -260,31 +261,31 @@ public abstract class HumanoidMobPatch<T extends PathfinderMob> extends MobPatch
 			if (!from.isEmpty()) {
                 from.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).forEach(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
 					if (attribute == Attributes.ATTACK_SPEED) {
-						this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED).removeModifier(modifier);
+						this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder()).removeModifier(modifier);
 					}
 				});
 			}
 			
 			if (!fromCap.isEmpty()) {
-				fromCap.getAttributeModifiers(this).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED)::removeModifier);
-				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.ARMOR_NEGATION).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION)::removeModifier);
-				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.IMPACT).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT)::removeModifier);
-				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.MAX_STRIKES).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES)::removeModifier);
+				fromCap.getAttributeModifiers(this).get(Attributes.ATTACK_SPEED).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder())::removeModifier);
+				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.ARMOR_NEGATION.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder())::removeModifier);
+				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.IMPACT.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_IMPACT.asHolder())::removeModifier);
+				fromCap.getAttributeModifiers(this).get(EpicFightAttributes.MAX_STRIKES.asHolder()).forEach(this.original.getAttribute(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder())::removeModifier);
 			}
 			
 			if (!to.isEmpty()) {
 				to.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).forEach(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
 					if (attribute == Attributes.ATTACK_SPEED) {
-						this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED, modifier);
+						this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder(), modifier);
 					}
 				});
 			}
 			
 			if (!toCap.isEmpty()) {
-				toCap.getAttributeModifiers(this).get(Attributes.ATTACK_SPEED).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED, modifier));
-				toCap.getAttributeModifiers(this).get(EpicFightAttributes.ARMOR_NEGATION).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ARMOR_NEGATION, modifier));
-				toCap.getAttributeModifiers(this).get(EpicFightAttributes.IMPACT).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_IMPACT, modifier));
-				toCap.getAttributeModifiers(this).get(EpicFightAttributes.MAX_STRIKES).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_MAX_STRIKES, modifier));
+				toCap.getAttributeModifiers(this).get(Attributes.ATTACK_SPEED).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder(), modifier));
+				toCap.getAttributeModifiers(this).get(EpicFightAttributes.ARMOR_NEGATION.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder(), modifier));
+				toCap.getAttributeModifiers(this).get(EpicFightAttributes.IMPACT.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_IMPACT.asHolder(), modifier));
+				toCap.getAttributeModifiers(this).get(EpicFightAttributes.MAX_STRIKES.asHolder()).forEach(modifier -> this.applyOffhandModifier(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder(), modifier));
 			}
 		}
 		
@@ -370,8 +371,8 @@ public abstract class HumanoidMobPatch<T extends PathfinderMob> extends MobPatch
 	}
 	
 	public boolean isArmed() {
-		Item heldItem = this.original.getMainHandItem().getItem();
-		return heldItem instanceof SwordItem || heldItem instanceof DiggerItem || heldItem instanceof TridentItem;
+		ItemStack heldItem = this.original.getMainHandItem();
+		return GearTraits.isSwordOrTool(heldItem) || heldItem.getItem() instanceof TridentItem;
 	}
 	
 	@Override

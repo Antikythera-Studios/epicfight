@@ -6,48 +6,49 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.registry.entries.EpicFightBlockEntities;
 import yesman.epicfight.registry.entries.EpicFightParticles;
-import yesman.epicfight.world.level.block.FractureBlockState;
+import yesman.epicfight.world.level.block.FractureBlock;
 
 public class FractureBlockEntity extends BlockEntity {
-    private Vector3f translate;
-    private Quaternionf rotation;
+    private final Vector3f translation = new Vector3f();
+    private final Quaternionf rotation = new Quaternionf();
     private BlockState originalBlockState;
-    private double bouncing;
+    private double bounce;
     private int maxLifeTime;
-    private int lifeTime = 0;
+    private int lifeTime;
 
-    public FractureBlockEntity(BlockPos blockPos, BlockState originalBlockState) {
-        super(EpicFightBlockEntities.FRACTURE.get(), blockPos, originalBlockState);
+    public FractureBlockEntity(BlockPos pos, BlockState state) {
+        super(EpicFightBlockEntities.FRACTURE.get(), pos, state);
     }
 
-    public FractureBlockEntity(BlockPos blockPos, BlockState blockState, FractureBlockState fractureBlockState) {
-        super(EpicFightBlockEntities.FRACTURE.get(), blockPos, blockState);
-
-        this.originalBlockState = fractureBlockState.getOriginalBlockState(blockPos);
-        this.bouncing = fractureBlockState.getBouncing();
-        this.translate = fractureBlockState.getTranslate();
-        this.rotation = fractureBlockState.getRotation();
-        this.maxLifeTime = fractureBlockState.getLifeTime();
+    public void initialize(BlockState original, Vector3fc translation, Quaternionfc rotation, double bounce, int maxLifeTime) {
+        this.originalBlockState = original;
+        this.translation.set(translation);
+        this.rotation.set(rotation);
+        this.bounce = bounce;
+        this.maxLifeTime = maxLifeTime;
+        this.lifeTime = 0;
     }
 
     public BlockState getOriginalBlockState() {
         return this.originalBlockState;
     }
 
-    public Vector3f getTranslate() {
-        return this.translate;
+    public Vector3fc getTranslate() {
+        return this.translation;
     }
 
-    public Quaternionf getRotation() {
+    public Quaternionfc getRotation() {
         return this.rotation;
     }
 
     public double getBouncing() {
-        return this.bouncing;
+        return this.bounce;
     }
 
     public int getMaxLifeTime() {
@@ -58,20 +59,18 @@ public class FractureBlockEntity extends BlockEntity {
         return this.lifeTime;
     }
 
-    public int increaseAndGetLifeTime() {
-        return ++this.lifeTime;
-    }
-
     @ClientOnly
-    public static void lifeTimeTick(Level level, BlockPos blockPos, BlockState blockState, FractureBlockEntity fractureBlockEntity) {
-        if (fractureBlockEntity.getOriginalBlockState().shouldSpawnTerrainParticles() && fractureBlockEntity.getMaxLifeTime() - fractureBlockEntity.getLifeTime() < 10) {
-            level.addParticle(new BlockParticleOption(EpicFightParticles.GROUND_FRACTURE.get(), fractureBlockEntity.getOriginalBlockState()), blockPos.getX(), blockPos.getY(), blockPos.getZ(), 0.0, 0.0, 0.0);
+    public static void lifeTimeTick(Level level, BlockPos pos, BlockState state, FractureBlockEntity fragment) {
+        BlockState original = fragment.originalBlockState;
+        if (!level.isClientSide() || original == null || fragment.isRemoved() || level.getBlockEntity(pos) != fragment) {
+            return;
         }
-
-        if (fractureBlockEntity.increaseAndGetLifeTime() > fractureBlockEntity.getMaxLifeTime()) {
-            level.removeBlockEntity(blockPos);
-            FractureBlockState.remove(blockPos);
-            level.setBlock(blockPos, fractureBlockEntity.getOriginalBlockState(), 0);
+        if (original.shouldSpawnTerrainParticles() && fragment.maxLifeTime - fragment.lifeTime < 10) {
+            level.addParticle(new BlockParticleOption(EpicFightParticles.GROUND_FRACTURE.get(), original),
+                pos.getX(), pos.getY(), pos.getZ(), 0, 0, 0);
+        }
+        if (++fragment.lifeTime > fragment.maxLifeTime && level.getBlockState(pos) == state) {
+            level.setBlock(pos, original, FractureBlock.UPDATE_FLAGS);
         }
     }
 }

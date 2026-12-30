@@ -1,22 +1,24 @@
 package yesman.epicfight.client.gui.datapack.widgets;
 
 import com.google.common.collect.Sets;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.EntityType;
@@ -50,7 +52,7 @@ import java.util.stream.Collectors;
 /// We're refactoring UI codes, use [yesman.epicfight.client.gui.widgets.PopupBox] instead
 @Deprecated
 public abstract class PopupBox<T> extends AbstractWidget implements DataBindingComponent<T, Pair<String, T>> {
-    public static final ResourceLocation POPUP_ICON = EpicFight.identifier("textures/gui/widget/popup_icon.png");
+    public static final Identifier POPUP_ICON = EpicFight.identifier("textures/gui/widget/popup_icon.png");
 	
 	protected final Screen owner;
 	protected final Font font;
@@ -86,57 +88,49 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		return this;
 	}
 	
-	@Override
-	protected boolean clicked(double x, double y) {
-		return this.active && this.visible && x >= (double)this._getX() && y >= (double) this._getY() && x < (double) (this._getX() + this.width) && y < (double) (this._getY() + this.height);
-	}
-	
 	protected boolean clickedPopupButton(double x, double y) {
-		return this.active && this.visible && x >= (double)this._getX() + this.width - 14 && y >= (double) this._getY() && x < (double) (this._getX() + this.width) && y < (double) (this._getY() + this.height);
+		return this.isActive() && this.visible && x >= this.getRight() - this.iconSize() && this.isMouseOver(x, y);
 	}
-	
-	@Override
+
+	private int iconSize() {
+		return Math.min(this.width, this.height);
+	}
+
 	public abstract void onClick(double x, double y);
-	
+
 	@Override
-	public boolean mouseClicked(double x, double y, int button) {
-		if (this.active && this.visible) {
-			if (this.isValidClickButton(button)) {
-				if (this.clicked(x, y)) {
-					this.playDownSound(Minecraft.getInstance().getSoundManager());
-					this.onClick(x, y);
-					return true;
-				}
-			}
-			
-			return false;
-		} else {
+	public void onClick(MouseButtonEvent event, boolean doubleClick) {
+		this.onClick(event.x(), event.y());
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (!this.isActive() || !this.visible || !event.isSelection() || this.iconSize() <= 0) {
 			return false;
 		}
+		this.playDownSound(Minecraft.getInstance().getSoundManager());
+		this.onClick(this.getRight() - this.iconSize() / 2.0, this.getY() + this.height / 2.0);
+		return true;
 	}
-	
+
 	@Override
-	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
-		
-		guiGraphics.fill(this._getX() - 1, this._getY() - 1, this._getX() + this.width + 1, this._getY() + this.height + 1, outlineColor);
-		guiGraphics.fill(this._getX(), this._getY(), this._getX() + this.width, this._getY() + this.height, -16777216);
-		
-		String correctedString = StringUtil.isNullOrEmpty(this.itemDisplayName) ? "" : this.font.plainSubstrByWidth(this.itemDisplayName, this.width - 16);
-		guiGraphics.drawString(this.font, correctedString, this._getX() + 4, this._getY() + this.height / 2 - this.font.lineHeight / 2 + 1, 16777215, false);
-		
-		RenderSystem.enableBlend();
-		
-		if (!this.isActive()) {
-			RenderSystem.setShaderColor(0.3F, 0.3F, 0.3F, 1.0F);
+	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		int outline = this.isFocused() ? 0xFFFFFFFF : this.isActive() ? 0xFFA0A0A0 : 0xFF404040;
+		graphics.fill(this.getX() - 1, this.getY() - 1, this.getRight() + 1, this.getBottom() + 1, outline);
+		graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xFF000000);
+		int icon = this.iconSize();
+		String name = StringUtil.isNullOrEmpty(this.itemDisplayName) ? "" : this.itemDisplayName;
+		graphics.text(this.font, this.font.plainSubstrByWidth(name, Math.max(0, this.width - icon - 5)),
+			this.getX() + 4, this.getY() + (this.height - this.font.lineHeight) / 2 + 1, 0xFFFFFFFF, false);
+		if (icon > 0) {
+			int tint = this.isActive() ? 0xFFFFFFFF : 0xFF4C4C4C;
+			graphics.blit(GuiPipeline.TEXTURED, POPUP_ICON, this.getRight() - icon, this.getY(),
+				0, 0, icon, icon, 128, 128, 128, 128, tint);
 		}
-		
-		guiGraphics.blit(POPUP_ICON, this._getX() + this.width - this.height, this._getY(), 0, 0.0F, 0.0F, this.height, this.height, this.height, this.height);
-		
-		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-		RenderSystem.disableBlend();
 	}
-	
+
 	@Override
 	protected MutableComponent createNarrationMessage() {
 		Component component = this._getMessage();
@@ -166,7 +160,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, this.registry, (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), this.onPressRow, this.getFilter()));
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<>(this.owner, this.registry, (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), this.onPressRow, this.getFilter()));
 			}
 		}
 	}
@@ -174,7 +168,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 	public static class SoundPopupBox extends RegistryPopupBox<SoundEvent> {
 		public SoundPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, SoundEvent>> responder) {
 			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, BuiltInRegistries.SOUND_EVENT, (soundevent) -> {
-				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(soundevent, 1.0F));
+				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(soundevent)));
 			}, responder);
 		}
 	}
@@ -196,9 +190,9 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
 				if (this.armature == null || this.armature.get() == null || this.mesh == null || this.mesh.get() == null) {
-					Minecraft.getInstance().setScreen(new MessageScreen<>("", "Define model and armature first.", this.owner, (button2) -> Minecraft.getInstance().setScreen(this.owner), 180, 60));
+					Minecraft.getInstance().gui.setScreen(new MessageScreen<>("", "Define model and armature first.", this.owner, (button2) -> Minecraft.getInstance().gui.setScreen(this.owner), 180, 60));
 				} else {
-					Minecraft.getInstance().setScreen(new SelectAnimationScreen(this.owner, this::_setValue, this::_setValue, this.getFilter(), this.armature, this.mesh));
+					Minecraft.getInstance().gui.setScreen(new SelectAnimationScreen(this.owner, this::_setValue, this::_setValue, this.getFilter(), this.armature, this.mesh));
 				}
 			}
 		}
@@ -212,7 +206,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, ParseUtil.mapEntryToPair(ColliderPreset.entries()), "Collider", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<>(this.owner, ParseUtil.mapEntryToPair(ColliderPreset.entries()), "Collider", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
 			}
 		}
 	}
@@ -220,7 +214,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 	public static class WeaponTypePopupBox extends PopupBox<Function<Item, CapabilityItem.Builder<?>>> {
 		public WeaponTypePopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, Function<Item, CapabilityItem.Builder<?>>>> responder) {
 			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, (builder) -> {
-				Map<Function<Item, ? extends CapabilityItem.Builder<?>>, ResourceLocation> map = new HashMap<> ();
+				Map<Function<Item, ? extends CapabilityItem.Builder<?>>, Identifier> map = new HashMap<> ();
 				
 				WeaponTypeReloadListener.entries().forEach((entry) -> map.put(entry.getValue(), entry.getKey()));
 				DatapackEditScreen.getSerializableWeaponTypes().forEach((entry) -> map.put(entry.getValue(), entry.getKey()));
@@ -232,11 +226,11 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Set<Map.Entry<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>>> weaponTypeEntry = Sets.newHashSet();
+				Set<Map.Entry<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>>> weaponTypeEntry = Sets.newHashSet();
 				weaponTypeEntry.addAll(WeaponTypeReloadListener.entries());
 				weaponTypeEntry.addAll(DatapackEditScreen.getSerializableWeaponTypes());
 				
-				Set<Pair<ResourceLocation, Function<Item, CapabilityItem.Builder<?>>>> castedPairs =
+				Set<Pair<Identifier, Function<Item, CapabilityItem.Builder<?>>>> castedPairs =
 					ParseUtil.mapEntryToPair(weaponTypeEntry).stream()
 						.map(pair -> {
 							@SuppressWarnings("unchecked")
@@ -244,7 +238,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 							return Pair.of(pair.getFirst(), func);
 						}).collect(Collectors.toSet());
 				
-				Minecraft.getInstance().setScreen(
+				Minecraft.getInstance().gui.setScreen(
 					new SelectFromRegistryScreen<> (
 						this.owner,
 						castedPairs,
@@ -285,7 +279,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, ParseUtil.mapEntryToPair(JointMaskReloadListener.entries()), "Joint Mask", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<>(this.owner, ParseUtil.mapEntryToPair(JointMaskReloadListener.entries()), "Joint Mask", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
 			}
 		}
 	}
@@ -298,9 +292,9 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Set<Pair<ResourceLocation, EntityType<?>>> set = Sets.newHashSet();
+				Set<Pair<Identifier, EntityType<?>>> set = Sets.newHashSet();
 				EpicFightCapabilities.ENTITY_PATCH_PROVIDER.getPatchedEntities().forEach(entityType -> set.add(Pair.of(EntityType.getKey(entityType), entityType)));
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Preset", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Preset", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
 			}
 		}
 	}
@@ -313,7 +307,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Minecraft.getInstance().setScreen(new SelectModelScreen(this.owner, (name, item) -> {
+				Minecraft.getInstance().gui.setScreen(new SelectModelScreen(this.owner, (name, item) -> {
 					this._setValue(item);
 					this.setDisplayText(name);
 				}, (name, item) -> {
@@ -333,10 +327,10 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Set<Pair<ResourceLocation, AssetAccessor<Armature>>> entries = Armatures.entry();
+				Set<Pair<Identifier, AssetAccessor<Armature>>> entries = Armatures.entry();
 				DatapackEditScreen.getCurrentScreen().getUserArmatures().entrySet().forEach((entry) -> entries.add(Pair.of(entry.getKey(), (AssetAccessor<Armature>)entry.getValue())));
 				
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<> (this.owner, entries, "Armature", (name, item) -> {
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<> (this.owner, entries, "Armature", (name, item) -> {
 					this._setValue(item);
 					this.setDisplayText(name);
 				}, (name, item) -> {
@@ -347,18 +341,18 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		}
 	}
 	
-	public static class RendererPopupBox extends PopupBox<ResourceLocation> {
-		public RendererPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, ResourceLocation>> responder) {
+	public static class RendererPopupBox extends PopupBox<Identifier> {
+		public RendererPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, Identifier>> responder) {
 			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, (entityType) -> ParseUtil.nullOrToString(entityType, (rl) -> rl.toString()), responder);
 		}
 		
 		@Override
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
-				Set<Pair<ResourceLocation, ResourceLocation>> set = Sets.newHashSet();
+				Set<Pair<Identifier, Identifier>> set = Sets.newHashSet();
 				RenderEngine.getInstance().getRendererEntries().forEach((rl) -> set.add(Pair.of(rl, rl)));
 				
-				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Renderer", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+				Minecraft.getInstance().gui.setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Renderer", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
 			}
 		}
 	}
@@ -519,8 +513,4 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		return this.getMessage();
 	}
 
-	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
-	}
 }

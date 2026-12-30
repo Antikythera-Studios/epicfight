@@ -1,17 +1,22 @@
 package yesman.epicfight.client.gui.datapack.widgets;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /// We're refactoring UI codes, use [yesman.epicfight.client.gui.widgets.AnchoredEditBox] instead
 @Deprecated
 public class ResizableEditBox extends EditBox implements DataBindingComponent<String, String> {
+    private Predicate<String> filter = value -> true;
+    private Consumer<String> responder;
+    private String accepted = "";
+    private boolean restoring;
 	public ResizableEditBox(Font font, int x1, int x2, int y1, int y2, Component title, HorizontalSizing horizontalSizingOption, VerticalSizing verticalSizingOption) {
 		super(font, x1, y1, x2, y2, title);
+        super.setResponder(this::handleChange);
 		
 		this.x1 = x1;
 		this.x2 = x2;
@@ -86,14 +91,46 @@ public class ResizableEditBox extends EditBox implements DataBindingComponent<St
 		this.active = active;
 	}
 
-	@Override
-	public void reset() {
-		Consumer<String> responder = this.responder;
-		
-		this.setResponder(null);
-		this.setValue("");
-		this.setResponder(responder);
-	}
+    public void setFilter(Predicate<String> filter) {
+        this.filter = filter;
+    }
+
+    @Override
+    public void setValue(String value) {
+        if (this.filter.test(value)) super.setValue(value);
+    }
+
+    @Override
+    public void setResponder(Consumer<String> responder) {
+        this.responder = responder;
+    }
+
+    private void handleChange(String value) {
+        if (this.restoring) return;
+        if (!this.filter.test(value)) {
+            this.replaceWithoutNotify(this.accepted, Math.min(this.getCursorPosition(), this.accepted.length()));
+            return;
+        }
+
+        this.accepted = value;
+        if (this.responder != null) this.responder.accept(value);
+    }
+
+    private void replaceWithoutNotify(String text, int cursor) {
+        this.restoring = true;
+        try {
+            super.setValue(text);
+            this.moveCursorTo(cursor, false);
+        } finally {
+            this.restoring = false;
+        }
+    }
+
+    @Override
+    public void reset() {
+        this.accepted = "";
+        this.replaceWithoutNotify("", 0);
+    }
 
 	@Override
 	public int _getX() {
@@ -140,10 +177,6 @@ public class ResizableEditBox extends EditBox implements DataBindingComponent<St
 		return this.getMessage();
 	}
 	
-	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
-	}
 
 	@Override
 	public String _getValue() {

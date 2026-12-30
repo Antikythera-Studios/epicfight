@@ -1,16 +1,17 @@
 package yesman.epicfight.client.gui.screen;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ObjectSelectionList;
-import net.minecraft.client.gui.navigation.CommonInputs;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.client.model.Meshes;
@@ -30,8 +31,6 @@ import yesman.epicfight.network.common.BiDirectionalSyncEmoteSlots;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.world.capabilities.emote.PlayerEmoteSlots;
 
-import javax.annotation.Nullable;
-
 import static yesman.epicfight.generated.LangKeys.*;
 
 public class EmoteEditScreen extends Screen {
@@ -45,9 +44,6 @@ public class EmoteEditScreen extends Screen {
 
     protected EmoteEditScreen(LocalPlayerPatch playerpatch) {
         super(Component.translatable(LangKeys.GUI_TITLE_EMOTE_SETTINGS));
-
-        // Load minecraft instance preemptively
-        this.minecraft = Minecraft.getInstance();
 
         this.emoteSelectionList = new EmoteSelectionList(
             this.minecraft,
@@ -89,8 +85,8 @@ public class EmoteEditScreen extends Screen {
         );
 
         this.emotePreviewer.setBackgroundClearColor(new Vec4f(0.0F, 0.0F, 0.0F, 0.0F));
-        this.emotePreviewer.setFigureTexture(playerpatch.getOriginal().getSkin().texture());
-        this.emotePreviewer.setMesh(playerpatch.getOriginal().getSkin().model() == PlayerSkin.Model.SLIM ? Meshes.ALEX : Meshes.BIPED);
+        this.emotePreviewer.setFigureTexture(playerpatch.getOriginal().getSkin().body().texturePath());
+        this.emotePreviewer.setMesh(playerpatch.getOriginal().getSkin().model() == PlayerModelType.SLIM ? Meshes.ALEX : Meshes.BIPED);
 
         this.saveButton = AnchoredButton.buttonBuilder(
                 Component.translatable(GUI_WIDGET_COMMON_SAVE),
@@ -98,7 +94,7 @@ public class EmoteEditScreen extends Screen {
                     this.saveChanges(playerpatch);
                     EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
                     screen.relieveHolding();
-                    this.minecraft.setScreen(screen);
+                    this.minecraft.gui.setScreen(screen);
                 }
             )
             .xParams(120, 80)
@@ -106,7 +102,7 @@ public class EmoteEditScreen extends Screen {
             .horizontalAnchorType(AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH)
             .verticalAnchorType(AnchoredWidget.VerticalAnchorType.BOTTOM_HEGIHT)
             .theme(AnchoredButton.BuiltInTheme.BLACK)
-            .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+            .highlihgtFontWhen(AbstractWidget::isHighlighted)
             .alpha(0.6F)
             .build();
 
@@ -114,17 +110,17 @@ public class EmoteEditScreen extends Screen {
                 Component.translatable(GUI_WIDGET_COMMON_DISCARD),
                 button -> {
                     if (this.emoteWheelTab.isEdited()) {
-                        this.minecraft.setScreen(new MessageScreen<>(
+                        this.minecraft.gui.setScreen(new MessageScreen<>(
                             "",
                             Component.translatable(GUI_MESSAGE_SETTINGS_DISCARD_CHANGES_NOTIFICATION),
                             this,
                             button$2 -> {
                                 EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
                                 screen.relieveHolding();
-                                this.minecraft.setScreen(screen);
+                                this.minecraft.gui.setScreen(screen);
                             },
                             button$2 -> {
-                                this.minecraft.setScreen(this);
+                                this.minecraft.gui.setScreen(this);
                             },
                             180,
                             0
@@ -132,7 +128,7 @@ public class EmoteEditScreen extends Screen {
                     } else {
                         EmoteWheelScreen screen = new EmoteWheelScreen(playerpatch);
                         screen.relieveHolding();
-                        this.minecraft.setScreen(screen);
+                        this.minecraft.gui.setScreen(screen);
                     }
                 }
             )
@@ -141,7 +137,7 @@ public class EmoteEditScreen extends Screen {
             .horizontalAnchorType(AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH)
             .verticalAnchorType(AnchoredWidget.VerticalAnchorType.BOTTOM_HEGIHT)
             .theme(AnchoredButton.BuiltInTheme.BLACK)
-            .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+            .highlihgtFontWhen(AbstractWidget::isHighlighted)
             .alpha(0.6F)
             .build();
 
@@ -158,6 +154,7 @@ public class EmoteEditScreen extends Screen {
     }
 
     public void tick() {
+        this.emoteWheelTab.tick();
         this.emotePreviewer.tick();
     }
 
@@ -169,14 +166,17 @@ public class EmoteEditScreen extends Screen {
         this.discardButton.relocate(this.getRectangle());
     }
 
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.blit(Screen.HEADER_SEPARATOR, 4, 18, 0.0F, 0.0F, this.width - 8, 2, 32, 2);
-        guiGraphics.drawString(this.font, this.title, 6, 7, 16777215);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        super.extractRenderState(guiGraphics);
+        guiGraphics.blit(GuiPipeline.TEXTURED, Screen.HEADER_SEPARATOR, 4, 18, 0.0F, 0.0F, this.width - 8, 2, 32, 2);
+        guiGraphics.text(this.font, this.title, 6, 7, 16777215);
     }
 
-    public void onClose() {
-        super.onClose();
+    public void removed() {
+        super.removed();
+        this.emoteWheelTab.destroyModelPreviewerBuffers();
         this.emotePreviewer.onDestroy();
     }
 
@@ -213,48 +213,40 @@ public class EmoteEditScreen extends Screen {
                 return;
             }
 
-            this.children().add(new Entry(emote));
+            super.addEntry(new Entry(emote));
         }
 
-        protected void renderListItems(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            guiGraphics.enableScissor(this.getX(), this.getY(), this.getX() + this.getRowWidth() + 2, this.getY() + this.getHeight());
-            super.renderListItems(guiGraphics, mouseX, mouseY, partialTick);
-            guiGraphics.disableScissor();
-        }
-
-        protected void renderSelection(GuiGraphics guiGraphics, int top, int width, int height, int outerColor, int innerColor) {
-            if (!this.isFocused()) {
-                return;
+        @Override
+        protected void extractListItems(GuiGraphicsExtractor guiGraphics) {
+            guiGraphics.enableScissor(this.getX(), this.getY(), this.getX() + this.getRowWidth() + 2, this.getBottom());
+            try {
+                super.extractListItems(guiGraphics);
+            } finally {
+                guiGraphics.disableScissor();
             }
-
-            int left = this.getX();
-            int right = this.getRowRight();
-
-            guiGraphics.fill(left, top - 2, right, top + height + 2, outerColor);
-            guiGraphics.fill(left + 1, top - 1, right - 1, top + height + 1, innerColor);
         }
 
+        @Override
+        protected void extractSelection(GuiGraphicsExtractor guiGraphics, Entry entry, int outerColor) {
+            if (this.isFocused()) {
+                super.extractSelection(guiGraphics, entry, outerColor);
+            }
+        }
+
+        @Override
         public int getRowLeft() {
             return this.getX() + 2;
         }
 
         public int getRowWidth() {
-            return this.getWidth() - EMOTE_PREVIEWER_WIDTH;
-        }
-
-        protected Object epicfight$getEntryAtPosition(double mouseX, double mouseY) {
-            int xStart = this.getX();
-            int xEnd = xStart + this.getRowWidth();
-            int mouseRelativeY = Mth.floor(mouseY - (double)this.getY()) - this.headerHeight + (int)this.getScrollAmount() - 4;
-            int rowPosition = mouseRelativeY / this.itemHeight;
-            return mouseX >= xStart && mouseX <= xEnd && rowPosition >= 0 && mouseRelativeY >= 0 && rowPosition < this.getItemCount() ? this.children().get(rowPosition) : null;
+            return Math.max(0, this.getWidth() - EMOTE_PREVIEWER_WIDTH);
         }
 
         public @NotNull ScreenRectangle getRectangle() {
             return new ScreenRectangle(this.getX(), this.getY(), this.getWidth(), this.getHeight());
         }
 
-        protected int epicfight$getScrollbarPosition() {
+        protected int scrollBarX() {
             return this.getRight() - 6;
         }
 
@@ -265,13 +257,18 @@ public class EmoteEditScreen extends Screen {
                 this.emote = emote;
             }
 
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            @Override
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                if (event.button() != 0) {
+                    return false;
+                }
                 this.onPressed();
                 return true;
             }
 
-            public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-                if (CommonInputs.selected(keyCode)) {
+            @Override
+            public boolean keyPressed(KeyEvent event) {
+                if (event.isSelection()) {
                     this.onPressed();
                     return true;
                 } else {
@@ -306,8 +303,12 @@ public class EmoteEditScreen extends Screen {
                 return Component.translatable("narrator.select", this.emote.value().title());
             }
 
-            public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float partialTick) {
-                guiGraphics.drawString(font, Component.translatable(this.emote.value().title()), left + 2, top + height / 2 - 3, -1);
+            @Override
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+                float partialTick = guiGraphics.partialTicks();
+                guiGraphics.text(font, Component.translatable(this.emote.value().title()), this.getContentX(),
+                    this.getContentYMiddle() - font.lineHeight / 2, -1);
             }
         }
 

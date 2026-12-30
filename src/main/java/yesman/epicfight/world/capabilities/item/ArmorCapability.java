@@ -5,13 +5,13 @@ import com.google.common.collect.Multimap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.entity.EquipmentSlot;
+import yesman.epicfight.world.item.GearTraits;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -23,12 +23,12 @@ import java.util.List;
 public class ArmorCapability extends CapabilityItem {
 	protected final double weight;
 	protected final double stunArmor;
-	protected final ArmorItem.Type armorType;
+	protected final EquipmentSlot armorSlot;
 	
 	protected ArmorCapability(ArmorCapability.Builder builder) {
 		super(builder);
 		
-		this.armorType = builder.armorType;
+		this.armorSlot = builder.armorSlot;
 		this.weight = builder.weight;
 		this.stunArmor = builder.stunArmor;
 	}
@@ -65,8 +65,8 @@ public class ArmorCapability extends CapabilityItem {
             index++;
         }
 
-        Holder<Attribute> stunArmor = EpicFightAttributes.STUN_ARMOR;
-        Holder<Attribute> weight = EpicFightAttributes.WEIGHT;
+        Holder<Attribute> stunArmor = EpicFightAttributes.STUN_ARMOR.asHolder();
+        Holder<Attribute> weight = EpicFightAttributes.WEIGHT.asHolder();
 
         if (this.stunArmor != 0.0D && validateAttribute(entitypatch, stunArmor)) {
             itemTooltip.add(index, Component.literal("+").append(Component.translatable(stunArmor.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(this.stunArmor))).withStyle(ChatFormatting.BLUE));
@@ -80,17 +80,24 @@ public class ArmorCapability extends CapabilityItem {
 	public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiersForArmor() {
 		Multimap<Holder<Attribute>, AttributeModifier> map = HashMultimap.create();
 		
-		ResourceLocation modifierId = ResourceLocation.withDefaultNamespace("armor." + this.armorType.getName());
-		map.put(EpicFightAttributes.WEIGHT, new AttributeModifier(modifierId, this.weight, Operation.ADD_VALUE));
-		map.put(EpicFightAttributes.STUN_ARMOR, new AttributeModifier(modifierId, this.stunArmor, Operation.ADD_VALUE));
+		String part = switch (this.armorSlot) {
+            case FEET -> "boots";
+            case LEGS -> "leggings";
+            case CHEST -> "chestplate";
+            case HEAD -> "helmet";
+            default -> this.armorSlot.getName();
+        };
+        Identifier modifierId = Identifier.withDefaultNamespace("armor." + part);
+		map.put(EpicFightAttributes.WEIGHT.asHolder(), new AttributeModifier(modifierId, this.weight, Operation.ADD_VALUE));
+		map.put(EpicFightAttributes.STUN_ARMOR.asHolder(), new AttributeModifier(modifierId, this.stunArmor, Operation.ADD_VALUE));
 		
         return map;
     }
 
 	@Override
 	public void modifySimplyTooltip(ItemStack itemStack, List<Component> itemTooltip, LivingEntityPatch<?> entitypatch) {
-		Holder<Attribute> stunArmor = EpicFightAttributes.STUN_ARMOR;
-		Holder<Attribute> weight = EpicFightAttributes.WEIGHT;
+		Holder<Attribute> stunArmor = EpicFightAttributes.STUN_ARMOR.asHolder();
+		Holder<Attribute> weight = EpicFightAttributes.WEIGHT.asHolder();
 
 		if (this.stunArmor != 0.0D && validateAttribute(entitypatch, stunArmor)) {
 			itemTooltip.add(Component.literal("+").append(Component.translatable(stunArmor.value().getDescriptionId() + ".value", ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(this.stunArmor))).withStyle(ChatFormatting.BLUE));
@@ -106,7 +113,7 @@ public class ArmorCapability extends CapabilityItem {
 	}
 	
 	public static class Builder extends CapabilityItem.Builder<Builder> {
-		private ArmorItem.Type armorType;
+		private EquipmentSlot armorSlot;
 		private double weight;
 		private double stunArmor;
 		
@@ -117,20 +124,18 @@ public class ArmorCapability extends CapabilityItem {
 		}
 		
 		public Builder byItem(Item item) {
-			if (item instanceof ArmorItem armorItem) {
-				Holder<ArmorMaterial> armorMaterial = armorItem.getMaterial();
-				this.armorType = armorItem.getType();
-				
-				if (this.weight < 0.0D) {
-					this.weight = armorMaterial.value().defense().getOrDefault(this.armorType, 1) * 2.5F;
-				}
-				
-				if (this.stunArmor < 0.0D) {
-					this.stunArmor = armorMaterial.value().defense().getOrDefault(this.armorType, 1) * 0.375F;
-				}
-			}
-			
-			return this;
+			this.armorSlot = GearTraits.armorSlot(item);
+            if (this.armorSlot == null) {
+                throw new IllegalArgumentException("Item has no armor slot: " + item);
+            }
+            double defense = GearTraits.armorDefense(item, this.armorSlot);
+            if (this.weight < 0) {
+                this.weight = defense * 2.5;
+            }
+            if (this.stunArmor < 0) {
+                this.stunArmor = defense * 0.375;
+            }
+            return this;
 		}
 		
 		public Builder weight(double weight) {

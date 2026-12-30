@@ -1,6 +1,5 @@
 package yesman.epicfight.api.client.camera;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -14,11 +13,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import yesman.epicfight.api.animation.property.MoveCoordFunctions;
 import yesman.epicfight.api.animation.JointTransform;
 import yesman.epicfight.api.client.animation.AnimationSubFileReader;
@@ -77,7 +78,8 @@ public final class EpicFightCameraAPI {
     }
 
     private final Minecraft minecraft;
-    private final Set<UseAnim> tpsItemAnimations = Set.of(UseAnim.BLOCK, UseAnim.BOW, UseAnim.SPEAR, UseAnim.CROSSBOW);
+    private final Set<ItemUseAnimation> tpsItemAnimations = Set.of(ItemUseAnimation.BLOCK, ItemUseAnimation.BOW,
+        ItemUseAnimation.SPEAR, ItemUseAnimation.TRIDENT, ItemUseAnimation.CROSSBOW);
 
     // Camera zoom parameters to activate the cemera TPS position in third-person back
     private boolean zoomingIn;
@@ -90,6 +92,8 @@ public final class EpicFightCameraAPI {
     private float cameraYRotO;
     private float cameraYRot;
     private boolean couplingYRot;
+    @Nullable
+    private LocalPlayer cameraOwner;
 
     // First-person view limit
     private float fpvXRotO;
@@ -121,6 +125,21 @@ public final class EpicFightCameraAPI {
     // Singleton
     private EpicFightCameraAPI() {
         this.minecraft = Minecraft.getInstance();
+    }
+
+    @ApiStatus.Internal
+    public void resetForLevelChange() {
+        this.cameraOwner = null;
+        this.crosshairHitResult = null;
+        this.focusingEntity = null;
+        this.lockingOnTarget = false;
+        this.couplingYRot = false;
+        this.accumulatedX = 0;
+        this.quickShiftDelay = 0;
+        this.zoomingIn = false;
+        this.zoomTick = 0;
+        this.zoomOutDelay = 0;
+        this.fpvLerpTick = -1;
     }
 
     /// Returns if the camera is TPS mode
@@ -346,53 +365,49 @@ public final class EpicFightCameraAPI {
     ///
     /// @return 				true when found new lock-on target, else false
     public boolean setNextLockOnTarget(int direction, boolean necessarilyLockingOn, boolean sendChange) {
-        // terminates when not locking-on
-        if (!this.lockingOnTarget && necessarilyLockingOn) {
+        var player = this.minecraft.player;
+        var level = this.minecraft.level;
+        var camera = this.minecraft.gameRenderer.mainCamera();
+        if ((!this.lockingOnTarget && necessarilyLockingOn) || player == null || level == null
+            || !camera.isInitialized() || camera.entity() != player) {
             return false;
         }
 
-        List<Entity> entitiesInLevel = new ArrayList<> ();
-        this.minecraft.level.entitiesForRendering().forEach(entitiesInLevel::add);
-        Vec3 cameraLocation = this.minecraft.gameRenderer.getMainCamera().getPosition();
-
-        // Create a compact projection matrix without view, hurt bob
-        Matrix4f compactProjection = this.getCompactProjectionMatrix();
-        double lockOnRange = this.getFocusingEntityPickRange();
-
-        // Select the nearest target on the screen from the given direction
-        // Excludes entities out of the view frustum
-        // Excludes riding entities
+        List<Entity> entitiesInLevel = new ArrayList<>();
+        level.entitiesForRendering().forEach(entitiesInLevel::add);
+        Vec3 cameraPosition = camera.position();
+        Matrix4f projection = camera.getViewRotationProjectionMatrix(new Matrix4f());
+        double range = this.getFocusingEntityPickRange();
+        double rangeSqr = range * range;
+        float partialTick = camera.getCameraEntityPartialTicks(this.minecraft.getDeltaTracker());
         Frustum frustum = yesman.epicfight.client.renderer.EpicFightFrustumHolder.get();
         Optional<Pair<LivingEntity, Float>> next = entitiesInLevel.stream()
-            .filter(entity ->
-                this.predicateFocusableEntity(entity) &&
-                !entity.is(this.focusingEntity) &&
-                MathUtils.canBeSeen(entity, this.minecraft.player, lockOnRange) &&
-                (
-                    frustum == null || // No frustum captured yet — skip frustum culling, rely on distance + canBeSeen
-                    this.minecraft.getEntityRenderDispatcher().shouldRender(entity, frustum, cameraLocation.x(), cameraLocation.y(), cameraLocation.z()) || // Excludes entities out of the view frustum
-                        entity.hasIndirectPassenger(this.minecraft.player)    // Excludes riding entities
-                ) &&
-                entity.distanceToSqr(this.minecraft.player) < lockOnRange * lockOnRange
-            )
-            .map(entity -> Pair.of((LivingEntity) entity, MathUtils.worldToScreenCoord(compactProjection, this.minecraft.gameRenderer.getMainCamera(), entity.getBoundingBox().getCenter()).x))
-            .filter(pair -> pair.getSecond() >= -1.0F && pair.getSecond() <= 1.0F && (direction == 0 || MathUtils.getSign(pair.getSecond()) == MathUtils.getSign(direction)))
-            .min((p1, p2) -> Float.compare(Math.abs(p1.getSecond()), Math.abs(p2.getSecond())))
-            ;
+            .filter(entity -> this.predicateFocusableEntity(entity)
+                && (entity != this.focusingEntity)
+                && entity.distanceToSqr(player) < rangeSqr
+                && (frustum == null || entity.hasIndirectPassenger(player)
+                    || this.minecraft.getEntityRenderDispatcher().shouldRender(entity, frustum,
+                        cameraPosition.x, cameraPosition.y, cameraPosition.z, partialTick))
+                && MathUtils.canBeSeen(entity, player, range))
+            .map(entity -> {
+                var relative = entity.getBoundingBox().getCenter().subtract(cameraPosition);
+                var clip = new Vector4f((float) relative.x, (float) relative.y, (float) relative.z, 1).mul(projection);
+                // The public direction argument uses positive values for screen-left.
+                float horizontal = clip.w > 0 ? -clip.x / clip.w : Float.NaN;
+                return Pair.of((LivingEntity) entity, horizontal);
+            })
+            .filter(pair -> Math.abs(pair.getSecond()) <= 1
+                && (direction == 0 || Math.signum(pair.getSecond()) == Math.signum(direction)))
+            .min((first, second) -> Float.compare(Math.abs(first.getSecond()), Math.abs(second.getSecond())));
 
         next.ifPresent(pair -> {
             this.setFocusingEntity(pair.getFirst());
+            if (sendChange) {
+                this.sendTargeting(pair.getFirst());
+            }
         });
 
         return next.isPresent();
-    }
-
-    /// Creates a compact projection matrix without view, hurt bob
-    private Matrix4f getCompactProjectionMatrix() {
-        PoseStack posestack = new PoseStack();
-        double fov = this.minecraft.gameRenderer.getFov(this.minecraft.gameRenderer.getMainCamera(), 1.0F, true);
-        posestack.mulPose(this.minecraft.gameRenderer.getProjectionMatrix(fov));
-        return posestack.last().pose();
     }
 
     /// Aligns the player's look to have same rotations as camera
@@ -420,7 +435,8 @@ public final class EpicFightCameraAPI {
                 new ServerboundMovePlayerPacket.Rot(
                     this.cameraYRot,
                     this.cameraXRot,
-                    this.minecraft.player.onGround()
+                    this.minecraft.player.onGround(),
+                    this.minecraft.player.horizontalCollision
                 )
             );
         }
@@ -468,7 +484,8 @@ public final class EpicFightCameraAPI {
                 new ServerboundMovePlayerPacket.Rot(
                     yRot,
                     xRot,
-                    this.minecraft.player.onGround()
+                    this.minecraft.player.onGround(),
+                    this.minecraft.player.horizontalCollision
                 )
             );
         }
@@ -483,7 +500,7 @@ public final class EpicFightCameraAPI {
     /// Appearing outline means the player will do Epic Fight attack instead of vanilla swings to hit entities or break blocks
     public boolean shouldHighlightTarget(@NotNull Entity entity) {
         // Checks the giant rule for target entity outline: config option, in-game state, and focusing entity
-        if (!ClientConfig.enableTargetEntityGuide || this.minecraft.player == null || !entity.is(this.focusingEntity)) return false;
+        if (!ClientConfig.enableTargetEntityGuide || this.minecraft.player == null || (entity != this.focusingEntity)) return false;
 
         /// When the outline is disabled by [EntityPatch#isOutlineVisible]
         if (!EpicFightCapabilities.getUnparameterizedEntityPatch(entity, EntityPatch.class).map(entitypatch -> entitypatch.isOutlineVisible(this.minecraft.player)).orElse(false)) {
@@ -514,7 +531,7 @@ public final class EpicFightCameraAPI {
             if (blockHitResult != null) {
                 BlockPos bp = ((BlockHitResult)this.minecraft.hitResult).getBlockPos();
                 BlockState bs = this.minecraft.level.getBlockState(bp);
-                return !combatItem.getItem().canAttackBlock(bs, this.minecraft.player.level(), bp, this.minecraft.player) || !combatItem.isCorrectToolForDrops(bs);
+                return !combatItem.canDestroyBlock(bs, this.minecraft.player.level(), bp, this.minecraft.player) || !combatItem.isCorrectToolForDrops(bs);
             }
 
             return true;
@@ -528,6 +545,10 @@ public final class EpicFightCameraAPI {
     /// @return whether cancel the classic turn that rotates player head and camera at the same time
     @ApiStatus.Internal
     public boolean turnCamera(double dy, double dx) {
+        if (this.minecraft.player == null || this.minecraft.getCameraEntity() != this.minecraft.player) {
+            return false;
+        }
+
         MutableBoolean cancel = new MutableBoolean(false);
 
         EpicFightCapabilities.getUnparameterizedEntityPatch(this.minecraft.player, LocalPlayerPatch.class).ifPresent(playerpatch -> {
@@ -535,7 +556,7 @@ public final class EpicFightCameraAPI {
 
             if (cancel.booleanValue()) {
                 float modifier = !this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY) ? 0.15F : (ClientConfig.lockOnSnapping ? 0.005F : 0.0F);
-                this.setCameraRotations(Mth.clamp(this.cameraXRot + (float)dx * modifier, -90.0F, 90.0F), this.cameraYRot + (float)dy * modifier, false);
+                this.setCameraRotations(Math.clamp(this.cameraXRot + (float)dx * modifier, -90.0F, 90.0F), this.cameraYRot + (float)dy * modifier, false);
 
                 if (ClientConfig.lockOnSnapping && this.quickShiftDelay <= 0) {
                     this.accumulatedX += -dy * 0.15F;
@@ -614,27 +635,34 @@ public final class EpicFightCameraAPI {
 
         // Calculate camera based ray trace result
         double pickRange = this.minecraft.options.renderDistance().get() * 16.0D;
-        Camera mainCamera = this.minecraft.gameRenderer.getMainCamera();
-        Vec3 cameraPos = mainCamera.getPosition();
-        Vec3 lookVec = new Vec3(mainCamera.getLookVector());
-        Vec3 rayEed = cameraPos.add(lookVec.x * pickRange, lookVec.y * pickRange, lookVec.z * pickRange);
+        Camera mainCamera = this.minecraft.gameRenderer.mainCamera();
+        Vec3 cameraPos = mainCamera.position();
+        Vec3 lookVec = new Vec3(mainCamera.forwardVector());
         LocalPlayer localPlayer = this.minecraft.player;
-        this.crosshairHitResult = localPlayer.level().clip(new ClipContext(cameraPos, rayEed, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, localPlayer));
+        if (!mainCamera.isInitialized() || mainCamera.entity() != localPlayer) {
+            this.crosshairHitResult = null;
+            return;
+        }
+
+        Vec3 blockRayEnd = cameraPos.add(lookVec.scale(pickRange));
+        this.crosshairHitResult = localPlayer.level().clip(new ClipContext(cameraPos, blockRayEnd, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, localPlayer));
 
         int focusingRange = this.getFocusingEntityPickRange();
-        double entityPickRange = Math.min(this.crosshairHitResult.getLocation().distanceToSqr(cameraPos), focusingRange * focusingRange);
-        AABB aabb = localPlayer.getBoundingBox().move(cameraPos.subtract(localPlayer.getEyePosition(1.0F))).expandTowards(lookVec.scale(entityPickRange)).inflate(1.0D, 1.0D, 1.0D);
-        EntityHitResult entityHitResult = ProjectileUtil.getEntityHitResult(localPlayer, cameraPos, rayEed, aabb, entity -> !entity.isSpectator() && entity.isPickable(), entityPickRange);
+        double entityRangeSqr = Math.min(this.crosshairHitResult.getLocation().distanceToSqr(cameraPos), (double) focusingRange * focusingRange);
+        Vec3 entityRayEnd = cameraPos.add(lookVec.scale(Math.sqrt(entityRangeSqr)));
+        AABB searchBox = new AABB(cameraPos, entityRayEnd).inflate(1);
+        EntityHitResult entityHitResult = ProjectileUtil.getEntityHitResult(localPlayer, cameraPos, entityRayEnd,
+            searchBox, entity -> !entity.isSpectator() && entity.isPickable(), entityRangeSqr);
 
         if (entityHitResult != null) {
             this.crosshairHitResult = entityHitResult;
 
-            if (!entityHitResult.getEntity().is(this.focusingEntity)) {
+            if ((entityHitResult.getEntity() != this.focusingEntity)) {
                 if (entityHitResult.getEntity() instanceof LivingEntity livingentity) {
                     if (!(entityHitResult.getEntity() instanceof ArmorStand) && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
                         this.setFocusingEntity(livingentity);
                     }
-                } else if (entityHitResult.getEntity() instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
+                } else if (entityHitResult.getEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart enderDragonPart) {
                     Entity parent = enderDragonPart.parentMob;
 
                     if (parent instanceof LivingEntity parentLivingEntity && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
@@ -654,7 +682,7 @@ public final class EpicFightCameraAPI {
         boolean tpsMode = this.isTPSMode();
 
         if (tpsMode) {
-            Vec3 view = new Vec3(mainCamera.getLookVector());
+            Vec3 view = new Vec3(mainCamera.forwardVector());
 
             // If the hit result is in front of the player based on to camera, set missed.
             if (view.dot(this.crosshairHitResult.getLocation().subtract(localPlayer.getEyePosition()).normalize()) < -0.1D) {
@@ -698,11 +726,11 @@ public final class EpicFightCameraAPI {
                         // Distance too far
                         distance > maxLockOnDistance ||
                         // Has no line of sight
-                        !MathUtils.canBeSeen(this.focusingEntity, this.minecraft.player, maxLockOnDistance) ||
+                        !MathUtils.canBeSeen(this.focusingEntity, localPlayer, focusingRange) ||
                         // Angle between look vec and to target too wide
                         !this.lockingOnTarget &&
-                            this.focusingEntity.position().subtract(mainCamera.getPosition()).normalize() // camera position -> focusing entity feet
-                                .dot(new Vec3(mainCamera.getLookVector())) < Mth.clampedLerp(0.8D, 0.96D, Mth.inverseLerp(Mth.clamp(distance, 9.0D, 64.0D), 9.0D, 64.0D))
+                            this.focusingEntity.position().subtract(mainCamera.position()).normalize() // camera position -> focusing entity feet
+                                .dot(new Vec3(mainCamera.forwardVector())) < Mth.clampedLerp(0.8D, 0.96D, Mth.inverseLerp(Math.clamp(distance, 9.0D, 64.0D), 9.0D, 64.0D))
                 ) {
                     if (this.lockingOnTarget) {
                         this.setLockOn(false);
@@ -755,11 +783,11 @@ public final class EpicFightCameraAPI {
                 float yRot = (float)MathUtils.getYRotOfVector(toTarget);
 
                 CameraType cameraType = this.minecraft.options.getCameraType();
-                if (!cameraType.isFirstPerson()) xRot = Mth.clamp(xRot, -clamp, clamp);
+                if (!cameraType.isFirstPerson()) xRot = Math.clamp(xRot, -clamp, clamp);
                 xRot += (cameraType.isFirstPerson() || tpsMode ? 0.0F : 30.0F + xRot * 0.5F);
 
-                float xLerp = Mth.clamp(Mth.wrapDegrees(xRot - this.cameraXRot) * 0.4F, -clamp, clamp);
-                float yLerp = Mth.clamp(Mth.wrapDegrees(yRot - this.cameraYRot) * 0.4F, -clamp, clamp);
+                float xLerp = Math.clamp(Mth.wrapDegrees(xRot - this.cameraXRot) * 0.4F, -clamp, clamp);
+                float yLerp = Math.clamp(Mth.wrapDegrees(yRot - this.cameraYRot) * 0.4F, -clamp, clamp);
                 Vec3 playerToTarget = lockEnd.subtract(localPlayer.getEyePosition());
                 this.setCameraRotations(this.cameraXRot + xLerp, this.cameraYRot + yLerp, false);
 
@@ -787,7 +815,7 @@ public final class EpicFightCameraAPI {
                             toHitResult = this.focusingEntity.getEyePosition();
                         } else if (this.crosshairHitResult.getType() == HitResult.Type.MISS) {
                             // Determines lookscale based on x rotation for parabola-trajectory projectiles
-                            double delta = Mth.clamp(localPlayer.getXRot(), -30.0F, 0.0F) / -30.0F;
+                            double delta = Math.clamp(localPlayer.getXRot(), -30.0F, 0.0F) / -30.0F;
                             double lookVecScale = Mth.clampedLerp(30.0D, 75.0D, delta);
                             toHitResult = cameraPos.add(lookVec.scale(lookVecScale));
                         } else {
@@ -817,140 +845,92 @@ public final class EpicFightCameraAPI {
                 (playerpatch == null || !playerpatch.getEntityState().turningLocked() || playerpatch.getEntityState().lookTarget()) &&
                 (tpsMode || this.minecraft.options.getCameraType() == CameraType.THIRD_PERSON_BACK && this.lockingOnTarget)
             ) {
-                float xDelta = Mth.clamp(Mth.wrapDegrees(desiredXRot - localPlayer.getXRot()), -clamp, clamp);
-                float yDelta = Mth.clamp(Mth.wrapDegrees(desiredYRot - localPlayer.getYRot()), -clamp, clamp);
+                float xDelta = Math.clamp(Mth.wrapDegrees(desiredXRot - localPlayer.getXRot()), -clamp, clamp);
+                float yDelta = Math.clamp(Mth.wrapDegrees(desiredYRot - localPlayer.getYRot()), -clamp, clamp);
                 localPlayer.setXRot(localPlayer.getXRot() + xDelta);
                 localPlayer.setYRot(localPlayer.getYRot() + yDelta);
             }
         }
     }
 
-    /// Sets up the camera transform before [Object.ComputeCameraAngles] is called, so that Minecraft doesn't calculate the transform twice
-    /// @return the result of the event state
+    /// Prepares the combat camera before the native projection and culling run.
     @ApiStatus.Internal
     public BuildCameraTransform.Pre setupCamera(Camera camera, float partialTick) {
-        BuildCameraTransform.Pre buildCameraEventPre = new BuildCameraTransform.Pre(this, camera, partialTick);
-
-        if (!camera.getEntity().is(this.minecraft.player)) {
-            buildCameraEventPre.cancel();
-            return buildCameraEventPre;
+        var event = new BuildCameraTransform.Pre(this, camera, partialTick);
+        var player = this.minecraft.player;
+        if (player == null || camera.entity() != player) {
+            event.cancel();
+            return event;
         }
 
-        EpicFightClientEventHooks.Camera.BUILD_TRANSFORM_PRE.post(buildCameraEventPre);
-
-        if (buildCameraEventPre.isCanceled()) {
-            return buildCameraEventPre;
+        if (this.cameraOwner != player) {
+            this.cameraOwner = player;
+            this.setCameraRotations(player.getXRot(), player.getYRot(), true);
         }
 
+        EpicFightClientEventHooks.Camera.BUILD_TRANSFORM_PRE.post(event);
+        if (event.isCanceled() || event.isVanillaCameraSetupCanceled()) {
+            return event;
+        }
+
+        CameraType cameraType = this.minecraft.options.getCameraType();
         if (this.isTPSMode()) {
-            float partialZoomTick = this.zoomTick == 0 ? 0.0F : Math.min(this.zoomTick + (this.zoomingIn ? partialTick : -partialTick), MAX_ZOOM_TICK - 1);
-            float delta = ClientConfig.getTpsActivationType() == ClientConfig.TPSActivationType.ON_AIMING ? partialZoomTick / (float)(MAX_ZOOM_TICK - 1) : 1.0F;
-            float xRot = Mth.rotLerp(delta, this.minecraft.player.getXRot(), Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot));
-            float yRot = Mth.rotLerp(delta, this.minecraft.player.getYRot(), Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot));
-            camera.setRotation(yRot, xRot);
+            float partialZoom = this.zoomTick == 0 ? 0 : Math.clamp(
+                this.zoomTick + (this.zoomingIn ? partialTick : -partialTick), 0, MAX_ZOOM_TICK - 1);
+            float blend = ClientConfig.getTpsActivationType() == ClientConfig.TPSActivationType.ON_AIMING
+                ? partialZoom / (MAX_ZOOM_TICK - 1) : 1;
+            float pitch = Mth.rotLerp(blend, player.getViewXRot(partialTick), Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot));
+            float yaw = Mth.rotLerp(blend, player.getViewYRot(partialTick), Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot));
+            var eye = cameraEyePosition(camera, player, partialTick);
+            var shoulder = new Vec3(ClientConfig.cameraHorizontalLocation * .2, ClientConfig.cameraVerticalLocation * .2, 0)
+                .yRot(-yaw * Mth.DEG_TO_RAD);
+            double distance = ClientConfig.cameraZoom * .5 - partialZoom * .1;
+            Vec3 desired = eye.add(shoulder).subtract(Vec3.directionFromRotation(pitch, yaw).scale(distance));
 
-            Vec3 playerPos = new Vec3(
-                Mth.lerp(partialTick, camera.getEntity().xo, camera.getEntity().getX()),
-                Mth.lerp(partialTick, camera.getEntity().yo, camera.getEntity().getY()) + Mth.lerp((double)partialTick, camera.eyeHeightOld, camera.eyeHeight),
-                Mth.lerp(partialTick, camera.getEntity().zo, camera.getEntity().getZ())
-            );
-
-            Vec3f relocation = new Vec3f(ClientConfig.cameraHorizontalLocation * 0.2F, ClientConfig.cameraVerticalLocation * 0.2F, 0.0F);
-            OpenMatrix4f.transform3v(OpenMatrix4f.createRotatorDeg(-yRot, Vec3f.Y_AXIS), relocation, relocation);
-            double cameraZoom = ClientConfig.cameraZoom * 0.5D - (partialZoomTick * 0.1D);
-            double hitDistance = 1.0D;
-
-            for (int i = 0; i < 8; ++i) {
-                float f = (float)((i & 1) * 2 - 1);
-                float f1 = (float)((i >> 1 & 1) * 2 - 1);
-                float f2 = (float)((i >> 2 & 1) * 2 - 1);
-                f *= 0.1F;
-                f1 *= 0.1F;
-                f2 *= 0.1F;
-
-                Vec3 vec3 = playerPos.add(f, f1, f2);
-                Vec3 vec31 = new Vec3(
-                    playerPos.x + (relocation.x - (double)camera.getLookVector().x() * cameraZoom) + (double)f,
-                    playerPos.y + (relocation.y - (double)camera.getLookVector().y() * cameraZoom) + (double)f1,
-                    playerPos.z + (relocation.z - (double)camera.getLookVector().z() * cameraZoom) + (double)f2
-                );
-                double length = vec3.distanceTo(vec31);
-                HitResult hitresult = this.minecraft.level.clip(new ClipContext(vec3, vec31, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera.getEntity()));
-
-                if (hitresult.getType() != HitResult.Type.MISS) {
-                    double d0 = hitresult.getLocation().distanceTo(playerPos) / length;
-
-                    if (d0 < hitDistance) {
-                        hitDistance = d0;
-                    }
-                }
+            if (blend < 1) {
+                var vanilla = eye.subtract(Vec3.directionFromRotation(player.getViewXRot(partialTick), player.getViewYRot(partialTick))
+                    .scale(followDistance(player)));
+                desired = vanilla.lerp(desired, blend);
             }
 
-            double nearestX = playerPos.x + (relocation.x - (double)camera.getLookVector().x() * cameraZoom) * hitDistance;
-            double nearestY = playerPos.y + (relocation.y - (double)camera.getLookVector().y() * cameraZoom) * hitDistance;
-            double nearestZ = playerPos.z + (relocation.z - (double)camera.getLookVector().z() * cameraZoom) * hitDistance;
-
-            if (Float.compare(1.0F, delta) == 0) {
-                camera.setPosition(nearestX, nearestY, nearestZ);
-            } else {
-                // Setup vanilla location first
-                camera.setRotation(this.minecraft.player.getViewYRot(partialTick), this.minecraft.player.getViewXRot(partialTick));
-                camera.setPosition(
-                    Mth.lerp(partialTick, this.minecraft.player.xo, this.minecraft.player.getX()),
-                    Mth.lerp(partialTick, this.minecraft.player.yo, this.minecraft.player.getY()) + (double) Mth.lerp(partialTick, camera.eyeHeightOld, camera.eyeHeight),
-                    Mth.lerp(partialTick, this.minecraft.player.zo, this.minecraft.player.getZ())
-                );
-                camera.move(-camera.getMaxZoom(4.0F), 0.0F, 0.0F);
-
-                // Restore rotation
-                camera.setRotation(yRot, xRot);
-                camera.setPosition(
-                    camera.getPosition().x() + (nearestX - camera.getPosition().x()) * delta,
-                    camera.getPosition().y() + (nearestY - camera.getPosition().y()) * delta,
-                    camera.getPosition().z() + (nearestZ - camera.getPosition().z()) * delta
-                );
-            }
-
-            buildCameraEventPre.setVanillaCameraSetupCanceled(true);
-            this.fireCameraBuildPost(camera, partialTick);
-
-            return buildCameraEventPre;
+            setCameraTransform(camera, yaw, pitch, CombatCameraCollision.clip(player, eye, desired));
+            event.setVanillaCameraSetupCanceled(true);
         } else if (this.lockingOnTarget && this.focusingEntity != null) {
-            if (this.minecraft.options.getCameraType() == CameraType.THIRD_PERSON_BACK) {
-                float xRot = Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot);
-                float yRot = Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot);
-
-                camera.setRotation(yRot, xRot);
-                camera.setPosition(
-                    Mth.lerp(partialTick, camera.getEntity().xo, camera.getEntity().getX()),
-                    Mth.lerp(partialTick, camera.getEntity().yo, camera.getEntity().getY()) + (double)Mth.lerp(partialTick, camera.eyeHeightOld, camera.eyeHeight),
-                    Mth.lerp(partialTick, camera.getEntity().zo, camera.getEntity().getZ())
-                );
-
-                if (camera.isDetached()) {
-                    camera.move(-camera.getMaxZoom(4.0F), 0.0F, 0.0F);
-                } else if (camera.getEntity() instanceof LivingEntity livingEntity && livingEntity.isSleeping()) {
-                    Direction direction = ((LivingEntity)camera.getEntity()).getBedOrientation();
-                    camera.setRotation(direction != null ? direction.toYRot() - 180.0F : 0.0F, 0.0F);
-                    camera.move(0.0F, 0.3F, 0.0F);
-                }
-
-                buildCameraEventPre.setVanillaCameraSetupCanceled(true);
-                this.fireCameraBuildPost(camera, partialTick);
-
-                return buildCameraEventPre;
-            } else if (this.minecraft.options.getCameraType() == CameraType.FIRST_PERSON) {
+            if (cameraType == CameraType.THIRD_PERSON_BACK) {
+                float pitch = Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot);
+                float yaw = Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot);
+                var eye = cameraEyePosition(camera, player, partialTick);
+                var destination = eye.subtract(Vec3.directionFromRotation(pitch, yaw).scale(followDistance(player)));
+                setCameraTransform(camera, yaw, pitch, CombatCameraCollision.clip(player, eye, destination));
+                event.setVanillaCameraSetupCanceled(true);
+            } else if (cameraType.isFirstPerson()) {
                 if (!InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY)) {
-                    camera.getEntity().setXRot(Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot));
-                    camera.getEntity().setYRot(Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot));
+                    player.setXRot(Mth.rotLerp(partialTick, this.cameraXRotO, this.cameraXRot));
+                    player.setYRot(Mth.rotLerp(partialTick, this.cameraYRotO, this.cameraYRot));
                 } else {
-                    this.cameraXRot = camera.getEntity().getXRot();
-                    this.cameraYRot = camera.getEntity().getYRot();
+                    this.cameraXRot = player.getXRot();
+                    this.cameraYRot = player.getYRot();
                 }
             }
         }
+        return event;
+    }
 
-        return buildCameraEventPre;
+    private static Vec3 cameraEyePosition(Camera camera, LocalPlayer player, float partialTick) {
+        return player.getPosition(partialTick).add(0, Mth.lerp(partialTick, camera.eyeHeightOld, camera.eyeHeight), 0);
+    }
+
+    private static double followDistance(LocalPlayer player) {
+        double distance = player.getScale() * player.getAttributeValue(Attributes.CAMERA_DISTANCE);
+        if (player.getVehicle() instanceof LivingEntity mount) {
+            distance = Math.max(distance, mount.getScale() * mount.getAttributeValue(Attributes.CAMERA_DISTANCE));
+        }
+        return distance;
+    }
+
+    private static void setCameraTransform(Camera camera, float yaw, float pitch, Vec3 position) {
+        camera.setRotation(yaw, pitch);
+        camera.setPosition(position.x, position.y, position.z);
     }
 
     /// First person camera correction (ported from NeoForge ComputeCameraAnglesEvent)
@@ -964,17 +944,18 @@ public final class EpicFightCameraAPI {
                 if (this.isLerpingFpv()) {
                     float xRot = this.getLerpedFpvXRot(partialTick);
                     float yRot = this.getLerpedFpvYRot(partialTick);
-                    this.minecraft.cameraEntity.setXRot(xRot);
-                    this.minecraft.cameraEntity.setYRot(yRot);
+                    camera.entity().setXRot(xRot);
+                    camera.entity().setYRot(yRot);
+                    camera.setRotation(yRot, xRot);
                 } else {
                     AnimationSubFileReader.PovSettings.ViewLimit viewLimit = playerpatch.getPovSettings().viewLimit();
 
                     if (viewLimit != null) {
-                        float pitch = camera.getXRot();
-                        float yaw = camera.getYRot();
-                        float clampedXRot = Mth.clamp(pitch, viewLimit.xRotMin(), viewLimit.xRotMax());
+                        float pitch = camera.xRot();
+                        float yaw = camera.yRot();
+                        float clampedXRot = Math.clamp(pitch, viewLimit.xRotMin(), viewLimit.xRotMax());
                         float bodyY = MathUtils.findNearestRotation(yaw, playerpatch.getYRot());
-                        float clampedYRot = Mth.clamp(yaw, bodyY + viewLimit.yRotMin(), bodyY + viewLimit.yRotMax());
+                        float clampedYRot = Math.clamp(yaw, bodyY + viewLimit.yRotMin(), bodyY + viewLimit.yRotMax());
 
                         if (Float.compare(clampedXRot, pitch) != 0 || Float.compare(clampedYRot, yaw) != 0) {
                             this.fixFpvRotation(clampedXRot, playerpatch.getYRot(), 5);
@@ -1004,7 +985,7 @@ public final class EpicFightCameraAPI {
                     CAMERA_ROTATION_EULER.z = (float)Math.toDegrees(CAMERA_ROTATION_EULER.z);
 
                     camera.move(translation.x, translation.y, translation.z);
-                    camera.setRotation(camera.getYRot() + CAMERA_ROTATION_EULER.y, camera.getXRot() + CAMERA_ROTATION_EULER.x);
+                    camera.setRotation(camera.yRot() + CAMERA_ROTATION_EULER.y, camera.xRot() + CAMERA_ROTATION_EULER.x);
                 }
             }
         }
@@ -1059,7 +1040,7 @@ public final class EpicFightCameraAPI {
     }
 
     private boolean predicateFocusableEntity(Entity entity) {
-        return entity instanceof LivingEntity livingEntity && !entity.isSpectator() && entity.isPickable() && entity.isAlive() && !entity.is(this.minecraft.player) && this.minecraft.player.canAttack(livingEntity);
+        return entity instanceof LivingEntity livingEntity && !entity.isSpectator() && entity.isPickable() && entity.isAlive() && (entity != this.minecraft.player) && this.minecraft.player.canAttack(livingEntity);
     }
 
     private CoupleTPSCamera predicateCouplingPlayer() {

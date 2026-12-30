@@ -63,7 +63,7 @@ public class SkillDataKeyCallbacks implements RegistryCallback.AddCallback<Skill
 	
 	@Override
 	public void onBake(Registry<SkillDataKey<?>> registry) {
-		EpicFightRegistries.SKILL.holders().forEach(holder -> {
+		EpicFightRegistries.SKILL.listElements().forEach(holder -> {
 			Class<? extends Skill> skillClass = holder.value().getClass();
 			Set<Holder<SkillDataKey<?>>> dataKeySet = CLASS_TO_DATA_KEYS.computeIfAbsent(skillClass, this::collectDataKeys);
 			
@@ -75,7 +75,7 @@ public class SkillDataKeyCallbacks implements RegistryCallback.AddCallback<Skill
 	
 	@Override
 	public void onAdd(Registry<SkillDataKey<?>> registry, int id, ResourceKey<SkillDataKey<?>> key, SkillDataKey<?> value) {
-		addForClasses(value.referencingSkillClasses(), registry.getHolder(key).orElseThrow());
+		addForClasses(value.referencingSkillClasses(), registry.getOrThrow(key));
 	}
 	
 	/// Binds a data-key holder to its referencing skill classes and drops any

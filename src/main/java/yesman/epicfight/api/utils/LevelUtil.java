@@ -14,7 +14,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -31,13 +31,13 @@ import yesman.epicfight.config.ClientConfig;
 import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.server.SPCreateTerrainFracture;
+import yesman.epicfight.registry.entries.EpicFightBlocks;
 import yesman.epicfight.registry.entries.EpicFightParticles;
 import yesman.epicfight.registry.entries.EpicFightSounds;
 import yesman.epicfight.world.damagesource.EpicFightDamageSources;
 import yesman.epicfight.world.damagesource.EpicFightDamageTypeTags;
 import yesman.epicfight.world.damagesource.StunType;
 import yesman.epicfight.world.level.block.FractureBlock;
-import yesman.epicfight.world.level.block.FractureBlockState;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -47,10 +47,10 @@ public class LevelUtil {
 	 * {@link LivingEntity#calculateFallDamage} Calculates the fall damage instead of the vanilla method because it's protected
 	 */
 	public static int calculateLivingEntityFallDamage(LivingEntity livingEntity, float distance, float modifier) {
-		if (livingEntity.getType().is(EntityTypeTags.FALL_DAMAGE_IMMUNE)) {
+		if (livingEntity.getType().builtInRegistryHolder().is(EntityTypeTags.FALL_DAMAGE_IMMUNE)) {
 			return 0;
 		} else {
-			MobEffectInstance mobeffectinstance = livingEntity.getEffect(MobEffects.JUMP);
+			MobEffectInstance mobeffectinstance = livingEntity.getEffect(MobEffects.JUMP_BOOST);
 			float f = mobeffectinstance == null ? 0.0F : (float) (mobeffectinstance.getAmplifier() + 1);
 			return Mth.ceil((distance - 3.0F - f) * modifier);
 		}
@@ -62,13 +62,16 @@ public class LevelUtil {
 	private static final Vec3 IMPACT_DIRECTION = new Vec3(0.0D, -1.0D, 0.0D);
 	
 	public static void spreadShockwave(Level level, Vec3 center, Vec3 direction, double length, int edgeX, int edgeZ, List<Entity> entityBeingHit) {
+        if (!Double.isFinite(length) || length <= 0.0) {
+            return;
+        }
 		Vec3 edgeOfShockwave = center.add(direction.normalize().scale((float)length));
 		int xFrom = (int)Math.min(Math.floor(center.x), edgeX);
 		int xTo = (int)Math.max(Math.floor(center.x), edgeX);
 		int zFrom = (int)Math.min(Math.floor(center.z), edgeZ);
 		int zTo = (int)Math.max(Math.floor(center.z), edgeZ);
 		List<Vec2i> affectedBlocks = Lists.newArrayList();
-		List<Entity> entitiesInArea = level.isClientSide ? null : level.getEntities(null, new AABB(xFrom, center.y - length, zFrom, xTo, center.y + length, zTo));
+		List<Entity> entitiesInArea = level.isClientSide() ? null : level.getEntities(null, new AABB(xFrom, center.y - length, zFrom, xTo, center.y + length, zTo));
 		
 		double bounceExponentCoef = Math.min(1.0D / (length * length), 0.1D);
 		
@@ -114,10 +117,10 @@ public class LevelUtil {
 				} else {
 					break;
 				}
-			} else {
-				if (!level.isClientSide && aboveState.getCollisionShape(level, aboveBp, CollisionContext.empty()).isEmpty() && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
-					level.destroyBlock(aboveBp, level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS));
-				}
+			} else if (level instanceof ServerLevel serverLevel
+				&& aboveState.getCollisionShape(level, aboveBp, CollisionContext.empty()).isEmpty()
+				&& serverLevel.getGameRules().get(GameRules.MOB_GRIEFING)) {
+				serverLevel.destroyBlock(aboveBp, serverLevel.getGameRules().get(GameRules.BLOCK_DROPS));
 			}
 			
 			if (!canTransferShockWave(level, bp, bs)) {
@@ -141,32 +144,28 @@ public class LevelUtil {
 				continue;
 			}
 			
-			if (level.isClientSide) {
+			if (level.isClientSide()) {
                 if (!ClientConfig.groundSlams) {
                     continue;
                 }
 
-				if (!canTransferShockWave(level, bp, bs) || bs instanceof FractureBlockState || bs.getBlock() instanceof EntityBlock) {
+				if (!canTransferShockWave(level, bp, bs) || bs.getBlock() instanceof EntityBlock) {
 					continue;
 				}
 				
 				Vec3 rotAxis = IMPACT_DIRECTION.cross(centerToBlock).normalize();
 				Vector3f axis = new Vector3f((float)rotAxis.x, (float)rotAxis.y, (float)rotAxis.z);
 				Vector3f translator = new Vector3f(0, Math.max(0.0F, (float)(distance / length) - 0.5F) * 0.5F, 0);
-				Quaternionf rotator = QuaternionUtils.rotationDegrees(axis, (float)(distance / length) * 15.0F + level.random.nextFloat() * 10.0F - 5.0F);
+				Quaternionf rotator = QuaternionUtils.rotationDegrees(axis, (float)(distance / length) * 15.0F + level.getRandom().nextFloat() * 10.0F - 5.0F);
 				
-				rotator.mul(QuaternionUtils.XP.rotationDegrees(level.random.nextFloat() * 15.0F - 7.5F));
-				rotator.mul(QuaternionUtils.YP.rotationDegrees(level.random.nextFloat() * 40.0F - 20.0F));
-				rotator.mul(QuaternionUtils.ZP.rotationDegrees(level.random.nextFloat() * 15.0F - 7.5F));
-				int lifeTime = 30 + level.random.nextInt((int)length * 80);
+				rotator.mul(QuaternionUtils.XP.rotationDegrees(level.getRandom().nextFloat() * 15.0F - 7.5F));
+				rotator.mul(QuaternionUtils.YP.rotationDegrees(level.getRandom().nextFloat() * 40.0F - 20.0F));
+				rotator.mul(QuaternionUtils.ZP.rotationDegrees(level.getRandom().nextFloat() * 15.0F - 7.5F));
+				int lifeTime = 30 + level.getRandom().nextInt(Math.max(1, (int)length * 80));
 				double bouncing = Math.pow(distance, 2) * bounceExponentCoef;
 
-				FractureBlockState fractureBlockState = FractureBlock.getDefaultFractureBlockState(null);
-				fractureBlockState.setFractureInfo(bp, bs, translator, rotator, bouncing, lifeTime);
-				
-				level.setBlock(bp, fractureBlockState, 0);
-				
-				if (bs.shouldSpawnTerrainParticles()) {
+                if (EpicFightBlocks.FRACTURE.get().begin(level, bp, bs, translator, rotator, bouncing, lifeTime)
+                        && bs.shouldSpawnTerrainParticles()) {
 					createParticle(level, bp, bs);
 				}
 			} else {
@@ -186,7 +185,7 @@ public class LevelUtil {
     /// Client side only since [Level#addParticle] doesn't support networking
     @ClientOnly
 	public static void createParticle(Level level, BlockPos bp, BlockState bs) {
-		for (int i = 0; i < 4; i += level.getRandom().nextInt(4)) {
+		for (int i = 0; i < 4; i += 1 + level.getRandom().nextInt(4)) {
 			double x = bp.getX() + (i % 2);
 			double z = bp.getZ() + 1 - (i % 2);
             level.addParticle(new BlockParticleOption(EpicFightParticles.GROUND_FRACTURE.get(), bs), x, bp.getY() + 1, z, 0.0, 0.0, 0.0);
@@ -206,6 +205,9 @@ public class LevelUtil {
 	}
 
 	public static boolean circleSlamFracture(@Nullable LivingEntity caster, Level level, Vec3 center, double radius, boolean noSound, boolean noParticle, boolean hurtEntities) {
+        if (!Double.isFinite(radius)) {
+            return false;
+        }
 		Vec3 closestEdge = new Vec3(Math.round(center.x), Math.floor(center.y), Math.round(center.z));
 		Vec3 centerOfBlock = new Vec3(Math.floor(center.x) + 0.5D, Math.floor(center.y), Math.floor(center.z) + 0.5D);
 		
@@ -224,8 +226,8 @@ public class LevelUtil {
 		
 		radius = Math.max(0.5F, radius);
 		
-		if (!level.isClientSide) {
-			EpicFightNetworkManager.sendToAllPlayerTrackingThisChunkWithSelf(new SPCreateTerrainFracture(center, radius, noSound, noParticle), (ServerLevel)level, new ChunkPos(blockPos));
+		if (!level.isClientSide()) {
+			EpicFightNetworkManager.sendToAllPlayerTrackingThisChunkWithSelf(new SPCreateTerrainFracture(center, radius, noSound, noParticle), (ServerLevel)level, ChunkPos.containing(blockPos));
 		}
 		
 		int xFrom = (int)Math.floor(center.x - radius);
@@ -241,9 +243,9 @@ public class LevelUtil {
 			}
 		}
 		
-		if (!level.isClientSide && hurtEntities) {
+		if (!level.isClientSide() && hurtEntities) {
 			for (Entity entity : entityBeingHit) {
-				if (!entity.is(caster)) {
+				if ((entity != caster)) {
 					double damageInflict = 1.0D - ((entity.position().distanceTo(center) - radius * 0.5D) / radius);
 					float damage = (float)(radius * 2.0D * Math.min(damageInflict, 1.0D));
 					
@@ -275,7 +277,7 @@ public class LevelUtil {
 	}
 	
 	public static boolean canTransferShockWave(Level level, BlockPos blockPos, BlockState blockState) {
-		return Block.isFaceFull(blockState.getCollisionShape(level, blockPos, CollisionContext.empty()), Direction.DOWN) || (blockState instanceof FractureBlockState);
+		return Block.isFaceFull(blockState.getCollisionShape(level, blockPos, CollisionContext.empty()), Direction.DOWN) || (blockState.getBlock() instanceof FractureBlock);
 	}
 	
 	private static boolean isBlockOverlapLine(Vec2i vec2, Vec3 from, Vec3 to) {

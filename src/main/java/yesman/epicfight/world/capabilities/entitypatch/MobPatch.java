@@ -3,6 +3,7 @@ package yesman.epicfight.world.capabilities.entitypatch;
 import com.google.common.collect.Sets;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +17,7 @@ import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.api.animation.LivingMotions;
@@ -119,12 +120,12 @@ public abstract class MobPatch<T extends Mob> extends LivingEntityPatch<T> {
 
     protected final void commonAggressiveRangedMobUpdateMotion(boolean considerInaction) {
         this.commonAggressiveMobUpdateMotion(considerInaction);
-        UseAnim useAction = this.original.getItemInHand(this.original.getUsedItemHand()).getUseAnimation();
+        ItemUseAnimation useAction = this.original.getItemInHand(this.original.getUsedItemHand()).getUseAnimation();
 
         if (this.getClientAnimator().getCompositeLayer(Layer.Priority.MIDDLE).animationPlayer.getRealAnimation().get().isReboundAnimation())
             currentCompositeMotion = LivingMotions.SHOT;
         else if (this.original.isUsingItem()) {
-            if (useAction == UseAnim.CROSSBOW)
+            if (useAction == ItemUseAnimation.CROSSBOW)
                 currentCompositeMotion = LivingMotions.RELOAD;
             else
                 currentCompositeMotion = LivingMotions.AIM;
@@ -154,7 +155,7 @@ public abstract class MobPatch<T extends Mob> extends LivingEntityPatch<T> {
             if (this.getTarget() == null) {
                 return true;
             } else {
-                return !this.getTarget().is(entity);
+                return (this.getTarget() != entity);
             }
         }
 
@@ -163,17 +164,25 @@ public abstract class MobPatch<T extends Mob> extends LivingEntityPatch<T> {
 
     @Override
     public AttackResult attack(EpicFightDamageSource damageSource, Entity target, InteractionHand hand) {
+        if (!(this.original.level() instanceof ServerLevel level)) {
+            return AttackResult.missed(0.0F);
+        }
+
         boolean offhandValid = this.isOffhandItemValid();
         ItemStack mainHandItem = this.getOriginal().getMainHandItem();
         ItemStack offHandItem = this.getOriginal().getOffhandItem();
         Collection<AttributeModifier> mainHandAttributes = CapabilityItem.getAttributeModifiersAsWeapon(Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, this.original.getMainHandItem(), this);
         Collection<AttributeModifier> offHandAttributes = this.isOffhandItemValid() ? CapabilityItem.getAttributeModifiersAsWeapon(Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, this.original.getOffhandItem(), this) : Set.of();
 
+        var previousSource = this.epicFightDamageSource;
         this.epicFightDamageSource = damageSource;
-        this.setOffhandDamage(hand, mainHandItem, offHandItem, offhandValid, mainHandAttributes, offHandAttributes);
-        this.original.doHurtTarget(target);
-        this.recoverMainhandDamage(hand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
-        this.epicFightDamageSource = null;
+        try {
+            this.setOffhandDamage(hand, mainHandItem, offHandItem, offhandValid, mainHandAttributes, offHandAttributes);
+            this.original.doHurtTarget(level, target);
+        } finally {
+            this.epicFightDamageSource = previousSource;
+            this.recoverMainhandDamage(hand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
+        }
 
         return super.attack(damageSource, target, hand);
     }
@@ -201,7 +210,7 @@ public abstract class MobPatch<T extends Mob> extends LivingEntityPatch<T> {
             double d1 = target.y - vector3d.y;
             double d2 = target.z - vector3d.z;
             double d3 = Math.sqrt(d0 * d0 + d2 * d2);
-            return Mth.clamp(Mth.wrapDegrees((float) ((Mth.atan2(d1, d3) * (double) (180F / (float) Math.PI)))), -30.0F, 30.0F);
+            return Math.clamp(Mth.wrapDegrees((float) ((Mth.atan2(d1, d3) * (double) (180F / (float) Math.PI)))), -30.0F, 30.0F);
         } else {
             return super.getAttackDirectionPitch(partialTick);
         }

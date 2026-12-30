@@ -8,10 +8,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BowItem;
-import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.level.storage.PlayerDataStorage;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.player.StartUsingItemEvent;
@@ -30,18 +28,15 @@ import yesman.epicfight.world.gamerule.EpicFightGameRules;
 import java.io.File;
 
 public final class VanillaPlayerEventHooks {
-    /// Called when a player loose an arrow
-    ///
-    /// @see BowItem#releaseUsing
-    /// @see CrossbowItem#performShooting
+    /// Synchronizes the shooting motion for a player's projectile.
     public static void onLooseArrow(Player player) {
-        EpicFightCapabilities.getUnparameterizedEntityPatch(player, PlayerPatch.class).ifPresent(playerpatch -> {
-            if (playerpatch.isLogicalClient()) {
-                playerpatch.getAnimator().playShootingAnimation();
-            } else {
-                EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPAnimatorControl(AbstractAnimatorControl.Action.SHOT, Animations.EMPTY_ANIMATION, player.getId(), 0.0F, false), player);
-            }
-        });
+        if (player instanceof ServerPlayer serverPlayer) {
+            var shot = new SPAnimatorControl(AbstractAnimatorControl.Action.SHOT, Animations.EMPTY_ANIMATION, player.getId(), 0.0F, false);
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(shot, serverPlayer);
+        } else {
+            EpicFightCapabilities.getUnparameterizedEntityPatch(player, PlayerPatch.class)
+                .ifPresent(patch -> patch.getAnimator().playShootingAnimation());
+        }
     }
 
     /// Called when a player starts tracking an entity in the world
@@ -143,7 +138,7 @@ public final class VanillaPlayerEventHooks {
 
             if (!playerpatch.getEntityState().canUseItem()) {
                 return true;
-            } else if (itemstack.getUseAnimation() == UseAnim.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
+            } else if (itemstack.getUseAnimation() == ItemUseAnimation.NONE || !playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).getStyle(playerpatch).canUseOffhand()) {
                 StartUsingItemEvent startUsingItemEvent = new StartUsingItemEvent(playerpatch);
                 EpicFightEventHooks.Player.USE_ITEM.postWithListener(startUsingItemEvent, playerpatch.getEventListener());
 

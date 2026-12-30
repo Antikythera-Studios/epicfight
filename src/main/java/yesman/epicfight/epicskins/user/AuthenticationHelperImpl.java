@@ -9,12 +9,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
-import net.minecraft.Util;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import yesman.epicfight.platform.neoforged.common.ModConfigSpec;
@@ -115,7 +115,7 @@ public class AuthenticationHelperImpl implements AuthenticationHelper {
 	
 	public void openAuthenticateBrowser() {
 		User user = Minecraft.getInstance().getUser();
-		Util.getPlatform().openUri(URI.create(EpicFightSharedConstants.webServerDomain() + "/login?mc_uuid=" + profileIdToString(user) + "&mc_username=" + user.getName()));
+		Blaze3D.openUri(URI.create(EpicFightSharedConstants.webServerDomain() + "/login?mc_uuid=" + profileIdToString(user) + "&mc_username=" + user.getName()));
 	}
 	
 	public void loginWithAuthCode(String code, Runnable onSuccess, Consumer<Throwable> onFail) {
@@ -264,7 +264,7 @@ public class AuthenticationHelperImpl implements AuthenticationHelper {
     public void loadPlayerSkin() {
         this.playerInfo = new PlayerInfo(Minecraft.getInstance().getGameProfile(), false);
         // Indirectly call registerTextures that loads the player's skin textures
-        ResourceLocation rl = this.playerInfo.getSkin().texture();
+        Identifier rl = this.playerInfo.getSkin().body().texturePath();
     }
 
 	public void setStatus(Status status) {
@@ -363,9 +363,9 @@ public class AuthenticationHelperImpl implements AuthenticationHelper {
 		}
 		
 		public int packColorSliderPositions() {
-			double huePos = Mth.clamp(this.hue, 0.0F, 1.0F);
-			double saturationPos = Mth.clamp(this.saturation, 0.0F, 1.0F);
-			double brightnessPos = Mth.clamp(this.brightness, 0.0F, 1.0F);
+			double huePos = Math.clamp(this.hue, 0.0F, 1.0F);
+			double saturationPos = Math.clamp(this.saturation, 0.0F, 1.0F);
+			double brightnessPos = Math.clamp(this.brightness, 0.0F, 1.0F);
 			
 			return ((int)(huePos * 255.0D) << 16) | ((int)(saturationPos * 255.0D) << 8) | (int)(brightnessPos * 255.0D);
 		}

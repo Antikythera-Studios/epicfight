@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:golden_tachi"
+        "recipes": "epicfight:golden_tachi"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -1,7 +1,7 @@
 package yesman.epicfight.world.capabilities.entitypatch;
 
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import org.joml.Vector4f;
@@ -18,14 +18,14 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 public final class EntityDecorations {
-    private final Map<ResourceLocation, RenderAttributeModifier<Vec2i>> overlay = new HashMap<> ();
-    private final Map<ResourceLocation, RenderAttributeModifier<Vector4f>> colors = new HashMap<> ();
-    private final Map<ResourceLocation, RenderAttributeModifier<Vec2i>> lights = new HashMap<> ();
-    private final Map<ResourceLocation, AnimationPropertyModifier<SoundEvent, CapabilityItem>> swingSound = new HashMap<> ();
-    private final Map<ResourceLocation, AnimationPropertyModifier<SoundEvent, CapabilityItem>> hurtSound = new HashMap<> ();
-    private final Map<ResourceLocation, AnimationPropertyModifier<TrailInfo, CapabilityItem>> trail = new HashMap<> ();
-    private final Map<ResourceLocation, ParticleGenerator> particleGenerator = new HashMap<> ();
-    private final Map<ResourceLocation, DecorationOverlay> decorationOverlays = new HashMap<> ();
+    private final Map<Identifier, RenderAttributeModifier<Vec2i>> overlay = new HashMap<> ();
+    private final Map<Identifier, RenderAttributeModifier<Vector4f>> colors = new HashMap<> ();
+    private final Map<Identifier, RenderAttributeModifier<Vec2i>> lights = new HashMap<> ();
+    private final Map<Identifier, AnimationPropertyModifier<SoundEvent, CapabilityItem>> swingSound = new HashMap<> ();
+    private final Map<Identifier, AnimationPropertyModifier<SoundEvent, CapabilityItem>> hurtSound = new HashMap<> ();
+    private final Map<Identifier, AnimationPropertyModifier<TrailInfo, CapabilityItem>> trail = new HashMap<> ();
+    private final Map<Identifier, ParticleGenerator> particleGenerator = new HashMap<> ();
+    private final Map<Identifier, DecorationOverlay> decorationOverlays = new HashMap<> ();
 
     public void addOverlayCoordModifier(IdentifierProvider identifierProvider, RenderAttributeModifier<Vec2i> overlayModifier) {
         this.overlay.put(identifierProvider.getId(), overlayModifier);
@@ -96,8 +96,8 @@ public final class EntityDecorations {
             modifier.modifyValue(overlayCoord, partialTick);
         }
 
-        overlayCoord.x = Mth.clamp(overlayCoord.x, 0, 15);
-        overlayCoord.y = Mth.clamp(overlayCoord.y, 0, 15);
+        overlayCoord.x = Math.clamp(overlayCoord.x, 0, 15);
+        overlayCoord.y = Math.clamp(overlayCoord.y, 0, 15);
     }
 
     public void modifyColor(Vector4f vec, float partialTick) {
@@ -105,10 +105,10 @@ public final class EntityDecorations {
             modifier.modifyValue(vec, partialTick);
         }
 
-        vec.x = Mth.clamp(vec.x, 0.0F, 1.0F);
-        vec.y = Mth.clamp(vec.y, 0.0F, 1.0F);
-        vec.z = Mth.clamp(vec.z, 0.0F, 1.0F);
-        vec.w = Mth.clamp(vec.w, 0.0F, 1.0F);
+        vec.x = Math.clamp(vec.x, 0.0F, 1.0F);
+        vec.y = Math.clamp(vec.y, 0.0F, 1.0F);
+        vec.z = Math.clamp(vec.z, 0.0F, 1.0F);
+        vec.w = Math.clamp(vec.w, 0.0F, 1.0F);
     }
 
     public void modifyLight(Vec2i mi, float partialTick) {
@@ -116,8 +116,8 @@ public final class EntityDecorations {
             modifier.modifyValue(mi, partialTick);
         }
 
-        mi.x = Mth.clamp(mi.x, 0, 15);
-        mi.y = Mth.clamp(mi.y, 0, 15);
+        mi.x = Math.clamp(mi.x, 0, 15);
+        mi.y = Math.clamp(mi.y, 0, 15);
     }
 
     public Stream<DecorationOverlay> listDecorationOverlays() {
@@ -149,7 +149,7 @@ public final class EntityDecorations {
     }
 
     public void removeAll(IdentifierProvider identifierProvider) {
-        ResourceLocation identifier = identifierProvider.getId();
+        Identifier identifier = identifierProvider.getId();
 
         this.colors.remove(identifier);
         this.overlay.remove(identifier);
@@ -188,7 +188,7 @@ public final class EntityDecorations {
 
     @ClientOnly
     public interface DecorationOverlay {
-        ResourceLocation GENERIC = EpicFight.identifier("textures/common/white.png");
+        Identifier GENERIC = EpicFight.identifier("textures/common/white.png");
         Vector4f NO_COLOR = new Vector4f(1.0F);
 
         default Vector4f color(float partialTick) {

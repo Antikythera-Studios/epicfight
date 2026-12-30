@@ -1,16 +1,17 @@
 package yesman.epicfight.client.gui.screen.config;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import yesman.epicfight.client.gui.widgets.AnchoredButton;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
@@ -19,10 +20,10 @@ import yesman.epicfight.generated.LangKeys;
 import yesman.epicfight.EpicFight;
 
 public class TPSSettingScreen extends Screen {
-    private static final ResourceLocation DIRECTION_BUTTON_SPRITE = EpicFight.identifier("widget/direction_button");
-    private static final ResourceLocation DIRECTION_BUTTON_DISABLED_SPRITE = EpicFight.identifier("widget/direction_button_disabled");
-    private static final ResourceLocation DIRECTION_BUTTON_HIGHLIGHTED_SPRITE = EpicFight.identifier("widget/direction_button_highlighted");
-    private static final ResourceLocation ZOOM_SCROLL_SPRITE = EpicFight.identifier("widget/zoom_scroll");
+    private static final Identifier DIRECTION_BUTTON_SPRITE = EpicFight.identifier("widget/direction_button");
+    private static final Identifier DIRECTION_BUTTON_DISABLED_SPRITE = EpicFight.identifier("widget/direction_button_disabled");
+    private static final Identifier DIRECTION_BUTTON_HIGHLIGHTED_SPRITE = EpicFight.identifier("widget/direction_button_highlighted");
+    private static final Identifier ZOOM_SCROLL_SPRITE = EpicFight.identifier("widget/zoom_scroll");
 
     private static final Component NO_WORLD_WARNING = Component.translatable(LangKeys.GUI_MESSAGE_SETTINGS_CAMERA_TPS_PERSPECTIVE_RECOMMEND_JOIN_WORLD);
 
@@ -119,15 +120,7 @@ public class TPSSettingScreen extends Screen {
 
     @Override
     public void init() {
-        this.up.setY1(this.height / 5 - 7);
-        this.down.setY1(this.height / 5 - 7);
-        this.left.setX1(this.width / 5 - 7);
-        this.right.setX1(this.width / 5 - 7);
-        this.up.relocate(this.getRectangle());
-        this.down.relocate(this.getRectangle());
-        this.left.relocate(this.getRectangle());
-        this.right.relocate(this.getRectangle());
-        this.zoomScroll.setPosition(this.width / 2 + 24, this.height / 2 - 26);
+        this.repositionElements();
 
         if (ClientConfig.cameraVerticalLocation >= 5) this.up.active = false;
         if (ClientConfig.cameraVerticalLocation <= -2) this.down.active = false;
@@ -144,44 +137,63 @@ public class TPSSettingScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (this.minecraft.level != null) guiGraphics.fillGradient(0, 0, this.width, this.height, 0xAF222222, 0x8F222222);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    public void repositionElements() {
+        this.up.setY1(this.height / 5 - 7);
+        this.down.setY1(this.height / 5 - 7);
+        this.left.setX1(this.width / 5 - 7);
+        this.right.setX1(this.width / 5 - 7);
+        this.up.relocate(this.getRectangle());
+        this.down.relocate(this.getRectangle());
+        this.left.relocate(this.getRectangle());
+        this.right.relocate(this.getRectangle());
+        this.zoomScroll.setPosition(this.width / 2 + 24, this.height / 2 - 26);
+    }
 
-        guiGraphics.drawString(this.font, this.title, 6, 6, 16777215);
-        guiGraphics.drawString(this.font, Component.literal("Exit"), this.width - 24, 6, (mouseX > this.width - 24 && mouseY < 16) ? 7368816 : 16777215);
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        super.extractRenderState(guiGraphics);
+
+        guiGraphics.text(this.font, this.title, 6, 6, 0xFFFFFFFF);
+        guiGraphics.text(this.font, Component.literal("Exit"), this.width - 24, 6, (mouseX > this.width - 24 && mouseY < 16) ? 0xFF707070 : 0xFFFFFFFF);
 
         if (this.minecraft.level == null) {
-            guiGraphics.drawString(this.font, NO_WORLD_WARNING, this.width / 2 - this.font.width(NO_WORLD_WARNING) / 2, this.height / 2 + 40, 16777215);
+            guiGraphics.text(this.font, NO_WORLD_WARNING, this.width / 2 - this.font.width(NO_WORLD_WARNING) / 2, this.height / 2 + 40, 0xFFFFFFFF);
         }
     }
 
     @Override
-    protected void renderBlurredBackground(float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        if (this.minecraft.level == null) {
+            super.extractBackground(graphics);
+        } else {
+            graphics.fillGradient(0, 0, this.width, this.height, 0xAF222222, 0x8F222222);
+        }
     }
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (mouseX > this.width - 24 && mouseY < 16) {
-            this.minecraft.setScreen(null);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && event.x() > this.width - 24 && event.y() < 16) {
+            this.minecraft.gui.setScreen(null);
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseScrolled(double pMouseX, double pMouseY, double xScroll, double yScroll) {
-        if (!super.mouseScrolled(pMouseX, pMouseY, xScroll, yScroll)) {
-            this.zoomScroll.setScrollPosition(this.zoomScroll.scrollPosition - yScroll);
-            return false;
-        }
-
+        if (super.mouseScrolled(pMouseX, pMouseY, xScroll, yScroll)) return true;
+        if (yScroll == 0) return false;
+        this.zoomScroll.setScrollPosition(this.zoomScroll.scrollPosition - yScroll);
         return true;
     }
 
@@ -203,27 +215,23 @@ public class TPSSettingScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, this.alpha);
-            RenderSystem.enableBlend();
-            RenderSystem.enableDepthTest();
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(this.getX(), this.getY(), 0.0F);
-            guiGraphics.pose().translate(8.0F, 8.0F, 0.0F);
-
-            switch (this.direction) {
-                case UP -> { guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(90.0F)); }
-                case DOWN -> { guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(270.0F)); }
-                case RIGHT -> { guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(180.0F)); }
-            }
-
-            guiGraphics.pose().translate(-8.0F, -8.0F, 0.0F);
-            //guiGraphics.blit(BUTTON_TEXTURE, 0, 0, 0, u, v, 16, 16, 64, 64);
-            ResourceLocation sprite = this.isActive() ? (this.isHoveredOrFocused() ? DIRECTION_BUTTON_HIGHLIGHTED_SPRITE : DIRECTION_BUTTON_SPRITE) : DIRECTION_BUTTON_DISABLED_SPRITE;
-            guiGraphics.blitSprite(sprite, 0, 0, 16, 16);
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-            guiGraphics.pose().popPose();
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            float angle = switch (this.direction) {
+                case UP -> (float) (Math.PI * 0.5);
+                case DOWN -> (float) (Math.PI * 1.5);
+                case RIGHT -> (float) Math.PI;
+                case LEFT -> 0;
+            };
+            Identifier sprite = this.isActive()
+                ? (this.isHighlighted() ? DIRECTION_BUTTON_HIGHLIGHTED_SPRITE : DIRECTION_BUTTON_SPRITE)
+                : DIRECTION_BUTTON_DISABLED_SPRITE;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(this.getX() + 7, this.getY() + 7);
+            graphics.pose().rotate(angle);
+            graphics.blitSprite(GuiPipeline.TEXTURED, sprite, -8, -8, 16, 16, this.alpha);
+            graphics.pose().popMatrix();
         }
 
         public enum Direction {
@@ -240,23 +248,29 @@ public class TPSSettingScreen extends Screen {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            guiGraphics.blitSprite(ZOOM_SCROLL_SPRITE, this.getX(), this.getY(), 12, 52);
+        protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
+            guiGraphics.blitSprite(GuiPipeline.TEXTURED, ZOOM_SCROLL_SPRITE, this.getX(), this.getY(), 12, 52);
             int scrollCoord = (int)this.scrollPosition * 6;
             guiGraphics.fill(this.getX() + 3, this.getY() + scrollCoord + 3, this.getX() + 9, this.getY() + scrollCoord + 7, -1);
         }
 
         @Override
-        public void onClick(double mouseX, double mouseY) {
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            double mouseX = event.x();
+            double mouseY = event.y();
             if (this.getX() + 3 <= mouseX && mouseX <= this.getX() + 9 && this.getY() + 1 <= mouseY && mouseY <= this.getY() + 63) {
                 this.setScrollBaseOnYPressed(mouseY);
             }
         }
 
         @Override
-        protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
-            if (this.getX() + 3 <= mouseX && mouseX <= this.getX() + 9 && this.getY() + 1 <= mouseY + dragY && mouseY + dragY <= this.getY() + 63) {
-                this.setScrollBaseOnYPressed(mouseY + dragY);
+        protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
+            double mouseX = event.x();
+            double mouseY = event.y();
+            if (this.getX() + 3 <= mouseX && mouseX <= this.getX() + 9 && this.getY() + 1 <= mouseY && mouseY <= this.getY() + 63) {
+                this.setScrollBaseOnYPressed(mouseY);
             }
         }
 
@@ -266,7 +280,7 @@ public class TPSSettingScreen extends Screen {
         }
 
         private void setScrollPosition(double pos) {
-            this.scrollPosition = (int)Mth.clamp(pos, 0.0D, 7.0D);
+            this.scrollPosition = (int)Math.clamp(pos, 0.0D, 7.0D);
             ClientConfig.cameraZoom = (int)this.scrollPosition + 3;
         }
 

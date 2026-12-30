@@ -8,8 +8,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.internal.Streams;
 import com.google.gson.stream.JsonReader;
-import net.minecraft.client.resources.PlayerSkin;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.PlayerSkin;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.Items;
@@ -31,16 +34,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Supplier;
 
-public record EpicSkins(Supplier<ResourceLocation> capeTexture, float r, float g, float b) {
+public record EpicSkins(Supplier<Identifier> capeTexture, float r, float g, float b) {
+    public static @Nullable Identifier vanillaCape(PlayerSkin skin) {
+        var cape = skin.cape();
+        return cape == null ? null : cape.texturePath();
+    }
 	public static void initEpicSkins(AbstractClientPlayerPatch<?> playerpatch) {
+		initDefaultCape(playerpatch);
 		if (EpicFightServerConnectionHelper.supported() && ClientConfig.enableCosmetics) {
 			EpicFightServerConnectionHelper.getPlayerSkinInfo(EpicFightSharedConstants.webServerDomain(), playerpatch.getOriginal().getUUID().toString().replace("-", ""), (response, exception) -> {
 				if (exception != null) {
-					EpicFight.LOGGER.error("Failed at connecting Epic Fight web server: " + exception.getMessage());
+					EpicFight.LOGGER.warn("Epic Skins unavailable: {}", exception.getMessage());
+					return;
 				}
 				
 				if (response.statusCode() != 200) {
-					EpicFight.LOGGER.error("Failed at connecting Epic Fight web server: " + response.body());
+					EpicFight.LOGGER.warn("Epic Skins returned HTTP {}", response.statusCode());
+					return;
 				}
 				
 				Map<Slot, Cape> cosmetics = Maps.newHashMap();
@@ -64,27 +74,29 @@ public record EpicSkins(Supplier<ResourceLocation> capeTexture, float r, float g
 				
 				if (cosmetics.containsKey(Slot.CAPE)) {
 					Cape cosmetic = cosmetics.get(Slot.CAPE);
-					Supplier<ResourceLocation> cloakTextureProvider = null;
+					Supplier<Identifier> cloakTextureProvider = null;
 					
 					if (cosmetic.useBoolParam1() && cosmetic.boolParam1()) {
-						cloakTextureProvider = () -> playerpatch.getOriginal().getSkin().capeTexture();
+						cloakTextureProvider = () -> vanillaCape(playerpatch.getOriginal().getSkin());
 					} else {
 						cloakTextureProvider = () -> cosmetic.textureLocation();
 					}
 					
-					final Supplier<ResourceLocation> fCloakTextureProvider = cloakTextureProvider;
+					final Supplier<Identifier> fCloakTextureProvider = cloakTextureProvider;
 					
-					RemoteAssets.getInstance().getRemoteMesh(cosmetic.seq(), cosmetic.fileLocation(), (mesh) -> {
-						SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.add(playerpatch);
-							
+					RemoteAssets.getInstance().getRemoteMesh(cosmetic.seq(), cosmetic.fileLocation(), mesh -> Minecraft.getInstance().execute(() -> {
+						if (!(mesh instanceof SoftBodyTranslatable cloak) || playerpatch.invalid() || !ClientConfig.enableCosmetics) {
+							return;
+						}
+
 						playerpatch.getClothSimulator().runWhen(
 							  ClothSimulator.PLAYER_CLOAK
-							, (SoftBodyTranslatable)mesh
+							, cloak
 							, ClothSimulator.ClothObjectBuilder.create()
 								.parentJoint(Armatures.BIPED.get().torso)
 								.putAll(ClothColliderPresets.BIPED)
 							, () -> {
-								  return playerpatch.getOriginal().getSkin().capeTexture() != null
+								  return fCloakTextureProvider.get() != null
 										  && !playerpatch.getOriginal().isInvisible()
 										  && playerpatch.getOriginal().isModelPartShown(PlayerModelPart.CAPE)
 										  && playerpatch.getOriginal().getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA;
@@ -106,13 +118,9 @@ public record EpicSkins(Supplier<ResourceLocation> capeTexture, float r, float g
 						} else {
 							playerpatch.setEpicSkinsInformation(new EpicSkins(fCloakTextureProvider, 1.0F, 1.0F, 1.0F));
 						}
-					});
-				} else {
-					initDefaultCape(playerpatch);
+					}));
 				}
 			});
-		} else {
-			initDefaultCape(playerpatch);
 		}
 	}
 	
@@ -124,15 +132,15 @@ public record EpicSkins(Supplier<ResourceLocation> capeTexture, float r, float g
 			, Meshes.CAPE_DEFAULT
 			, ClothSimulator.ClothObjectBuilder.create()
 				.parentJoint(Armatures.BIPED.get().torso)
-				.putAll(PlayerSkin.Model.WIDE.equals(playerpatch.getOriginal().getSkin().model())
+				.putAll(PlayerModelType.WIDE.equals(playerpatch.getOriginal().getSkin().model())
 							? ClothColliderPresets.BIPED : ClothColliderPresets.BIPED_SLIM)
-			, () -> playerpatch.getOriginal().getSkin().capeTexture() != null
+			, () -> vanillaCape(playerpatch.getOriginal().getSkin()) != null
 					&& !playerpatch.getOriginal().isInvisible()
 					&& playerpatch.getOriginal().isModelPartShown(PlayerModelPart.CAPE)
 					&& playerpatch.getOriginal().getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA
 		);
 		
-		playerpatch.setEpicSkinsInformation(new EpicSkins(() -> playerpatch.getOriginal().getSkin().capeTexture(), 1.0F, 1.0F, 1.0F));
+		playerpatch.setEpicSkinsInformation(new EpicSkins(() -> vanillaCape(playerpatch.getOriginal().getSkin()), 1.0F, 1.0F, 1.0F));
 	}
 
     public enum Slot {

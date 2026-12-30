@@ -19,11 +19,10 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.component.DataComponents;
-import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.ResizableEditBox;
 import yesman.epicfight.data.conditions.Condition.ItemStackCondition;
 
@@ -41,16 +40,12 @@ public class TagValueCondition extends ItemStackCondition {
 
 	@Override
 	public TagValueCondition read(CompoundTag tag) {
-		this.key = tag.getString("key");
-		this.value = tag.get("value").getAsString();
-
-		if (this.key == null) {
-			throw new IllegalArgumentException("No key provided!");
-		}
-
-		if (this.value == null) {
-			throw new IllegalArgumentException("No value provided!");
-		}
+        this.key = tag.getString("key").orElseThrow(() -> new IllegalArgumentException("Missing tag value path"));
+        Tag expected = tag.get("value");
+        if (expected == null) {
+            throw new IllegalArgumentException("Missing tag value");
+        }
+        this.value = stringValue(expected);
 
 		return this;
 	}
@@ -73,9 +68,9 @@ public class TagValueCondition extends ItemStackCondition {
 				continue;
 			}
 
-			ResourceLocation componentId;
+			Identifier componentId;
 			try {
-				componentId = ResourceLocation.parse(segment);
+				componentId = Identifier.parse(segment);
 			} catch (Exception e) {
 				continue;
 			}
@@ -86,7 +81,7 @@ public class TagValueCondition extends ItemStackCondition {
 				continue;
 			}
 
-			DataComponentType<?> type = BuiltInRegistries.DATA_COMPONENT_TYPE.get(componentId);
+			DataComponentType<?> type = BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(componentId);
 
 			if (type == null) {
 				continue;
@@ -108,7 +103,7 @@ public class TagValueCondition extends ItemStackCondition {
 		}
 
 		for (Tag tag : visitTags) {
-			if (tag.getAsString().equals(this.value)) {
+			if (stringValue(tag).equals(this.value)) {
 				return true;
 			}
 		}
@@ -141,7 +136,7 @@ public class TagValueCondition extends ItemStackCondition {
 			if (encoded.isJsonPrimitive()) {
 				return encoded.getAsString().equals(expected);
 			}
-		} catch (Throwable ignored) {
+		} catch (RuntimeException ignored) {
 		}
 
 		return false;
@@ -153,48 +148,49 @@ public class TagValueCondition extends ItemStackCondition {
 		ResizableEditBox keyEditBox = new ResizableEditBox(net.minecraft.client.Minecraft.getInstance().font, 0, 0, 0, 0, Component.literal("key"), null, null);
 		ResizableEditBox valueEditBox = new ResizableEditBox(net.minecraft.client.Minecraft.getInstance().font, 0, 0, 0, 0, Component.literal("value"), null, null);
 		Function<Object, Tag> stringParser = (value) -> StringTag.valueOf(value.toString());
-		Function<Tag, Object> stringGetter = (tag) -> ParseUtil.nullOrToString(tag, Tag::getAsString);
+		Function<Tag, Object> stringGetter = (tag) -> tag == null ? "" : stringValue(tag);
 
 		return List.of(ParameterEditor.of(stringParser, stringGetter, keyEditBox), ParameterEditor.of(stringParser, stringGetter, valueEditBox));
 	}
 
-	private static List<Tag> visitTags(String key, List<Tag> compoundTag) {
-		Pattern pattern = Pattern.compile("\\[[0-9]*\\]", Pattern.MULTILINE);
-		Matcher matcher = pattern.matcher(key);
-		List<Tag> childs = Lists.newArrayList();
+    private static String stringValue(Tag value) {
+        return value instanceof StringTag string ? string.value() : value.toString();
+    }
 
-		if (matcher.find()) {
-			String sIndex = matcher.group().replaceAll("[\\[\\]]", "");
-			String arrayKey = matcher.replaceAll("");
+    private static final Pattern LIST_INDEX = Pattern.compile("\\[([0-9]*)\\]$");
 
-			if (sIndex.isEmpty()) {
-				for (Tag tag : compoundTag) {
-					if (tag instanceof CompoundTag compTag && compTag.contains(arrayKey)) {
-						ListTag listTag = (ListTag) compTag.get(arrayKey);
+    private static List<Tag> visitTags(String segment, List<Tag> parents) {
+        Matcher matcher = LIST_INDEX.matcher(segment);
+        List<Tag> matches = Lists.newArrayList();
+        if (!matcher.find()) {
+            for (Tag parent : parents) {
+                if (parent instanceof CompoundTag compound && compound.contains(segment)) {
+                    matches.add(compound.get(segment));
+                }
+            }
+            return matches;
+        }
 
-						for (Tag listTagElement : listTag) {
-							childs.add(listTagElement);
-						}
-					}
-				}
-			} else {
-				int index = Integer.parseInt(sIndex);
+        String field = segment.substring(0, matcher.start());
+        String selection = matcher.group(1);
+        int index = -1;
+        if (!selection.isEmpty()) {
+            try {
+                index = Integer.parseInt(selection);
+            } catch (NumberFormatException exception) {
+                return matches;
+            }
+        }
 
-				for (Tag tag : compoundTag) {
-					if (tag instanceof CompoundTag compTag && compTag.contains(arrayKey)) {
-						ListTag listTag = (ListTag) compTag.get(arrayKey);
-						childs.add(listTag.get(index));
-					}
-				}
-			}
-		} else {
-			for (Tag tag : compoundTag) {
-				if (tag instanceof CompoundTag compTag && compTag.contains(key)) {
-					childs.add(compTag.get(key));
-				}
-			}
-		}
-
-		return childs;
-	}
+        for (Tag parent : parents) {
+            if (parent instanceof CompoundTag compound && compound.get(field) instanceof ListTag list) {
+                if (index == -1) {
+                    matches.addAll(list);
+                } else if (index < list.size()) {
+                    matches.add(list.get(index));
+                }
+            }
+        }
+        return matches;
+    }
 }

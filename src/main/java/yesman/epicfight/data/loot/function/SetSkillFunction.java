@@ -11,18 +11,22 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
-import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import yesman.epicfight.platform.ModPlatformProvider;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.entries.EpicFightDataComponentTypes;
-import yesman.epicfight.registry.entries.EpicFightLootItemFunctions;
 import yesman.epicfight.skill.Skill;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class SetSkillFunction extends LootItemConditionalFunction {
+    @Override
+    protected void validateCustom(net.minecraft.world.level.storage.loot.ValidationContext context) {
+        // Skill holders are resolved by the codec and weights are checked by the constructor.
+    }
+
 	/**
 	 * A codec for skill modifier
 	 * 
@@ -47,8 +51,8 @@ public class SetSkillFunction extends LootItemConditionalFunction {
 	
 	private final List<FloatObjectPair<Holder<Skill>>> skillSource;
 	
-	public SetSkillFunction(List<LootItemCondition> predicates, List<Holder<Skill>> skills, List<Float> weights) {
-		super(predicates);
+	public SetSkillFunction(Optional<Holder<LootItemCondition>> condition, List<Holder<Skill>> skills, List<Float> weights) {
+		super(condition);
 		
 		if (skills.size() != weights.size()) {
 			throw new IllegalArgumentException("skills and weights number unmatches");
@@ -63,27 +67,28 @@ public class SetSkillFunction extends LootItemConditionalFunction {
 		this.skillSource = builder.build();
 	}
 	
-	/**
-	 * DeferredHolderShim implements Holder but is not a registry Reference, so
-	 * it fails canSerializeIn during NBT save ("Unregistered holder"). Resolve
-	 * the canonical holder straight from the skill registry by key — works for
-	 * shims and any other non-reference holder alike.
-	 */
+	/// Resolve a keyed skill to its registered holder before serializing the book.
 	private static Holder<Skill> normalizeSkill(Holder<Skill> holder) {
 		return holder.unwrapKey()
-				.flatMap(EpicFightRegistries.SKILL::getHolder)
+				.flatMap(EpicFightRegistries.SKILL::get)
 				.map(reference -> (Holder<Skill>) reference)
 				.orElse(holder);
 	}
 	
 	private Holder<Skill> selectRandomSkillFromSource(RandomSource randomSource) {
+		if (this.skillSource.isEmpty()) {
+			return null;
+		}
+
+		// The stored weights are cumulative thresholds for the same roll.
+		float roll = randomSource.nextFloat();
 		for (FloatObjectPair<Holder<Skill>> pair : this.skillSource) {
-			if (randomSource.nextFloat() < pair.firstFloat()) {
+			if (roll < pair.firstFloat()) {
 				return pair.second();
 			}
 		}
 		
-		return this.skillSource.isEmpty() ? null : this.skillSource.get(0).second();
+		return this.skillSource.get(0).second();
 	}
 	
 	@Override
@@ -102,8 +107,8 @@ public class SetSkillFunction extends LootItemConditionalFunction {
 	}
 	
 	@Override
-	public LootItemFunctionType<? extends LootItemConditionalFunction> getType() {
-		return EpicFightLootItemFunctions.SKILLS.get();
+	public MapCodec<SetSkillFunction> codec() {
+		return CODEC;
 	}
 	
 	@SafeVarargs
@@ -121,7 +126,7 @@ public class SetSkillFunction extends LootItemConditionalFunction {
 					list2.add(weightSum);
 				}
 				
-				return new SetSkillFunction(List.of(), list1, list2);
+				return new SetSkillFunction(Optional.empty(), list1, list2);
 			}
 		};
 	}
@@ -146,7 +151,7 @@ public class SetSkillFunction extends LootItemConditionalFunction {
 					list2.add(weightSum / weightTotal);
 				}
 				
-				return new SetSkillFunction(List.of(), list1, list2);
+				return new SetSkillFunction(Optional.empty(), list1, list2);
 			}
 		};
 	}

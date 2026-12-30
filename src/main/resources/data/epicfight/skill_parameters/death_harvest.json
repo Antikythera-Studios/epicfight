@@ -1,7 +1,7 @@
 {
 	"attribute_modifiers": [
 		{
-			"attribute": "minecraft:generic.attack_damage",
+			"attribute": "minecraft:attack_damage",
 			"id": "epicfight:death_harvest_modifier",
 			"operation": "add_multiplied_total",
 			"amount": 0.15

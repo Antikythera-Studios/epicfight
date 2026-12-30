@@ -4,9 +4,10 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,6 +21,8 @@ import yesman.epicfight.registry.deferred_shim.DeferredHolderShim;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.AnimationPlayer;
 import yesman.epicfight.api.animation.AnimationVariables;
+import yesman.epicfight.api.animation.AnimationVariables.IndependentVariableKey;
+import yesman.epicfight.api.combat.CombatAttackGate;
 import yesman.epicfight.api.animation.AnimationVariables.SharedVariableKey;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.property.AnimationProperty.ActionAnimationProperty;
@@ -47,6 +50,7 @@ import yesman.epicfight.world.damagesource.EpicFightDamageSources;
 
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.function.Consumer;
 
 public class AttackAnimation extends ActionAnimation {
 	/** Entities that collided **/
@@ -55,6 +59,9 @@ public class AttackAnimation extends ActionAnimation {
 	/** Entities that actually hurt **/
 	public static final SharedVariableKey<List<LivingEntity>> ACTUALLY_HIT_ENTITIES = AnimationVariables.unsynchShared(animator -> new ArrayList<> (), false);
 	
+	public static final IndependentVariableKey<Consumer<Runnable>> HIT_CONTEXT =
+		AnimationVariables.unsyncIndependent(animator -> Runnable::run, true);
+
 	public final Phase[] phases;
 	
 	public AttackAnimation(float transitionTime, float antic, float preDelay, float contact, float recovery, @Nullable Collider collider, Joint colliderJoint, AnimationAccessor<? extends AttackAnimation> accessor, AssetAccessor<? extends Armature> armature) {
@@ -144,6 +151,9 @@ public class AttackAnimation extends ActionAnimation {
 		super.begin(entitypatch);
 		
 		entitypatch.setLastAttackSuccess(false);
+		if (entitypatch.getOriginal() instanceof ServerPlayer player) {
+			entitypatch.getAnimator().getVariables().put(HIT_CONTEXT, this.getAccessor(), CombatAttackGate.newHitContext(player));
+		}
 	}
 	
 	@Override
@@ -233,16 +243,20 @@ public class AttackAnimation extends ActionAnimation {
 				LivingEntity trueEntity = this.getTrueEntity(target);
 				
 				if (trueEntity != null && trueEntity.isAlive() && !entitypatch.getCurrentlyAttackTriedEntities().contains(trueEntity) && !entitypatch.isTargetInvulnerable(target)) {
-					if (target instanceof LivingEntity || target instanceof net.minecraft.world.entity.boss.EnderDragonPart) {
+					if (target instanceof LivingEntity || target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart) {
 						AABB aabb = target.getBoundingBox();
 						
 						if (MathUtils.canBeSeen(target, entity, target.position().distanceTo(entity.getEyePosition()) + aabb.getCenter().distanceTo(new Vec3(aabb.maxX, aabb.maxY, aabb.maxZ)))) {
 							EpicFightDamageSource damagesource = this.getEpicFightDamageSource(entitypatch, target, phase);
-							int prevInvulTime = target.invulnerableTime;
-							target.invulnerableTime = 0;
+							int prevInvulTime = target.getInvulnerableTime();
+							target.setInvulnerableTime(0);
 							
-							AttackResult attackResult = entitypatch.attack(damagesource, target, phase.effectiveHand(entitypatch));
-							target.invulnerableTime = prevInvulTime;
+							AttackResult attackResult;
+							try {
+								attackResult = entitypatch.attack(damagesource, target, phase.effectiveHand(entitypatch));
+							} finally {
+								target.setInvulnerableTime(prevInvulTime);
+							}
 							
 							if (attackResult.resultType.dealtDamage()) {
                                 SoundEvent hitSound = this.getHitSound(entitypatch, phase);
@@ -269,7 +283,7 @@ public class AttackAnimation extends ActionAnimation {
 	public LivingEntity getTrueEntity(Entity entity) {
 		if (entity instanceof LivingEntity livingEntity) {
 			return livingEntity;
-		} else if (entity instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
+		} else if (entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart enderDragonPart) {
 			Entity parentEntity = enderDragonPart.parentMob;
 			
 			if (parentEntity instanceof LivingEntity livingEntity) {
@@ -409,7 +423,7 @@ public class AttackAnimation extends ActionAnimation {
 	}
 	
 	@Override @ClientOnly
-	public void renderDebugging(PoseStack poseStack, MultiBufferSource buffer, LivingEntityPatch<?> entitypatch, float playbackTime, float partialTicks) {
+	public void renderDebugging(PoseStack poseStack, SubmitNodeCollector collector, LivingEntityPatch<?> entitypatch, float playbackTime, float partialTicks) {
         AnimationPlayer animPlayer = entitypatch.getAnimator().getPlayerFor(this.getAccessor());
         if (animPlayer == null) {
             return;
@@ -426,7 +440,9 @@ public class AttackAnimation extends ActionAnimation {
 				collider = entitypatch.getColliderMatching(phase.hand);
 			}
 			
-			collider.draw(poseStack, buffer, entitypatch, this, colliderInfo.getFirst(), prevElapsedTime, elapsedTime, partialTicks, this.getPlaySpeed(entitypatch, this));
+			if (collider != null) {
+                collider.submitDebug(poseStack, collector, entitypatch, this, colliderInfo.getFirst(), prevElapsedTime, elapsedTime, partialTicks, this.getPlaySpeed(entitypatch, this));
+            }
 		}
 	}
 	

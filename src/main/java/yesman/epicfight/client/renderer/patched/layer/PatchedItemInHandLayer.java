@@ -1,38 +1,30 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import yesman.epicfight.api.client.event.types.render.RenderLivingPreEvent;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.events.engine.RenderEngine;
-import yesman.epicfight.client.renderer.patched.item.RenderItemBase;
+import yesman.epicfight.client.renderer.patched.item.HeldItemSubmission;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
-public class PatchedItemInHandLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>> extends PatchedLayer<E, T, M, RenderLayer<E, M>> {
-	@Override
-	protected void renderLayer(T entitypatch, E entityliving, RenderLayer<E, M> vanillaLayer, PoseStack postStack, MultiBufferSource buffer, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks) {
-		ItemStack mainHandStack = entitypatch.getOriginal().getMainHandItem();
-
-		if (mainHandStack.getItem() != Items.AIR && entitypatch.isMainhandItemValid()) {
-			RenderItemBase renderer = RenderEngine.getInstance().getItemRenderer(mainHandStack);
-			if (renderer != null) {
-				renderer.renderItemInHand(mainHandStack, entitypatch, InteractionHand.MAIN_HAND, poses, buffer, postStack, packedLight, partialTicks);
-			}
-		}
-
-		ItemStack offHandStack = entitypatch.getOriginal().getOffhandItem();
-
-		if (entitypatch.isOffhandItemValid()) {
-			RenderItemBase renderer = RenderEngine.getInstance().getItemRenderer(offHandStack);
-			if (renderer != null) {
-				renderer.renderItemInHand(offHandStack, entitypatch, InteractionHand.OFF_HAND, poses, buffer, postStack, packedLight, partialTicks);
-			}
-		}
-	}
+public class PatchedItemInHandLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<?>>
+        extends PatchedLayer<E, T, M, RenderLayer<?, ?>> {
+    @Override
+    protected boolean submitLayer(E entity, T patch, RenderLayer<?, ?> original, RenderLivingPreEvent event, OpenMatrix4f[] poses) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            boolean valid = hand == InteractionHand.MAIN_HAND ? patch.isMainhandItemValid() : patch.isOffhandItemValid();
+            var stack = entity.getItemInHand(hand);
+            if (valid && !stack.isEmpty() && HeldItemSubmission.visibleInHand(entity, hand, stack)) {
+                var itemRenderer = RenderEngine.getInstance().getItemRenderer(stack);
+                if (itemRenderer != null) {
+                    itemRenderer.renderItemInHand(stack, patch, hand, poses, event.getCollector(), event.getPoseStack(),
+                        event.getPackedLight(), event.getPartialTick());
+                }
+            }
+        }
+        return true;
+    }
 }

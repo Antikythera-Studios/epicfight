@@ -3,10 +3,9 @@
 	"max_damage_bonus_stacks": 8,
 	"attribute_modifiers": [
 		{
-			"attribute": "minecraft:generic.attack_speed",
-			"name": "bonebreaker_skill_stat",
-			"uuid": "06212e76-6dbe-4d4b-a875-562829bb6db4",
-			"operation": "multiply_total",
+			"attribute": "minecraft:attack_speed",
+			"id": "epicfight:legacy/06212e76-6dbe-4d4b-a875-562829bb6db4",
+			"operation": "add_multiplied_total",
 			"amount": 0.15
 		}
 	]

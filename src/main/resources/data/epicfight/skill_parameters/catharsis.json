@@ -3,16 +3,14 @@
 	"attribute_modifiers": [
 		{
 			"attribute": "epicfight:stamina_regen",
-			"name": "bloodlust_skill_stat",
-			"uuid": "0c6efd18-199e-48a6-aa1b-51a1c1f9f613",
-			"operation": "addition",
+			"id": "epicfight:legacy/0c6efd18-199e-48a6-aa1b-51a1c1f9f613",
+			"operation": "add_value",
 			"amount": 0.15
 		},
 		{
-			"attribute": "minecraft:generic.attack_damage",
-			"name": "bloodlust_skill_stat",
-			"uuid": "0c6efd18-199e-48a6-aa1b-51a1c1f9f613",
-			"operation": "multiply_total",
+			"attribute": "minecraft:attack_damage",
+			"id": "epicfight:legacy/0c6efd18-199e-48a6-aa1b-51a1c1f9f613",
+			"operation": "add_multiplied_total",
 			"amount": 0.1
 		}
 	]

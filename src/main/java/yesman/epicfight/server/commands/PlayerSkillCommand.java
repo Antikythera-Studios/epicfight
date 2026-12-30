@@ -42,17 +42,17 @@ public class PlayerSkillCommand {
 			if (skillSlot.category().learnable()) {
 				addCommandBuilder
 					.then(Commands.literal(skillSlot.toString().toLowerCase(Locale.ROOT))
-					.then(Commands.argument("skill", SkillArgument.skill())
+					.then(Commands.argument("skill", SkillArgument.skill().toBrigadier())
 					.executes((commandContext) -> addSkill(commandContext.getSource(), EntityArgument.getPlayers(commandContext, "targets"), skillSlot, commandContext.getArgument("skill", Holder.class)))));
 				removeCommandBuilder
 					.then(Commands.literal(skillSlot.toString().toLowerCase(Locale.ROOT))
 					.executes((commandContext) -> removeSkill(commandContext.getSource(), EntityArgument.getPlayers(commandContext, "targets"), skillSlot, null))
-					.then(Commands.argument("skill", SkillArgument.skill())
+					.then(Commands.argument("skill", SkillArgument.skill().toBrigadier())
 					.executes((commandContext) -> removeSkill(commandContext.getSource(), EntityArgument.getPlayers(commandContext, "targets"), skillSlot, commandContext.getArgument("skill", Holder.class)))));
 			}
 		}
 		
-		LiteralArgumentBuilder<CommandSourceStack> builder = Commands.literal("skill").requires((commandSourceStack) -> commandSourceStack.hasPermission(2))
+		LiteralArgumentBuilder<CommandSourceStack> builder = Commands.literal("skill").requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.then(Commands.literal("clear").executes((commandContext) -> clearSkill(commandContext.getSource(), ImmutableList.of(commandContext.getSource().getPlayerOrException())))
 			.then(Commands.argument("targets", EntityArgument.players()).executes((commandContext) -> clearSkill(commandContext.getSource(), EntityArgument.getPlayers(commandContext, "targets")))))
 			.then(Commands.literal("add")

@@ -4,7 +4,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -61,17 +61,17 @@ public class TridentCapability extends RangedWeaponCapability {
 
     @Override
     public LivingMotion getLivingMotion(LivingEntityPatch<?> entitypatch, InteractionHand hand) {
-        return entitypatch.getOriginal().isUsingItem() && entitypatch.getOriginal().getUseItem().getUseAnimation() == UseAnim.SPEAR ? LivingMotions.AIM : null;
+        return entitypatch.getOriginal().isUsingItem() && entitypatch.getOriginal().getUseItem().getUseAnimation() == ItemUseAnimation.TRIDENT ? LivingMotions.AIM : null;
     }
 
     @Nullable
     @Override
     public Skill getInnateSkill(PlayerPatch<?> playerpatch, ItemStack itemstack) {
-        if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.RIPTIDE).orElseThrow(), itemstack) > 0) {
+        if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.RIPTIDE), itemstack) > 0) {
             return EpicFightSkills.TSUNAMI.get();
-        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.CHANNELING).orElseThrow(), itemstack) > 0) {
+        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.CHANNELING), itemstack) > 0) {
             return EpicFightSkills.WRATHFUL_LIGHTING.get();
-        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolder(Enchantments.LOYALTY).orElseThrow(), itemstack) > 0) {
+        } else if (EnchantmentHelper.getItemEnchantmentLevel(playerpatch.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.LOYALTY), itemstack) > 0) {
             return EpicFightSkills.EVERLASTING_ALLEGIANCE.get();
         } else {
             return null;

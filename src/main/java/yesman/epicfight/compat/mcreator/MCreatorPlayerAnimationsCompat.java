@@ -29,7 +29,7 @@ public class MCreatorPlayerAnimationsCompat implements ICompatModule {
             return;
         }
 
-        String animation = ((IPersistentEntityData) event.getPlayerPatch().getOriginal()).epicfight$getPersistentData().getString("PlayerCurrentAnimation");
+        String animation = ((IPersistentEntityData) event.getPlayerPatch().getOriginal()).epicfight$getPersistentData().getStringOr("PlayerCurrentAnimation", "");
         if (!animation.isEmpty()) event.setShouldRender(false);
     }
 }

@@ -1,20 +1,18 @@
 package yesman.epicfight.client.particle;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
 
-public abstract class HitParticle extends TextureSheetParticle {
+public abstract class HitParticle extends SingleQuadParticle {
 	protected final SpriteSet animatedSprite;
 	
 	public HitParticle(ClientLevel world, double x, double y, double z, SpriteSet animatedSprite) {
-		super(world, x, y, z);
+		super(world, x, y, z, animatedSprite.first());
 	    this.rCol = 1.0F;
 	    this.gCol = 1.0F;
 	    this.bCol = 1.0F;
 		this.animatedSprite = animatedSprite;
-		this.setSpriteFromAge(animatedSprite);
 	}
 	
 	@Override
@@ -31,12 +29,12 @@ public abstract class HitParticle extends TextureSheetParticle {
 	}
 	
 	@Override
-	public ParticleRenderType getRenderType() {
-		return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+	public Layer getLayer() {
+		return Layer.TRANSLUCENT;
 	}
 	
 	@Override
-	public int getLightColor(float partialTick) {
-		return 15728880;
+	public int getLightCoords(float partialTick) {
+		return net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;
 	}
 }

@@ -161,7 +161,7 @@ public class JointTransform {
 			return dest;
 		}
 		
-		progression = Mth.clamp(progression, 0.0F, 1.0F);
+		progression = Math.clamp(progression, 0.0F, 1.0F);
 		interpolateTransform(prev, next, progression, dest);
 		dest.entries.clear();
 		

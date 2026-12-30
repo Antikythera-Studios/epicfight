@@ -1,7 +1,7 @@
 package yesman.epicfight.api.client.event.types.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -18,19 +18,19 @@ public class RenderNameTagEvent extends Event {
 
 	private final Entity entity;
 	private Component content;
-	private final EntityRenderer<?> renderer;
+	private final EntityRenderer<?, ?> renderer;
 	private final PoseStack poseStack;
-	private final MultiBufferSource bufferSource;
+	private final SubmitNodeCollector collector;
 	private final int packedLight;
 	private final float partialTick;
 	private Result result = Result.DEFAULT;
 
-	public RenderNameTagEvent(Entity entity, Component content, EntityRenderer<?> renderer, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, float partialTick) {
+	public RenderNameTagEvent(Entity entity, Component content, EntityRenderer<?, ?> renderer, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, float partialTick) {
 		this.entity = entity;
 		this.content = content;
 		this.renderer = renderer;
 		this.poseStack = poseStack;
-		this.bufferSource = bufferSource;
+		this.collector = collector;
 		this.packedLight = packedLight;
 		this.partialTick = partialTick;
 	}
@@ -47,7 +47,7 @@ public class RenderNameTagEvent extends Event {
 		this.content = content;
 	}
 
-	public EntityRenderer<?> getRenderer() {
+	public EntityRenderer<?, ?> getRenderer() {
 		return renderer;
 	}
 
@@ -55,8 +55,8 @@ public class RenderNameTagEvent extends Event {
 		return poseStack;
 	}
 
-	public MultiBufferSource getBufferSource() {
-		return bufferSource;
+	public SubmitNodeCollector getCollector() {
+		return collector;
 	}
 
 	public int getPackedLight() {

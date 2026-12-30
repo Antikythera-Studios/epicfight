@@ -2,8 +2,6 @@ package yesman.epicfight.world.capabilities.item;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
@@ -15,7 +13,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.sounds.SoundEvent;
@@ -27,7 +27,6 @@ import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.AttackAnimation;
-import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.registry.WeaponCapabilityPresetRegistryEvent;
 import yesman.epicfight.api.ex_cap.managers.ItemPresetManager;
@@ -48,7 +47,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
+public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
     public static void registerDefaultWeaponTypes() {
         // Ensure ItemPresetManager.BUILDERS is populated from the registry before exporting.
         // This is safe to call multiple times — acceptEvent() clears and rebuilds.
@@ -57,7 +56,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
             ItemPresetManager.acceptEvent(builderEvent);
         }
 
-        Map<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>> typeEntry = Maps.newHashMap();
+        Map<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>> typeEntry = Maps.newHashMap();
 
         WeaponCapabilityPresetRegistryEvent weaponCapabilityPresetRegistryEvent = new WeaponCapabilityPresetRegistryEvent(typeEntry);
         EpicFightEventHooks.Registry.WEAPON_CAPABILITY_PRESET.post(weaponCapabilityPresetRegistryEvent);
@@ -67,39 +66,30 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
     public static final String DIRECTORY = "capabilities/weapons/types";
 
-    private static final Gson GSON = (new GsonBuilder()).create();
-    private static final Map<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>> PRESETS = Maps.newHashMap();
-    private static final Map<ResourceLocation, CompoundTag> CAPABILITY_COMPOUNDS = Maps.newHashMap();
+    private static final Map<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>> PRESETS = Maps.newHashMap();
+    private static final Map<Identifier, CompoundTag> CAPABILITY_COMPOUNDS = Maps.newHashMap();
 
     public WeaponTypeReloadListener() {
-        super(GSON, DIRECTORY);
+        super(ExtraCodecs.JSON, FileToIdConverter.json(DIRECTORY));
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> packEntry, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
+    protected void apply(Map<Identifier, JsonElement> packEntry, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
         clear();
+        CAPABILITY_COMPOUNDS.clear();
         packEntry.forEach((key, value) -> {
-            CompoundTag compTag = null;
-
             try {
-                compTag = TagParser.parseTag(value.toString());
-            } catch (CommandSyntaxException e) {
-                e.printStackTrace();
-            }
-
-            try {
-                final CompoundTag comptagFinal = compTag;
-                PRESETS.put(key, (itemstack) -> deserializeWeaponCapabilityBuilder(key, comptagFinal));
-                CAPABILITY_COMPOUNDS.put(key, compTag);
-            } catch (Exception e) {
-                EpicFight.LOGGER.warn("Error while deserializing weapon type datapack: {}", key);
-                e.printStackTrace();
+                CompoundTag tag = TagParser.parseCompoundFully(value.toString());
+                CAPABILITY_COMPOUNDS.put(key, tag);
+                PRESETS.put(key, item -> deserializeWeaponCapabilityBuilder(key, tag));
+            } catch (CommandSyntaxException exception) {
+                EpicFight.LOGGER.warn("Invalid weapon type datapack {}: {}", key, exception.getMessage());
             }
         });
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> getOrThrow(String typeName) {
-        ResourceLocation rl = ResourceLocation.parse(typeName);
+        Identifier rl = Identifier.parse(typeName);
 
         if (!PRESETS.containsKey(rl)) {
             throw new IllegalArgumentException("Can't find weapon type: " + rl);
@@ -109,41 +99,41 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
     }
 
     public static Function<Item, ? extends CapabilityItem.Builder<?>> get(String typeName) {
-        return get(ResourceLocation.parse(typeName));
+        return get(Identifier.parse(typeName));
     }
 
-    public static Function<Item, ? extends CapabilityItem.Builder<?>> get(ResourceLocation typeName) {
+    public static Function<Item, ? extends CapabilityItem.Builder<?>> get(Identifier typeName) {
         return PRESETS.get(typeName);
     }
 
-    public static <T extends CapabilityItem.Builder<?>> void register(ResourceLocation rl, T builder) {
+    public static <T extends CapabilityItem.Builder<?>> void register(Identifier rl, T builder) {
         PRESETS.put(rl, (item) -> builder);
     }
 
-    public static WeaponCapability.Builder deserializeWeaponCapabilityBuilder(ResourceLocation rl, CompoundTag tag) {
+    public static WeaponCapability.Builder deserializeWeaponCapabilityBuilder(Identifier rl, CompoundTag tag) {
         return deserializeWeaponCapabilityBuilder(rl, tag, null);
     }
 
-    /// @deprecated Use Non-datapack sensitive version. [#deserializeWeaponCapabilityBuilder(ResourceLocation, CompoundTag)]
+    /// @deprecated Use Non-datapack sensitive version. [#deserializeWeaponCapabilityBuilder(Identifier, CompoundTag)]
     /// @param extraEntryProvider Returns extra-entry created in runtime. (Datapack editor) Exists to access animations
     @Deprecated
     @SuppressWarnings("unchecked")
-    public static WeaponCapability.Builder deserializeWeaponCapabilityBuilder(ResourceLocation rl, CompoundTag tag, @Nullable ExtraEntryProvider extraEntryProvider) {
+    public static WeaponCapability.Builder deserializeWeaponCapabilityBuilder(Identifier rl, CompoundTag tag, @Nullable ExtraEntryProvider extraEntryProvider) {
         WeaponCapability.Builder builder = WeaponCapability.builder();
 
-        if (!tag.contains("category") || StringUtil.isNullOrEmpty(tag.getString("category"))) {
+        if (!tag.contains("category") || StringUtil.isNullOrEmpty(tag.getStringOr("category", ""))) {
             throw new IllegalArgumentException("Define weapon category.");
         }
 
-        builder.category(WeaponCategory.ENUM_MANAGER.getOrThrow(tag.getString("category")));
-        builder.collider(ColliderPreset.deserializeSimpleCollider(tag.getCompound("collider")));
-        builder.canBePlacedOffhand(!tag.contains("usable_in_offhand") || tag.getBoolean("usable_in_offhand"));
+        builder.category(WeaponCategory.ENUM_MANAGER.getOrThrow(tag.getStringOr("category", "")));
+        builder.collider(ColliderPreset.deserializeSimpleCollider(tag.getCompoundOrEmpty("collider")));
+        builder.canBePlacedOffhand(!tag.contains("usable_in_offhand") || tag.getBooleanOr("usable_in_offhand", false));
 
         if (tag.contains("hit_particle")) {
-            Optional<Holder.Reference<ParticleType<?>>> particleType = BuiltInRegistries.PARTICLE_TYPE.getHolder(ResourceLocation.parse(tag.getString("hit_particle")));
+            Optional<Holder.Reference<ParticleType<?>>> particleType = BuiltInRegistries.PARTICLE_TYPE.get(Identifier.parse(tag.getStringOr("hit_particle", "")));
             particleType.ifPresent( particleHolder -> {
                 if (!(particleHolder.value() instanceof HitParticleType)) {
-                    EpicFight.LOGGER.warn("{} is not a hit particle type in {}", tag.getString("hit_particle"), rl);
+                    EpicFight.LOGGER.warn("{} is not a hit particle type in {}", tag.getStringOr("hit_particle", ""), rl);
                 } else {
                     builder.hitParticle(particleHolder);
                 }
@@ -152,30 +142,30 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
         }
 
         if (tag.contains("swing_sound")) {
-            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(ResourceLocation.parse(tag.getString("swing_sound"))).get();
+            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("swing_sound", ""))).get();
 
             builder.swingSound(sound);
         }
 
         if (tag.contains("hit_sound")) {
-            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.getHolder(ResourceLocation.parse(tag.getString("hit_sound"))).get();
+            Holder<SoundEvent> sound = BuiltInRegistries.SOUND_EVENT.get(Identifier.parse(tag.getStringOr("hit_sound", ""))).get();
 
             builder.hitSound(sound);
         }
 
-        CompoundTag combosTag = tag.getCompound("combos");
+        CompoundTag combosTag = tag.getCompoundOrEmpty("combos");
 
-        for (String key : combosTag.getAllKeys()) {
+        for (String key : combosTag.keySet()) {
             Style style = Style.ENUM_MANAGER.getOrThrow(key);
-            ListTag comboAnimations = combosTag.getList(key, Tag.TAG_STRING);
+            ListTag comboAnimations = combosTag.getListOrEmpty(key);
             List<AnimationAccessor<? extends AttackAnimation>> anims = new ArrayList<>();
 
             for (int i = 0; i < comboAnimations.size(); i++) {
-                String animId = comboAnimations.getString(i);
+                String animId = comboAnimations.getStringOr(i, "");
                 AnimationAccessor<? extends AttackAnimation> animation = extraEntryProvider == null ? AnimationManager.byKey(animId) : extraEntryProvider.getExtraOrBuiltInAnimation(animId);
 
                 if (animation == null) {
-                    EpicFight.LOGGER.warn("Can't find an animation named {} in {}", comboAnimations.getString(i), rl);
+                    EpicFight.LOGGER.warn("Can't find an animation named {} in {}", comboAnimations.getStringOr(i, ""), rl);
                 } else {
                     anims.add(animation);
                 }
@@ -184,46 +174,52 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
             builder.newStyleCombo(style, anims.toArray(new AnimationAccessor[0]));
         }
 
-        CompoundTag innateSkillsTag = tag.getCompound("innate_skills");
+        CompoundTag innateSkillsTag = tag.getCompoundOrEmpty("innate_skills");
 
-        for (String key : innateSkillsTag.getAllKeys()) {
+        for (String key : innateSkillsTag.keySet()) {
             Style style = Style.ENUM_MANAGER.getOrThrow(key);
-            Skill skill = EpicFightRegistries.SKILL.get(ResourceLocation.parse(innateSkillsTag.getString(key)));
+            Skill skill = EpicFightRegistries.SKILL.getValue(Identifier.parse(innateSkillsTag.getStringOr(key, "")));
 
             builder.innateSkill(style, itemstack -> skill);
         }
 
-        CompoundTag livingmotionModifierTag = tag.getCompound("livingmotion_modifier");
+        CompoundTag livingmotionModifierTag = tag.getCompoundOrEmpty("livingmotion_modifier");
 
-        for (String sStyle : livingmotionModifierTag.getAllKeys()) {
+        for (String sStyle : livingmotionModifierTag.keySet()) {
             Style style = Style.ENUM_MANAGER.getOrThrow(sStyle);
-            CompoundTag styleAnimationTag = livingmotionModifierTag.getCompound(sStyle);
+            CompoundTag styleAnimationTag = livingmotionModifierTag.getCompoundOrEmpty(sStyle);
 
-            for (String sLivingmotion : styleAnimationTag.getAllKeys()) {
+            for (String sLivingmotion : styleAnimationTag.keySet()) {
                 LivingMotion livingmotion = LivingMotion.ENUM_MANAGER.getOrThrow(sLivingmotion);
 
-                String animId = styleAnimationTag.getString(sLivingmotion);
-                AnimationAccessor<? extends AttackAnimation> animation = extraEntryProvider == null ? AnimationManager.byKey(animId) : extraEntryProvider.getExtraOrBuiltInAnimation(animId);
+                String animId = styleAnimationTag.getStringOr(sLivingmotion, "");
+                // Older weapon packs named the forward clips. The registered animations expose all aim angles.
+                String registeredId = switch (animId) {
+                    case "epicfight:biped/combat/javelin_aim_mid" -> "epicfight:biped/combat/javelin_aim";
+                    case "epicfight:biped/combat/javelin_throw_mid" -> "epicfight:biped/combat/javelin_throw";
+                    default -> animId;
+                };
+                AnimationAccessor<? extends AttackAnimation> animation = extraEntryProvider == null ? AnimationManager.byKey(registeredId) : extraEntryProvider.getExtraOrBuiltInAnimation(registeredId);
 
                 if (animation == null) {
-                    EpicFight.LOGGER.warn("No animation named {}", styleAnimationTag.getString(sLivingmotion));
+                    EpicFight.LOGGER.warn("No animation named {} for {} in weapon type {}", animId, sLivingmotion, rl);
                 } else {
                     builder.livingMotionModifier(style, livingmotion, animation);
                 }
             }
         }
 
-        CompoundTag stylesTag = tag.getCompound("styles");
+        CompoundTag stylesTag = tag.getCompoundOrEmpty("styles");
         final List<Pair<Predicate<LivingEntityPatch<?>>, Style>> conditions = Lists.newArrayList();
-        final Style defaultStyle = Style.ENUM_MANAGER.getOrThrow(stylesTag.getString("default"));
+        final Style defaultStyle = Style.ENUM_MANAGER.getOrThrow(stylesTag.getStringOr("default", ""));
 
-        for (Tag caseTag : stylesTag.getList("cases", Tag.TAG_COMPOUND)) {
+        for (Tag caseTag : stylesTag.getListOrEmpty("cases")) {
             CompoundTag caseCompTag = (CompoundTag)caseTag;
             List<EntityPatchCondition> conditionList = Lists.newArrayList();
 
-            for (Tag offhandTag : caseCompTag.getList("conditions", Tag.TAG_COMPOUND)) {
+            for (Tag offhandTag : caseCompTag.getListOrEmpty("conditions")) {
                 CompoundTag offhandCompound = (CompoundTag)offhandTag;
-                Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(offhandCompound.getString("predicate")));
+                Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(Identifier.parse(offhandCompound.getStringOr("predicate", "")));
                 EntityPatchCondition condition = conditionProvider.get();
                 condition.read(offhandCompound);
                 conditionList.add(condition);
@@ -237,7 +233,7 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
                 }
 
                 return true;
-            }, Style.ENUM_MANAGER.getOrThrow(caseCompTag.getString("style"))));
+            }, Style.ENUM_MANAGER.getOrThrow(caseCompTag.getStringOr("style", ""))));
         }
 
         builder.styleProvider((entitypatch) -> {
@@ -251,12 +247,12 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
         });
 
         if (tag.contains("offhand_item_compatible_predicate")) {
-            ListTag offhandValidatorList = tag.getList("offhand_item_compatible_predicate", Tag.TAG_COMPOUND);
+            ListTag offhandValidatorList = tag.getListOrEmpty("offhand_item_compatible_predicate");
             List<EntityPatchCondition> conditionList = Lists.newArrayList();
 
             for (Tag offhandTag : offhandValidatorList) {
                 CompoundTag offhandCompound = (CompoundTag)offhandTag;
-                Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(offhandCompound.getString("predicate")));
+                Supplier<EntityPatchCondition> conditionProvider = EpicFightConditions.getConditionOrThrow(Identifier.parse(offhandCompound.getStringOr("predicate", "")));
                 EntityPatchCondition condition = conditionProvider.get();
                 condition.read(offhandCompound);
                 conditionList.add(condition);
@@ -274,8 +270,8 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
         }
 
         if (tag.contains("custom_tags")) {
-            for (Tag customTag : tag.getList("custom_tags", Tag.TAG_STRING)) {
-                builder.addTag(ResourceLocation.parse(customTag.getAsString()));
+            for (Tag customTag : tag.getListOrEmpty("custom_tags")) {
+                customTag.asString().map(Identifier::parse).ifPresent(builder::addTag);
             }
         }
 
@@ -287,13 +283,14 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
 
     public static Stream<CompoundTag> getWeaponTypeDataStream() {
         Stream<CompoundTag> tagStream = CAPABILITY_COMPOUNDS.entrySet().stream().map((entry) -> {
-            entry.getValue().putString("registry_name", entry.getKey().toString());
-            return entry.getValue();
+            CompoundTag copy = entry.getValue().copy();
+            copy.putString("registry_name", entry.getKey().toString());
+            return copy;
         });
         return tagStream;
     }
 
-    public static Set<Map.Entry<ResourceLocation, Function<Item, ? extends CapabilityItem.Builder<?>>>> entries() {
+    public static Set<Map.Entry<Identifier, Function<Item, ? extends CapabilityItem.Builder<?>>>> entries() {
         return PRESETS.entrySet();
     }
 
@@ -303,25 +300,16 @@ public class WeaponTypeReloadListener extends SimpleJsonResourceReloadListener {
     }
 
     public static void processServerPacket(SPDatapackSync packet) {
-        if (packet.packetType() == SPDatapackSync.PacketType.WEAPON_TYPE) {
-            PRESETS.clear();
-            //
-            registerDefaultWeaponTypes();
+        if (packet.packetType() != SPDatapackSync.PacketType.WEAPON_TYPE) {
+            return;
+        }
 
-            for (CompoundTag tag : packet.tags()) {
-                ResourceLocation rl = ResourceLocation.parse(tag.getString("registry_name"));
-
-                try
-                {
-                    PRESETS.put(rl, (itemstack) -> deserializeWeaponCapabilityBuilder(rl, tag));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException("Weapon type " + rl + " encountered an error",e);
-                }
+        clear();
+        for (CompoundTag tag : packet.tags()) {
+            Identifier id = tag.getString("registry_name").map(Identifier::tryParse).orElse(null);
+            if (id != null) {
+                PRESETS.put(id, item -> deserializeWeaponCapabilityBuilder(id, tag));
             }
-
-            ItemCapabilityReloadListener.weaponTypeProcessedCheck();
         }
     }
 }

@@ -1,42 +1,62 @@
 package yesman.epicfight.compat.playeranimator;
 
-import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
-import dev.kosmx.playerAnim.impl.animation.AnimationApplier;
-
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import net.minecraft.world.entity.Avatar;
+import yesman.epicfight.EpicFight;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.event.types.render.ValidatePlayerModelEvent;
 import yesman.epicfight.compat.ICompatModule;
 
 public class PlayerAnimatorCompat implements ICompatModule {
-    @Override
-	public void onInitialize() {}
+    private MethodHandle animationsActive;
+    private boolean reportedFailure;
 
     @Override
-	public void onInitializeServer() {}
+    public void onInitialize() {}
 
     @Override
-	public void onInitializeClient() {}
+    public void onInitializeServer() {}
 
     @Override
-	public void onInitializeClientServer() {
-        EpicFightClientEventHooks.Render.VALIDATE_PLAYER_MODEL_TO_RENDER.registerEvent(this::renderEvent);
+    public void onInitializeClient() {
+        try {
+            var api = Class.forName("com.zigythebird.playeranim.api.PlayerAnimationAccess");
+            var manager = api.getMethod("getPlayerAnimManager", Avatar.class);
+            var lookup = MethodHandles.publicLookup();
+            var active = lookup.findVirtual(manager.getReturnType(), "isActive", MethodType.methodType(boolean.class));
+            this.animationsActive = MethodHandles.filterReturnValue(lookup.unreflect(manager), active);
+            EpicFightClientEventHooks.Render.VALIDATE_PLAYER_MODEL_TO_RENDER.registerEvent(this::renderEvent);
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            EpicFight.LOGGER.warn("Player Animation Library client API is unavailable", failure);
+        }
     }
 
+    @Override
+    public void onInitializeClientServer() {}
+
     private void renderEvent(ValidatePlayerModelEvent event) {
-        // In Epic Fight mode the mod owns the player model; only hand the model
-        // over to playerAnimator while the patch is in vanilla mode. Otherwise
-        // looping pose animations (e.g. bettercombat pose_two_handed_katana)
-        // keep AnimationApplier.isActive() true forever and hide every stance.
-        if (event.getPlayerPatch().isEpicFightMode()) {
+        var patch = event.getPlayerPatch();
+        if (patch.isEpicFightMode()) {
+            return;
+        }
+        var player = patch.getClientAnimator().getPlayerFor(null);
+        if (player != null && player.getRealAnimation() != null && player.getRealAnimation().get().isMainFrameAnimation()) {
             return;
         }
 
-        AnimationApplier playerAnimatorAnimation = ((IAnimatedPlayer) event.getPlayerPatch().getOriginal()).playerAnimator_getAnimation();
-
-        if (!event.getPlayerPatch().getClientAnimator().getPlayerFor(null).getAnimation().get().isMainFrameAnimation() && // The case when playing EF animation that controls player location
-            playerAnimatorAnimation.isActive()
-        ) {
-            event.setShouldRender(false);
+        try {
+            if ((boolean) this.animationsActive.invokeExact((Avatar) patch.getOriginal())) {
+                event.setShouldRender(false);
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            if (!this.reportedFailure) {
+                this.reportedFailure = true;
+                EpicFight.LOGGER.warn("Could not read the player's external animation state", failure);
+            }
+        } catch (Throwable failure) {
+            throw new IllegalStateException("Could not read the player's external animation state", failure);
         }
     }
 }

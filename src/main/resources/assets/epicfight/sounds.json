@@ -1,4 +1,5 @@
 {
+  "sfx.no_sound": {"sounds":[]},
   "entity.hit.blunt": {
     "category": "entity",
     "subtitle": "entity.hit.blunt",

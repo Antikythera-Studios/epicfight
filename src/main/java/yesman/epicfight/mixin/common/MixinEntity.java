@@ -6,6 +6,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +27,7 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.IEpicFightEntityPatchHolder;
 import yesman.epicfight.world.capabilities.IPersistentEntityData;
 import yesman.epicfight.world.capabilities.entitypatch.EntityPatch;
+import yesman.epicfight.world.capabilities.entitypatch.EntityPatchPersistence;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.api.extension.EntityExtension;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
@@ -71,11 +74,7 @@ public abstract class MixinEntity implements IEpicFightEntityPatchHolder, IPersi
     @Unique
     private int lastOnGroundTick;
     
-	@Shadow
-	protected abstract void readAdditionalSaveData(CompoundTag compound);
-	
-	@Shadow
-    protected abstract void addAdditionalSaveData(CompoundTag compound);
+
 	
 	// On NeoForge, Entity.onAddedToLevel() is a patched method that fires when an entity
 	// is added to the level's entity storage. Fabric doesn't have this method, so this
@@ -103,8 +102,8 @@ public abstract class MixinEntity implements IEpicFightEntityPatchHolder, IPersi
 		}
 	}
 	
-	@Inject(at = @At(value = "HEAD"), method = "lerpMotion(DDD)V", cancellable = true)
-	public void epicfight$lerpMotion(double pX, double pY, double pZ, CallbackInfo callback) {
+	@Inject(at = @At(value = "HEAD"), method = "lerpMotion(Lnet/minecraft/world/phys/Vec3;)V", cancellable = true)
+	public void epicfight$lerpMotion(Vec3 movement, CallbackInfo callback) {
 		Entity self = (Entity)(Object)this;
 
 		// Remove the delta movement from the server while playing animation with REMOVE_DELTA_MOVEMENT property set as true
@@ -162,41 +161,28 @@ public abstract class MixinEntity implements IEpicFightEntityPatchHolder, IPersi
     }
 	
 	@WrapOperation(
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/world/entity/Entity;addAdditionalSaveData(Lnet/minecraft/nbt/CompoundTag;)V"
-		),
-		method = "saveWithoutId(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;"
+		method = "saveWithoutId(Lnet/minecraft/world/level/storage/ValueOutput;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;)V")
 	)
-	private void epicfight$saveWithoutId(Entity self, CompoundTag compoundTag, Operation<CompoundTag> operation) {
-		this.addAdditionalSaveData(compoundTag);
-
-		safeGetPatch(self, EntityPatch.class).ifPresent(entitypatch -> {
-			entitypatch.writeData(compoundTag);
+	private void epicfight$saveWithoutId(Entity self, ValueOutput output, Operation<Void> original) {
+		original.call(self, output);
+		safeGetPatch(self, EntityPatch.class).ifPresent(patch -> {
+			CompoundTag data = new CompoundTag();
+			patch.writeData(data);
+			EntityPatchPersistence.writePatch(output, data);
 		});
-
-		if (!this.epicfight$persistentData.isEmpty()) {
-			compoundTag.put("ForgeData", this.epicfight$persistentData);
-		}
+		EntityPatchPersistence.writePersistent(output, this.epicfight$persistentData);
 	}
-	
+
 	@WrapOperation(
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/world/entity/Entity;readAdditionalSaveData(Lnet/minecraft/nbt/CompoundTag;)V"
-		),
-		method = "load(Lnet/minecraft/nbt/CompoundTag;)V"
+		method = "load(Lnet/minecraft/world/level/storage/ValueInput;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;readAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueInput;)V")
 	)
-	private void epicfight$load(Entity self, CompoundTag compoundTag, Operation<Void> operation) {
-		this.readAdditionalSaveData(compoundTag);
-
-		safeGetPatch(self, EntityPatch.class).ifPresent(entitypatch -> {
-			entitypatch.readData(compoundTag);
-		});
-
-		if (compoundTag.contains("ForgeData")) {
-			this.epicfight$persistentData = compoundTag.getCompound("ForgeData");
-		}
+	private void epicfight$load(Entity self, ValueInput input, Operation<Void> original) {
+		original.call(self, input);
+		safeGetPatch(self, EntityPatch.class).ifPresent(patch ->
+			patch.readData(EntityPatchPersistence.readPatch(input)));
+		this.epicfight$persistentData = EntityPatchPersistence.readPersistent(input);
 	}
 
     /// EntityEvent.Size — fires when an entity's dimensions are refreshed, allows modifying the size
@@ -212,29 +198,28 @@ public abstract class MixinEntity implements IEpicFightEntityPatchHolder, IPersi
     }
 
     /// EntityMountEvent — fires when an entity starts riding
-    @Inject(at = @At(value = "TAIL"), method = "startRiding(Lnet/minecraft/world/entity/Entity;Z)Z")
-    private void epicfight$startRiding(Entity entity, boolean force, CallbackInfoReturnable<Boolean> info) {
+    @Inject(at = @At(value = "TAIL"), method = "startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z")
+    private void epicfight$startRiding(Entity entity, boolean force, boolean sendEvent, CallbackInfoReturnable<Boolean> info) {
         if (info.getReturnValue()) {
             Entity self = (Entity)(Object)this;
             VanillaEntityEventHooks.onEntityMount(self, entity, true);
         }
     }
 
-    /// EntityMountEvent — fires when an entity stops riding
-    @Inject(at = @At(value = "TAIL"), method = "stopRiding()V")
-    private void epicfight$stopRiding(CallbackInfo info) {
-        Entity self = (Entity)(Object)this;
-        Entity vehicle = self.getVehicle();
-        if (vehicle != null) {
-            VanillaEntityEventHooks.onEntityMount(self, vehicle, false);
-        }
+    @WrapOperation(
+        method = "removeVehicle()V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;removePassenger(Lnet/minecraft/world/entity/Entity;)V")
+    )
+    private void epicfight$removeVehicle(Entity vehicle, Entity passenger, Operation<Void> original) {
+        original.call(vehicle, passenger);
+        VanillaEntityEventHooks.onEntityMount(passenger, vehicle, false);
     }
 
     /// Called when setting [Entity#onGround()] according to the player's movement
     ///
     /// The onGround variable is synced from a server to a client. [ServerGamePacketListenerImpl#handleMovePlayer]
-    @Inject(at = @At(value = "HEAD"), method = "setOnGroundWithMovement(ZLnet/minecraft/world/phys/Vec3;)V")
-    public void epicfight$setOnGroundWithMovement(boolean pOnGround, Vec3 pMovement, CallbackInfo callbackInfo) {
+    @Inject(at = @At(value = "HEAD"), method = "setOnGroundWithMovement(ZZLnet/minecraft/world/phys/Vec3;)V")
+    public void epicfight$setOnGroundWithMovement(boolean pOnGround, boolean horizontalCollision, Vec3 pMovement, CallbackInfo callbackInfo) {
         Entity self = (Entity)(Object)this;
 
         if (onGround) lastOnGroundTick = self.tickCount;
@@ -243,7 +228,7 @@ public abstract class MixinEntity implements IEpicFightEntityPatchHolder, IPersi
             if (self.tickCount - lastOnGroundTick >= 4) { // 4 ticks are noise guard for floating point calculation error
                 try {
                     EpicFightCapabilities.<LivingEntity, LivingEntityPatch<LivingEntity>>getParameterizedEntityPatch(self, LivingEntity.class, LivingEntityPatch.class).ifPresent(entitypatch -> {
-                        entitypatch.onFall(entitypatch.getOriginal().fallDistance, 1.0F);
+                        entitypatch.onFall((float) entitypatch.getOriginal().fallDistance, 1.0F);
                     });
                 } catch (Throwable ignored) {}
             }

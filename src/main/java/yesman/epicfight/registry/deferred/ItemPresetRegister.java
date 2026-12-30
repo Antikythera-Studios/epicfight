@@ -2,7 +2,7 @@ package yesman.epicfight.registry.deferred;
 
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.registry.deferred_shim.DeferredHolderShim;
 import yesman.epicfight.registry.deferred_shim.DeferredRegisterShim;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +26,7 @@ public final class ItemPresetRegister extends DeferredRegisterShim<CapabilityIte
     public DeferredWeapon registerWeapon(String name, Supplier<WeaponCapability.Builder> builder) {
         ResourceKey<CapabilityItem.Builder<?>> key = ResourceKey.create(
                 EpicFightRegistries.Keys.BUILDERS,
-                ResourceLocation.fromNamespaceAndPath(this.getNamespace(), name)
+                Identifier.fromNamespaceAndPath(this.getNamespace(), name)
         );
         DeferredWeapon weapon = new DeferredWeapon(key, () -> (yesman.epicfight.world.capabilities.item.WeaponCapability.Builder) builder.get());
         this.addEntry(weapon);
@@ -45,7 +45,7 @@ public final class ItemPresetRegister extends DeferredRegisterShim<CapabilityIte
     public <T extends CapabilityItem.Builder<?>> DeferredPreset<T> registerPreset(String name, Supplier<T> builder) {
         ResourceKey<CapabilityItem.Builder<?>> key = ResourceKey.create(
                 this.getRegistryKey(),
-                ResourceLocation.fromNamespaceAndPath(this.getNamespace(), name)
+                Identifier.fromNamespaceAndPath(this.getNamespace(), name)
         );
         DeferredPreset<T> preset = new DeferredPreset<>(key, builder);
         this.addEntry(preset);

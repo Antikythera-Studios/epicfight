@@ -1,19 +1,21 @@
 package yesman.epicfight.client.gui.screen;
 
-import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.ObjectSelectionList;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.CommonInputs;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,45 +74,40 @@ public class SideBarScreen extends Screen {
 
     @Override
     public void repositionElements() {
-        this.backgroundScreen.resize(this.minecraft, this.width, this.height);
+        this.backgroundScreen.resize(this.width, this.height);
         this.switchableScreenList.relocate(this.getRectangle());
         this.closeButton.relocate(this.getRectangle());
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // Tricky way to disable the hover highlight by pushing mouse X, Y +10000
-        this.backgroundScreen.render(guiGraphics, mouseX + 10000, mouseY + 10000, partialTick);
-
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, 0, 5000);
-
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-
-        for (Renderable renderable : this.renderables) {
-            renderable.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        guiGraphics.pose().popPose();
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        graphics.extractWithoutMouse(() -> this.backgroundScreen.extractBackground(graphics));
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.fillGradient(0, 0, this.width, this.height, 0xA0101010, 0xB0101010);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        graphics.extractWithoutMouse(() -> this.backgroundScreen.extractRenderState(graphics));
+        graphics.nextStratum();
+        graphics.fillGradient(0, 0, this.width, this.height, 0xA0101010, 0xB0101010);
+        super.extractRenderState(graphics);
     }
 
     @Override
     public void onClose() {
         this.backgroundScreen.setFocused(null);
-        this.minecraft.setScreen(this.backgroundScreen);
+        this.minecraft.gui.setScreen(this.backgroundScreen);
     }
 
     public record SideNavigationBarEntry(String title, Class<?> screenCls, Supplier<Screen> screenProvider) {
     }
 
     private class CloseButton extends AbstractButton implements AnchoredWidget {
-        private static final ResourceLocation ARROW_SPRITE = EpicFight.identifier("widget/arrow");
-        private static final ResourceLocation ARROW_HIGHLIGHTED_SPRITE = EpicFight.identifier("widget/arrow_highlighted");
+        private static final Identifier ARROW_SPRITE = EpicFight.identifier("widget/arrow");
+        private static final Identifier ARROW_HIGHLIGHTED_SPRITE = EpicFight.identifier("widget/arrow_highlighted");
 
         private CloseButton(int sideBarWidth) {
             super(0, 0, 0, 0, Component.empty());
@@ -124,23 +121,26 @@ public class SideBarScreen extends Screen {
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             onClose();
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth() + 1, this.getY() + this.getHeight(), 0xFFABABAB);
             guiGraphics.fill(this.getX(), this.getY() + 1, this.getX() + this.getWidth(), this.getY() + this.getHeight() - 1, 0xFF000000);
 
-            ResourceLocation resourcelocation = this.isHoveredOrFocused() ? ARROW_HIGHLIGHTED_SPRITE : ARROW_SPRITE;
+            Identifier resourcelocation = this.isHighlighted() ? ARROW_HIGHLIGHTED_SPRITE : ARROW_SPRITE;
 
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(this.getX() + this.getWidth() / 2.0F - 3 + 4, this.getY() + this.getHeight() / 2.0F + 3, 1.0F);
-            guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(180.0F));
-            guiGraphics.pose().translate(-(this.getX() + this.getWidth() / 2.0F - 3), -(this.getY() + this.getHeight() / 2.0F - 3), 1.0F);
-            guiGraphics.blitSprite(resourcelocation, this.getX() + this.getWidth() / 2 - 3, this.getY() + this.getHeight() / 2 - 3, 4, 6);
-            guiGraphics.pose().popPose();
+            int centerX = this.getX() + this.getWidth() / 2;
+            int centerY = this.getY() + this.getHeight() / 2;
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().translate(centerX, centerY);
+            guiGraphics.pose().scale(-1, -1);
+            guiGraphics.blitSprite(GuiPipeline.TEXTURED, resourcelocation, -2, -3, 4, 6);
+            guiGraphics.pose().popMatrix();
         }
 
         @Override
@@ -210,13 +210,11 @@ public class SideBarScreen extends Screen {
     }
 
     public class SwitchableScreenList extends ObjectSelectionList<SwitchableScreenList.SideNavigationBarEntry> implements AnchoredWidget {
-        private final Minecraft minecraft;
         private final Font font;
 
         public SwitchableScreenList(Minecraft minecraft, int width) {
             super(minecraft, 0, 0, 0, 21);
 
-            this.minecraft = minecraft;
             this.font = minecraft.font;
             this.x1 = 0;
             this.x2 = width;
@@ -227,7 +225,7 @@ public class SideBarScreen extends Screen {
         }
 
         @Override
-        protected void renderListBackground(GuiGraphics guiGraphics) {
+        protected void extractListBackground(GuiGraphicsExtractor guiGraphics) {
             guiGraphics.fill(this.getX(), 0, this.getX() + this.getWidth() + 1, SideBarScreen.this.height, 0xFFABABAB);
             guiGraphics.fill(this.getX(), 0, this.getX() + this.getWidth(), SideBarScreen.this.height, 0xFF000000);
         }
@@ -237,9 +235,9 @@ public class SideBarScreen extends Screen {
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        public boolean keyPressed(KeyEvent event) {
             if (this.active && this.visible && this.getSelected() != null) {
-                return this.getSelected().keyPressed(keyCode, scanCode, modifiers);
+                return this.getSelected().keyPressed(event);
             } else {
                 return false;
             }
@@ -257,14 +255,15 @@ public class SideBarScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
                 this.onPressed();
                 return true;
             }
 
             @Override
-            public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-                if (CommonInputs.selected(keyCode)) {
+            public boolean keyPressed(KeyEvent event) {
+                if (event.isSelection()) {
                     this.onPressed();
                     return true;
                 } else {
@@ -274,20 +273,21 @@ public class SideBarScreen extends Screen {
 
             @Override
             public void onPressed() {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 backgroundScreen = this.screenProvider.get();
-                backgroundScreen.init(minecraft, SideBarScreen.this.width, SideBarScreen.this.height);
-                backgroundScreen.initialized = false;
+                backgroundScreen.init(SideBarScreen.this.width, SideBarScreen.this.height);
             }
 
             @Override
-            public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTick) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isMouseOver) {
+                int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+                float partialTick = guiGraphics.partialTicks();
                 int color = this.isFocused() || isMouseOver ? 0xFFE8E8E8 : 0xFF9F9F9F;
-                guiGraphics.drawString(
+                guiGraphics.text(
                     font,
                     Component.translatable(this.title).withStyle(this.isFocused() || isMouseOver ? new ChatFormatting[] {ChatFormatting.ITALIC, ChatFormatting.UNDERLINE} : new ChatFormatting[] {ChatFormatting.ITALIC}),
                     6,
-                    top + SwitchableScreenList.this.itemHeight / 2 - 6,
+                    this.getContentYMiddle() - 6,
                     color
                 );
             }

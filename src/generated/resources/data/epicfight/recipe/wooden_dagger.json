@@ -2,19 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "#": {
-      "item": "minecraft:stick"
-    },
-    "X": {
-      "tag": "minecraft:planks"
-    }
+    "#": "minecraft:stick",
+    "X": "#minecraft:planks"
   },
   "pattern": [
     " X",
     "# "
   ],
   "result": {
-    "count": 1,
     "id": "epicfight:wooden_dagger"
   }
 }

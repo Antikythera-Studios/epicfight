@@ -3,6 +3,7 @@ package yesman.epicfight.network;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamEncoder;
@@ -12,12 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
-import yesman.epicfight.EpicFight;
-import yesman.epicfight.network.client.*;
-import yesman.epicfight.network.common.BiDirectionalAnimationVariable;
-import yesman.epicfight.network.common.BiDirectionalSyncAnimationPositionPacket;
-import yesman.epicfight.network.common.BiDirectionalSyncEmoteSlots;
-import yesman.epicfight.network.server.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,63 +35,33 @@ public class EpicFightNetworkManager {
     }
 
     public static void sendToAll(MinecraftServer server, CustomPacketPayload message, CustomPacketPayload... others) {
-        server.getPlayerList().getPlayers().forEach(player -> {
-            ServerPlayNetworking.send(player, message);
-            for (CustomPacketPayload other : others) {
-                ServerPlayNetworking.send(player, other);
-            }
-        });
+        PlayerLookup.all(server).forEach(player -> sendToPlayer(message, player, others));
     }
 
     public static void sendToAllPlayerTrackingThisEntity(CustomPacketPayload message, Entity entity, CustomPacketPayload... others) {
-        // Iterate tracking players manually
-        if (entity.level() instanceof ServerLevel serverLevel) {
-            serverLevel.getChunkSource().chunkMap.getPlayers(entity.chunkPosition(), false).forEach(player -> {
-                ServerPlayNetworking.send(player, message);
-                for (CustomPacketPayload other : others) {
-                    ServerPlayNetworking.send(player, other);
-                }
-            });
+        if (entity.level() instanceof ServerLevel) {
+            PlayerLookup.tracking(entity).forEach(player -> sendToPlayer(message, player, others));
         }
     }
 
     public static void sendToPlayer(CustomPacketPayload message, ServerPlayer player, CustomPacketPayload... others) {
-        ServerPlayNetworking.send(player, message);
+        if (player.connection == null) return;
+        if (ServerPlayNetworking.canSend(player, message.type())) ServerPlayNetworking.send(player, message);
         for (CustomPacketPayload other : others) {
-            ServerPlayNetworking.send(player, other);
+            if (ServerPlayNetworking.canSend(player, other.type())) ServerPlayNetworking.send(player, other);
         }
     }
 
     public static void sendToAllPlayerTrackingThisEntityWithSelf(CustomPacketPayload message, ServerPlayer entity, CustomPacketPayload... others) {
-        // Send to self — guard against null connection during early player placement (Entity.load)
-        if (entity.connection != null) {
-            ServerPlayNetworking.send(entity, message);
-            for (CustomPacketPayload other : others) {
-                ServerPlayNetworking.send(entity, other);
-            }
-        }
-        // Send to tracking players (excluding self)
-        if (entity.level() instanceof ServerLevel serverLevel) {
-            serverLevel.getChunkSource().chunkMap.getPlayers(entity.chunkPosition(), false).forEach(player -> {
-                if (player != entity) {
-                    ServerPlayNetworking.send(player, message);
-                    for (CustomPacketPayload other : others) {
-                        ServerPlayNetworking.send(player, other);
-                    }
-                }
-            });
+        sendToPlayer(message, entity, others);
+        if (entity.level() instanceof ServerLevel) {
+            PlayerLookup.tracking(entity).stream().filter(player -> player != entity)
+                .forEach(player -> sendToPlayer(message, player, others));
         }
     }
 
     public static void sendToAllPlayerTrackingThisChunkWithSelf(CustomPacketPayload message, ServerLevel serverLevel, ChunkPos chunkPos, CustomPacketPayload... others) {
-        serverLevel.getServer().getPlayerList().getPlayers().forEach(player -> {
-            if (player.level().hasChunk(chunkPos.x, chunkPos.z)) {
-                ServerPlayNetworking.send(player, message);
-                for (CustomPacketPayload other : others) {
-                    ServerPlayNetworking.send(player, other);
-                }
-            }
-        });
+        PlayerLookup.tracking(serverLevel, chunkPos).forEach(player -> sendToPlayer(message, player, others));
     }
 
     public static class PayloadBundleBuilder {

@@ -1,46 +1,45 @@
 package yesman.epicfight.world.capabilities.item;
 import yesman.epicfight.EpicFight;
 
-import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.FileToIdConverter;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
-import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.api.utils.side.ClientOnly;
-import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.server.SPDatapackSync;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.regex.Pattern;
 
-public class ItemKeywordReloadListener extends SimplePreparableReloadListener<Map<ResourceLocation, List<JsonElement>>> {
+public class ItemKeywordReloadListener extends SimplePreparableReloadListener<Map<Identifier, List<JsonElement>>> {
 	private static final String DIRECTORY = "capabilities/weapons/item_keyword";
 	private static final Gson GSON = new GsonBuilder().create();
 	
-	private static final Map<ResourceLocation, ItemRegex> REGEXES = new HashMap<> ();
-	private static final List<CompoundTag> COMPOUNDS = new ArrayList<> ();
+	private static volatile Map<Identifier, ItemRegex> regexes = Map.of();
+	private static List<CompoundTag> serverRules = List.of();
 	
-	public static void scanDirectory(ResourceManager pResourceManager, String pName, Gson pGson, Map<ResourceLocation, List<JsonElement>> pOutput) {
+	public static void scanDirectory(ResourceManager pResourceManager, String pName, Gson pGson, Map<Identifier, List<JsonElement>> pOutput) {
 		FileToIdConverter filetoidconverter = FileToIdConverter.json(pName);
 		
-		for (Map.Entry<ResourceLocation, List<Resource>> entry : filetoidconverter.listMatchingResourceStacks(pResourceManager).entrySet()) {
-			ResourceLocation resourcelocation = entry.getKey();
-			ResourceLocation resourcelocation1 = filetoidconverter.fileToId(resourcelocation);
+		for (Map.Entry<Identifier, List<Resource>> entry : filetoidconverter.listMatchingResourceStacks(pResourceManager).entrySet()) {
+			Identifier resourcelocation = entry.getKey();
+			Identifier resourcelocation1 = filetoidconverter.fileToId(resourcelocation);
 			
 			for (Resource resource : entry.getValue()) {
 				try (Reader reader = resource.openAsReader()) {
@@ -55,86 +54,101 @@ public class ItemKeywordReloadListener extends SimplePreparableReloadListener<Ma
 	}
 	
 	@Override
-	protected Map<ResourceLocation, List<JsonElement>> prepare(ResourceManager pResourceManager, ProfilerFiller pProfiler) {
-		Map<ResourceLocation, List<JsonElement>> map = new HashMap<> ();
+	protected Map<Identifier, List<JsonElement>> prepare(ResourceManager pResourceManager, ProfilerFiller pProfiler) {
+		Map<Identifier, List<JsonElement>> map = new HashMap<> ();
 		scanDirectory(pResourceManager, DIRECTORY, GSON, map);
 		return map;
 	}
 	
-	@Override
-	protected void apply(Map<ResourceLocation, List<JsonElement>> packEntry, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
-		REGEXES.clear();
-		COMPOUNDS.clear();
-		
-		Map<ResourceLocation, List<String>> regexMap = new HashMap<> ();
-		
-		packEntry.entrySet().stream()
-			.forEach(entry -> {
-				for (JsonElement jsonelement : entry.getValue()) {
-					CompoundTag compound = ParseUtil.parseTagOrThrow(jsonelement);
-					
-					if (!compound.contains("regexes", Tag.TAG_LIST)) {
-						throw new NoSuchElementException("No regexes provided");
-					}
-					
-					List<String> regexes = compound.getList("regexes", Tag.TAG_STRING).stream().map(Tag::getAsString).collect(Collectors.toList());
-					List<String> list = regexMap.computeIfAbsent(entry.getKey(), k -> new ArrayList<> ());
-					list.addAll(regexes);
-				}
-			});
-		
-		regexMap.forEach((k, v) -> {
-			REGEXES.put(k, new ItemRegex(v));
-		});
-		
-		REGEXES.forEach((k, v) -> {
-			CompoundTag compound = new CompoundTag();
-			compound.putString("registry_name", k.toString());
-			ListTag list = new ListTag();
-			v.regexes().stream().map(StringTag::valueOf).forEach(list::add);
-			compound.put("regexes", list);
-			COMPOUNDS.add(compound);
-		});
-	}
-	
-	public static Map<ResourceLocation, ItemRegex> getRegexes() {
-		return ImmutableMap.copyOf(REGEXES);
-	}
-	
-	public static Stream<CompoundTag> getCompounds() {
-		return COMPOUNDS.stream();
-	}
+    private static final Codec<List<String>> PATTERNS = Codec.STRING.listOf().validate(patterns -> {
+        try {
+            patterns.forEach(Pattern::compile);
+            return com.mojang.serialization.DataResult.success(patterns);
+        } catch (java.util.regex.PatternSyntaxException exception) {
+            return com.mojang.serialization.DataResult.error(exception::getDescription);
+        }
+    });
+
+    @Override
+    protected void apply(Map<Identifier, List<JsonElement>> resources, ResourceManager resourceManager, ProfilerFiller profiler) {
+        var rules = new LinkedHashMap<Identifier, ItemRegex>();
+        resources.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            List<String> combined = new ArrayList<>();
+            for (JsonElement element : entry.getValue()) {
+                if (!element.isJsonObject() || !element.getAsJsonObject().has("regexes")) {
+                    EpicFight.LOGGER.warn("Missing regexes for item keyword {}", entry.getKey());
+                    continue;
+                }
+
+                PATTERNS.parse(JsonOps.INSTANCE, element.getAsJsonObject().get("regexes"))
+                    .resultOrPartial(error -> EpicFight.LOGGER.warn("Invalid item keyword {}: {}", entry.getKey(), error))
+                    .ifPresent(combined::addAll);
+            }
+
+            if (!combined.isEmpty()) {
+                rules.put(entry.getKey(), new ItemRegex(combined));
+            }
+        });
+
+        serverRules = rules.entrySet().stream().map(entry -> {
+            var tag = new CompoundTag();
+            tag.putString("registry_name", entry.getKey().toString());
+            var patterns = new ListTag();
+            entry.getValue().regexes().stream().map(StringTag::valueOf).forEach(patterns::add);
+            tag.put("regexes", patterns);
+            return tag;
+        }).toList();
+        regexes = Collections.unmodifiableMap(rules);
+    }
+
+    public static Map<Identifier, ItemRegex> getRegexes() {
+        return regexes;
+    }
+
+    public static Stream<CompoundTag> getCompounds() {
+        return serverRules.stream().map(CompoundTag::copy);
+    }
 
     @ClientOnly
-	public static void handleClientBoundSyncPacket(SPDatapackSync packet) {
-		if (packet.packetType() == SPDatapackSync.PacketType.WEAPON_TYPE) {
-			REGEXES.clear();
-			
-			for (CompoundTag tag : packet.tags()) {
-				ResourceLocation id = ResourceLocation.parse(tag.getString("registry_name"));
-				REGEXES.put(id, ItemRegex.deserialize(tag));
-			}
-		}
-	}
-	
-	public static record ItemRegex(List<String> regexes) {
-		public static ItemRegex deserialize(CompoundTag compound) {
-			if (!compound.contains("regexes", Tag.TAG_LIST)) {
-				throw new NoSuchElementException("No regexes provided");
-			}
-			
-			List<String> regexes = compound.getList("regexes", Tag.TAG_STRING).stream().map(Tag::getAsString).collect(Collectors.toList());
-			return new ItemRegex(regexes);
-		}
-		
-		public boolean matchesAny(String itemName) {
-			for (String regex : this.regexes()) {
-				if (itemName.matches(regex)) {
-					return true;
-				}
-			}
-			
-			return false;
-		}
-	}
+    public static void handleClientBoundSyncPacket(SPDatapackSync packet) {
+        if (packet.packetType() != SPDatapackSync.PacketType.ITEM_KEYWORD) {
+            return;
+        }
+
+        var rules = new LinkedHashMap<Identifier, ItemRegex>();
+        for (CompoundTag tag : packet.tags()) {
+            Identifier id = tag.getString("registry_name").map(Identifier::tryParse).orElse(null);
+            if (id == null) {
+                continue;
+            }
+
+            try {
+                rules.put(id, ItemRegex.deserialize(tag));
+            } catch (IllegalArgumentException exception) {
+                EpicFight.LOGGER.warn("Invalid item keyword {}: {}", id, exception.getMessage());
+            }
+        }
+        regexes = Collections.unmodifiableMap(rules);
+    }
+
+    @ClientOnly
+    public static void resetClientRules() {
+        regexes = Map.of();
+    }
+
+    public record ItemRegex(List<String> regexes) {
+        public ItemRegex {
+            regexes = List.copyOf(regexes);
+        }
+
+        public static ItemRegex deserialize(CompoundTag compound) {
+            var patterns = compound.getList("regexes")
+                .orElseThrow(() -> new IllegalArgumentException("No regexes provided"));
+            return new ItemRegex(PATTERNS.parse(NbtOps.INSTANCE, patterns).getOrThrow(IllegalArgumentException::new));
+        }
+
+        public boolean matchesAny(String itemName) {
+            return this.regexes.stream().anyMatch(itemName::matches);
+        }
+    }
 }

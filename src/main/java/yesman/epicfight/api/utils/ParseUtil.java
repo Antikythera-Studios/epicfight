@@ -17,9 +17,10 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.mutable.MutableInt;
 import yesman.epicfight.api.utils.math.Vec3f;
@@ -304,12 +305,12 @@ public abstract class ParseUtil {
 	public static JsonObject convertToJsonObject(CompoundTag compoundtag) {
 		JsonObject root = CompoundTag.CODEC.encodeStart(JsonOps.INSTANCE, compoundtag).getOrThrow().getAsJsonObject();
 		
-		compoundtag.getAllKeys().forEach(key -> {
+		compoundtag.keySet().forEach(key -> {
 			Tag val = compoundtag.get(key);
 			
-			if (val instanceof ByteTag byteTag && (byteTag.getAsByte() == 0 || byteTag.getAsByte() == 1)) {
+			if (val instanceof ByteTag byteTag && (byteTag.byteValue() == 0 || byteTag.byteValue() == 1)) {
 				root.remove(key);
-				root.addProperty(key, byteTag.getAsByte() == 1);
+				root.addProperty(key, byteTag.byteValue() == 1);
 			}
 		});
 		
@@ -360,9 +361,24 @@ public abstract class ParseUtil {
 		return value == null ? defaultVal.get() : value;
 	}
 	
+    /// Returns a typed list or an empty one, preserving the homogeneous lists of older packs.
+    public static ListTag getTypedList(CompoundTag compound, String key, int elementType) {
+        ListTag list = compound.getListOrEmpty(key);
+        for (Tag element : list) {
+            if (element.getId() != elementType) {
+                return new ListTag();
+            }
+        }
+        return list;
+    }
+
+    public static String tagText(Tag tag) {
+        return tag.asString().orElseGet(tag::toString);
+    }
+
 	public static CompoundTag parseTagOrThrow(JsonElement jsonElement) {
 		try {
-			return TagParser.parseTag(jsonElement.toString());
+			return TagParser.parseCompoundFully(jsonElement.toString());
 		} catch (CommandSyntaxException e) {
 			throw new RuntimeException("Can't parse element:", e);
 		}
@@ -387,7 +403,7 @@ public abstract class ParseUtil {
         }
 
         String[] astring = new String[]{"minecraft", str};
-        int i = str.indexOf(ResourceLocation.NAMESPACE_SEPARATOR);
+        int i = str.indexOf(Identifier.NAMESPACE_SEPARATOR);
 
         if (i >= 0) {
             astring[1] = str.substring(i + 1);
@@ -397,7 +413,7 @@ public abstract class ParseUtil {
             }
         }
 
-        return ResourceLocation.isValidNamespace(astring[0]) && ResourceLocation.isValidPath(astring[1]);
+        return Identifier.isValidNamespace(astring[0]) && Identifier.isValidPath(astring[1]);
     }
 
 	private ParseUtil() {}

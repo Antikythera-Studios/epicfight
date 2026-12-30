@@ -1,8 +1,9 @@
 package yesman.epicfight.client.gui.widgets;
 
 import net.minecraft.client.gui.ComponentPath;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractContainerWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -11,8 +12,8 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
 
@@ -40,6 +41,7 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
     private final EditBox editBox;
 
     private int focusIndex;
+    private String previousText = "";
 
     public ClampedNumberBox(
         Font font,
@@ -61,7 +63,7 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
         Comparator<T> comparator,
         BiFunction<T, T, T> sum
     ) {
-        super(0, 0, 0, 0, message);
+        super(0, 0, 0, 0, message, ScrollbarSettings.NO_SCROLL);
         this.x1 = x1;
         this.x2 = x2;
         this.y1 = y1;
@@ -80,7 +82,6 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
         this.sum = sum;
 
         this.editBox = new EditBox(font, 0, 0, message);
-        this.editBox.setFilter(text -> text.isEmpty() || ParseUtil.isParsable(text, valueParser));
         this.editBox.setResponder(this::responder);
 
         this.increaseButton =
@@ -89,7 +90,7 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
                 .horizontalAnchorType(HorizontalAnchorType.LEFT_WIDTH)
                 .verticalAnchorType(VerticalAnchorType.CENTER_HEIGHT)
                 .theme(AnchoredButton.BuiltInTheme.TRANSPARENT)
-                .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+                .highlihgtFontWhen(AbstractWidget::isHighlighted)
                 .build();
 
         this.decreaseButton =
@@ -98,25 +99,41 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
                 .horizontalAnchorType(HorizontalAnchorType.RIGHT_WIDTH)
                 .verticalAnchorType(VerticalAnchorType.CENTER_HEIGHT)
                 .theme(AnchoredButton.BuiltInTheme.TRANSPARENT)
-                .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+                .highlihgtFontWhen(AbstractWidget::isHighlighted)
                 .build();
     }
 
     private void responder(String text) {
+        if (text.isEmpty()) {
+            this.previousText = text;
+            return;
+        }
+        T value;
         try {
-            T val = this.textParser.apply(text);
+            value = this.clamp(this.textParser.apply(text));
+        } catch (NumberFormatException error) {
+            this.replaceText(this.previousText);
+            return;
+        }
 
-            if (this.comparator.compare(val, this.minValue) < 0) {
-                val = this.minValue;
-            } else if (this.comparator.compare(val, this.maxValue) > 0) {
-                val = this.maxValue;
-            }
+        String formatted = this.toString.apply(value);
+        this.previousText = formatted;
+        if (!formatted.equals(text)) this.replaceText(formatted);
+        this.valueChangeCallback().accept(value);
+    }
 
-            this.editBox.setResponder(null);
-            this.editBox.setValue(this.toString.apply(val));
+    private T clamp(T value) {
+        if (this.comparator.compare(value, this.minValue) < 0) return this.minValue;
+        if (this.comparator.compare(value, this.maxValue) > 0) return this.maxValue;
+        return value;
+    }
+
+    private void replaceText(String text) {
+        this.editBox.setResponder(null);
+        try {
+            this.editBox.setValue(text);
+        } finally {
             this.editBox.setResponder(this::responder);
-            this.valueChangeCallback().accept(val);
-        } catch (NumberFormatException ignore) {
         }
     }
 
@@ -125,24 +142,12 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
     }
 
     public void setValue(T value) {
-        String text = this.toString.apply(value);
-
-        if (ParseUtil.isParsable(text, this.textParser)) {
-            T val = this.textParser.apply(text);
-
-            if (this.comparator.compare(val, this.minValue) < 0) {
-                val = this.minValue;
-            } else if (this.comparator.compare(val, this.maxValue) > 0) {
-                val = this.maxValue;
-            }
-
-            this.editBox.setValue(this.toString.apply(val));
-            this.editBox.moveCursorToEnd(true);
-            this.valueChangeCallback().accept(val);
-        } else {
-            this.editBox.setValue(text);
-            this.editBox.moveCursorToEnd(true);
-        }
+        T clamped = this.clamp(value);
+        String formatted = this.toString.apply(clamped);
+        this.replaceText(formatted);
+        this.previousText = formatted;
+        this.editBox.moveCursorToEnd(false);
+        this.valueChangeCallback().accept(clamped);
     }
 
     public void increase() {
@@ -160,10 +165,17 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.increaseButton.render(guiGraphics, mouseX, mouseY, partialTick);
-        this.editBox.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
-        this.decreaseButton.render(guiGraphics, mouseX, mouseY, partialTick);
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        this.increaseButton.extractRenderState(guiGraphics);
+        this.editBox.extractRenderState(guiGraphics);
+        this.decreaseButton.extractRenderState(guiGraphics);
+    }
+
+    @Override
+    protected int contentHeight() {
+        return this.getHeight();
     }
 
     @Override
@@ -184,7 +196,7 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
         }
 
         if (this.isFocused()) {
-            if (focusNavigationEvent instanceof FocusNavigationEvent.ArrowNavigation(ScreenDirection direction)) {
+            if (focusNavigationEvent instanceof FocusNavigationEvent.ArrowNavigation(ScreenDirection direction, var origin)) {
                 switch (direction) {
                     case LEFT -> {
                         return this.focusIndex > 0 ? ComponentPath.path(this, ComponentPath.leaf(this.children().get(--this.focusIndex))) : null;
@@ -203,7 +215,7 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
                 }
             }
         } else {
-            if (focusNavigationEvent instanceof FocusNavigationEvent.ArrowNavigation(ScreenDirection direction)) {
+            if (focusNavigationEvent instanceof FocusNavigationEvent.ArrowNavigation(ScreenDirection direction, var origin)) {
                 this.focusIndex = switch (direction) {
                     case UP, DOWN -> this.focusIndex;
                     case LEFT -> this.children().size() - 1;
@@ -226,14 +238,14 @@ public class ClampedNumberBox<T extends Number> extends AbstractContainerWidget 
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         this.focusIndex = 0;
 
         for (GuiEventListener guieventlistener : this.children()) {
-            if (guieventlistener.mouseClicked(mouseX, mouseY, button)) {
+            if (guieventlistener.mouseClicked(event, doubleClick)) {
                 this.setFocused(guieventlistener);
 
-                if (button == 0) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                     this.setDragging(true);
                 }
 

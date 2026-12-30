@@ -37,6 +37,7 @@ import yesman.epicfight.skill.Skill;
 import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.skill.SkillSlot;
 import yesman.epicfight.skill.SkillSlots;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.skill.common.ComboAttacks;
 import yesman.epicfight.skill.modules.ChargeableSkill;
 import yesman.epicfight.skill.modules.HoldableSkill;
@@ -113,7 +114,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	@Override
 	protected void registerExpandedEntityDataAccessors(final ExpandedSyncedData expandedSynchedData) {
 		super.registerExpandedEntityDataAccessors(expandedSynchedData);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.STAMINA);
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.STAMINA.asHolder());
 	}
 	
 	@Override
@@ -209,7 +210,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		
 		float stamina = this.getStamina();
 		float maxStamina = this.getMaxStamina();
-		float staminaRegen = (float)this.original.getAttributeValue(EpicFightAttributes.STAMINA_REGEN);
+		float staminaRegen = (float)this.original.getAttributeValue(EpicFightAttributes.STAMINA_REGEN.asHolder());
 		
 		if (staminaRegen > 0.0F) {
 			int regenWhenLessThan = 30 - (900 / (int)(30 * staminaRegen));
@@ -275,7 +276,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		
 		if (!this.useModelYRot) {
 			float originalYRot = this.isLogicalClient() ? this.original.yBodyRot : this.original.getYRot();
-			this.modelYRot += Mth.clamp(Mth.wrapDegrees(originalYRot - this.modelYRot), -45.0F, 45.0F);
+			this.modelYRot += Math.clamp(Mth.wrapDegrees(originalYRot - this.modelYRot), -45.0F, 45.0F);
 		}
 		
 		this.xo = this.original.getX();
@@ -366,7 +367,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	
 	@Override
 	public AttackResult attack(EpicFightDamageSource damageSource, Entity target, InteractionHand hand) {
-		float fallDist = this.original.fallDistance;
+		double fallDist = this.original.fallDistance;
 		boolean onGround = this.original.onGround();
 		boolean offhandValid = this.isOffhandItemValid();
 		
@@ -381,11 +382,16 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		this.original.fallDistance = 0.0F;
 		this.original.setOnGround(false);
 		this.setOffhandDamage(hand, mainHandItem, offHandItem, offhandValid, mainHandAttributes, offHandAttributes);
-		this.original.attack(target);
-		this.recoverMainhandDamage(hand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
-		this.epicFightDamageSource = null;
-		this.original.fallDistance = fallDist;
-		this.original.setOnGround(onGround);
+		try {
+			Runnable hit = () -> this.original.attack(target);
+			this.getAnimator().getVariables().get(AttackAnimation.HIT_CONTEXT, damageSource.getAnimation())
+				.orElse(Runnable::run).accept(hit);
+		} finally {
+			this.recoverMainhandDamage(hand, mainHandItem, offHandItem, mainHandAttributes, offHandAttributes);
+			this.epicFightDamageSource = null;
+			this.original.fallDistance = fallDist;
+			this.original.setOnGround(onGround);
+		}
 		
 		return super.attack(damageSource, target, hand);
 	}
@@ -413,7 +419,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public float getMaxStamina() {
-		AttributeInstance maxStamina = this.original.getAttribute(EpicFightAttributes.MAX_STAMINA);
+		AttributeInstance maxStamina = this.original.getAttribute(EpicFightAttributes.MAX_STAMINA.asHolder());
 		return (float)(maxStamina == null ? 0 : maxStamina.getValue());
 	}
 	
@@ -422,7 +428,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public float getModifiedStaminaConsume(float amount) {
-		float attenuation = Mth.clamp(EpicFightGameRules.WEIGHT_PENALTY.getRuleValue(this.getOriginal().level()), 0, 100) / 100.0F;
+		float attenuation = Math.clamp(EpicFightGameRules.WEIGHT_PENALTY.getRuleValue(this.getOriginal().level()), 0, 100) / 100.0F;
 		float weight = this.getWeight();
 
 		return ((weight / 40.0F - 1.0F) * attenuation + 1.0F) * amount;
@@ -433,7 +439,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public void setStamina(float value) {
-		float f1 = Mth.clamp(value, 0.0F, this.getMaxStamina());
+		float f1 = Math.clamp(value, 0.0F, this.getMaxStamina());
 		this.getExpandedSynchedData().set(EpicFightExpandedEntityDataAccessors.STAMINA, f1);
 	}
 

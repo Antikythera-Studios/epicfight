@@ -3,15 +3,16 @@ import yesman.epicfight.platform.fabric.event.EntityAttributeModificationEvent;
 import yesman.epicfight.platform.fabric.event.EntityAttributeCreationEvent;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 
 
 
@@ -59,11 +60,11 @@ public final class EpicFightAttributes {
 	public static final DeferredHolderShim<Attribute, Attribute> OFFHAND_IMPACT = REGISTRY.register("offhand_impact", () -> new RangedAttribute("attribute.name." + EpicFight.MODID + ".offhand_impact", 0.5D, 0.0D, 1024.0).setSyncable(true));
 	
 	// Modifier ids for epicfight attribute
-	public static final ResourceLocation ARMOR_NEGATION_MODIFIER = EpicFight.identifier("armor_negation");
-	public static final ResourceLocation MAX_STRIKE_MODIFIER = EpicFight.identifier("max_strikes");
-	public static final ResourceLocation IMPACT_MODIFIER = EpicFight.identifier("impact");
-	public static final ResourceLocation ATTACK_DAMAGE_MODIFIER = EpicFight.identifier("attack_damage");
-	public static final ResourceLocation ATTACK_SPEED_MODIFIER = EpicFight.identifier("attack_speed");
+	public static final Identifier ARMOR_NEGATION_MODIFIER = EpicFight.identifier("armor_negation");
+	public static final Identifier MAX_STRIKE_MODIFIER = EpicFight.identifier("max_strikes");
+	public static final Identifier IMPACT_MODIFIER = EpicFight.identifier("impact");
+	public static final Identifier ATTACK_DAMAGE_MODIFIER = EpicFight.identifier("attack_damage");
+	public static final Identifier ATTACK_SPEED_MODIFIER = EpicFight.identifier("attack_speed");
     
 	public static AttributeModifier getArmorNegationModifier(double value) {
 		return new AttributeModifier(ARMOR_NEGATION_MODIFIER, value, AttributeModifier.Operation.ADD_VALUE);
@@ -98,34 +99,34 @@ public final class EpicFightAttributes {
 		
 		
 		public static void entityAttributeModificationEvent(EntityAttributeModificationEvent event) {
-			common(EntityType.CAVE_SPIDER, event);
-			common(EntityType.EVOKER, event);
-			common(EntityType.IRON_GOLEM, event);
-			humanoid(EntityType.PILLAGER, event);
-			common(EntityType.RAVAGER, event);
-			common(EntityType.SPIDER, event);
-			common(EntityType.VEX, event);
-			humanoid(EntityType.VINDICATOR, event);
-			humanoid(EntityType.WITCH, event);
-			common(EntityType.HOGLIN, event);
-			common(EntityType.ZOGLIN, event);
-			common(EntityType.ENDER_DRAGON, event);
-			common(EntityType.CREEPER, event);
-			humanoid(EntityType.DROWNED, event);
-			common(EntityType.ENDERMAN, event);
-			humanoid(EntityType.HUSK, event);
-			humanoid(EntityType.PIGLIN, event);
-			humanoid(EntityType.PIGLIN_BRUTE, event);
-			humanoid(EntityType.SKELETON, event);
-			humanoid(EntityType.STRAY, event);
-			humanoid(EntityType.WITHER_SKELETON, event);
-			humanoid(EntityType.ZOMBIE, event);
-			humanoid(EntityType.ZOMBIE_VILLAGER, event);
-			humanoid(EntityType.ZOMBIFIED_PIGLIN, event);
+			common(EntityTypes.CAVE_SPIDER, event);
+			common(EntityTypes.EVOKER, event);
+			common(EntityTypes.IRON_GOLEM, event);
+			humanoid(EntityTypes.PILLAGER, event);
+			common(EntityTypes.RAVAGER, event);
+			common(EntityTypes.SPIDER, event);
+			common(EntityTypes.VEX, event);
+			humanoid(EntityTypes.VINDICATOR, event);
+			humanoid(EntityTypes.WITCH, event);
+			common(EntityTypes.HOGLIN, event);
+			common(EntityTypes.ZOGLIN, event);
+			common(EntityTypes.ENDER_DRAGON, event);
+			common(EntityTypes.CREEPER, event);
+			humanoid(EntityTypes.DROWNED, event);
+			common(EntityTypes.ENDERMAN, event);
+			humanoid(EntityTypes.HUSK, event);
+			humanoid(EntityTypes.PIGLIN, event);
+			humanoid(EntityTypes.PIGLIN_BRUTE, event);
+			humanoid(EntityTypes.SKELETON, event);
+			humanoid(EntityTypes.STRAY, event);
+			humanoid(EntityTypes.WITHER_SKELETON, event);
+			humanoid(EntityTypes.ZOMBIE, event);
+			humanoid(EntityTypes.ZOMBIE_VILLAGER, event);
+			humanoid(EntityTypes.ZOMBIFIED_PIGLIN, event);
 			common(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), event);
-			player(EntityType.PLAYER, event);
-			dragon(EntityType.ENDER_DRAGON, event);
-			common(EntityType.WITHER, event);
+			player(EntityTypes.PLAYER, event);
+			dragon(EntityTypes.ENDER_DRAGON, event);
+			common(EntityTypes.WITHER, event);
 			
 			CreeperPatch.initAttributes(event);
 			EnderDragonPatch.initAttributes(event);

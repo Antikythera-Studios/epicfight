@@ -2,7 +2,7 @@ package yesman.epicfight.client.gui.widgets;
 
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
@@ -64,27 +64,29 @@ public class TextBox extends AbstractWidget implements AnchoredWidget, Scrollabl
     @Override
     public void setWidth(int width) {
         super.setWidth(width);
-        this.lines = this.font.split(this.getMessage(), this.width - 6).size();
+        this.lines = this.font.split(this.getMessage(), Math.max(1, this.width - 6)).size();
     }
 
     @Override
     public void setMessage(Component message) {
         super.setMessage(message);
-        this.lines = this.font.split(this.getMessage(), this.width - 6).size();
+        this.lines = this.font.split(this.getMessage(), Math.max(1, this.width - 6)).size();
         this.scrollPosition = 0;
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
         guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0xBF000000);
 
-        var textLine = this.font.split(this.getMessage(), this.width - 6 - (this.isScrollVisible() ? this.getScrollWidth() : 0));
+        var textLine = this.font.split(this.getMessage(), Math.max(1, this.width - 6 - (this.isScrollVisible() ? this.getScrollWidth() : 0)));
         int textY = this.getY() + 6;
 
         this.preRenderProcess(guiGraphics);
 
         for (var text : textLine) {
-            guiGraphics.drawString(this.font, text, this.getX() + 3, textY, -1);
+            guiGraphics.text(this.font, text, this.getX() + 3, textY, -1);
             textY += this.getScrollStride();
         }
 
@@ -94,7 +96,7 @@ public class TextBox extends AbstractWidget implements AnchoredWidget, Scrollabl
     }
 
     @Override
-    public void renderScroll(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, int minX, int minY, int maxX, int maxY) {
+    public void renderScroll(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick, int minX, int minY, int maxX, int maxY) {
         guiGraphics.fill(minX, minY, maxX, maxY, 0x8BFFFFFF);
     }
 
@@ -105,7 +107,7 @@ public class TextBox extends AbstractWidget implements AnchoredWidget, Scrollabl
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        boolean scrollVisible = this.isScrollVisible();
+        boolean scrollVisible = this.isMouseOver(mouseX, mouseY) && this.isScrollVisible();
         if (scrollVisible) this.moveScroll(-MathUtils.getSign(scrollY));
 
         return scrollVisible;

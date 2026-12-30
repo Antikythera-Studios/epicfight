@@ -4,10 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.DragonPhaseInstance;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
@@ -29,31 +28,30 @@ public class DragonAirstrikePhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void begin() {
+	protected void onStart() {
 		this.startpos = this.dragon.position();
 		this.isActuallyAttacking = false;
 		this.dragon.level().playLocalSound(this.dragon.getX(), this.dragon.getY(), this.dragon.getZ(), SoundEvents.ENDER_DRAGON_GROWL, this.dragon.getSoundSource(), 5.0F, 0.8F + this.dragon.getRandom().nextFloat() * 0.3F, false);
 	}
 	
 	@Override
-	public void end() {
+	protected void onStop() {
 		this.dragonpatch.setAttakTargetSync(null);
 		
 		if (this.dragonpatch.isLogicalClient()) {
-			Minecraft.getInstance().getSoundManager().stop(EpicFightSounds.ENDER_DRAGON_BREATH.get().getLocation(), SoundSource.HOSTILE);
+			Minecraft.getInstance().getSoundManager().stop(EpicFightSounds.ENDER_DRAGON_BREATH.get().location(), SoundSource.HOSTILE);
 			this.dragon.level().playLocalSound(this.dragon.getX(), this.dragon.getY(), this.dragon.getZ(), EpicFightSounds.ENDER_DRAGON_BREATH_FINALE.get(), this.dragon.getSoundSource(), 5.0F, 1.0F, false);
 		}
 	}
 	
 	@Override
-	public void doClientTick() {
-		super.doClientTick();
+	protected void tickClient() {
 		Vec3 dragonpos = this.dragon.position();
 		OpenMatrix4f mouthpos = this.dragonpatch.getArmature().getBoundTransformFor(this.dragonpatch.getAnimator().getPose(1.0F), Armatures.DRAGON.get().upperMouth);
 		
-		float f = (float)this.dragon.getLatencyPos(7, 1.0F)[0];
-		float f1 = (float)(this.dragon.getLatencyPos(5, 1.0F)[1] - this.dragon.getLatencyPos(10, 1.0F)[1]);
-		float f2 = MathUtils.rotWrap((this.dragon.getLatencyPos(5, 1.0F)[0] - this.dragon.getLatencyPos(10, 1.0F)[0]));
+        float f = this.dragon.flightHistory.get(7).yRot();
+        float f1 = (float)(this.dragon.flightHistory.get(5).y() - this.dragon.flightHistory.get(10).y());
+        float f2 = MathUtils.rotWrap(this.dragon.flightHistory.get(5).yRot() - this.dragon.flightHistory.get(10).yRot());
 		OpenMatrix4f modelMatrix = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, f1, f1, f, f, 1.0F, 1.0F, 1.0F, 1.0F).rotateDeg(-f2 * 1.5F, Vec3f.Z_AXIS);
 		mouthpos.mulFront(modelMatrix);
 		
@@ -83,7 +81,7 @@ public class DragonAirstrikePhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void doServerTick() {
+	protected void tickServer(ServerLevel level) {
 		LivingEntity target = this.dragon.getTarget();
 		
 		if (target == null) {
@@ -107,7 +105,7 @@ public class DragonAirstrikePhase extends PatchedDragonPhase {
 					double d4 = Math.sqrt(d8 * d8 + d10 * d10);
 					
 					if (d4 > 0.0D) {
-						d9 = Mth.clamp(d9 / d4, -f5, f5);
+						d9 = Math.clamp(d9 / d4, -f5, f5);
 					}
 					
 					this.dragon.setDeltaMovement(this.dragon.getDeltaMovement().add(0.0D, d9 * 0.1D, 0.0D));
@@ -145,7 +143,6 @@ public class DragonAirstrikePhase extends PatchedDragonPhase {
 							breatharea.setRadius(0.5F);
 							breatharea.setDuration(15);
 							breatharea.setRadiusPerTick(0.2F);
-							breatharea.addEffect(new MobEffectInstance(MobEffects.HARM, 1, 1));
 							breatharea.setDeltaMovement(0, -1, 0);
 							this.dragon.level().addFreshEntity(breatharea);
 						}

@@ -3,9 +3,11 @@ package yesman.epicfight;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.fabricmc.fabric.api.event.registry.RegistryEntryAddedCallback;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -69,6 +71,8 @@ public class EpicFightFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         EpicFight.initialize(new FabricModPlatform());
+        yesman.epicfight.world.capabilities.entitypatch.boss.enderdragon.PatchedPhases.bootstrap();
+        DynamicRegistries.registerSynced(EpicFightRegistries.Keys.EMOTE, Emote.CODEC);
 
         EpicFightPayloadRegistration.registerCodecs();
         EpicFightPayloadRegistration.registerServerHandlers();
@@ -119,7 +123,6 @@ public class EpicFightFabric implements ModInitializer {
             dr.accept();
         }
 
-        EpicFightCommandArgumentTypes.registerArgumentTypes();
         EpicFightRegistries.registerDynamicCallbacks();
         EpicFightRegistries.bakeRegistries();
         EpicFightCapabilities.ENTITY_PATCH_PROVIDER.registerVanillaEntityPatches();
@@ -134,8 +137,8 @@ public class EpicFightFabric implements ModInitializer {
                     try { entitypatch.onAddedToLevel(); } catch (Throwable ignored) {}
                 });
 
-                if (entity.getType() == net.minecraft.world.entity.EntityType.ENDERMAN) {
-                    if (VanillaEntityEventHooks.onEnderManSapwns((net.minecraft.world.entity.monster.EnderMan) entity)) {
+                if (entity.getType() == net.minecraft.world.entity.EntityTypes.ENDERMAN) {
+                    if (VanillaEntityEventHooks.onEnderManSapwns((net.minecraft.world.entity.monster.Enderman) entity)) {
                         entity.discard();
                     }
                 }
@@ -158,13 +161,12 @@ public class EpicFightFabric implements ModInitializer {
             net.minecraft.world.entity.monster.Monster::checkAnyLightMonsterSpawnRules
         );
 
-        EpicFightCapabilities.ITEM_CAPABILITY_PROVIDER.registerWeaponTypesByClass();
         Armatures.registerEntityTypes();
         WeaponTypeReloadListener.registerDefaultWeaponTypes();
 
         // Add skill books to creative tab
-        ItemGroupEvents.modifyEntriesEvent(EpicFightCreativeTabs.ITEMS.getKey()).register(entries -> {
-            EpicFightRegistries.SKILL.holders()
+        CreativeModeTabEvents.modifyOutputEvent(EpicFightCreativeTabs.ITEMS.getKey()).register(entries -> {
+            EpicFightRegistries.SKILL.listElements()
                 .filter(skill -> skill.value().getCategory().learnable() && skill.value().getCreativeTab() == null)
                 .forEach(holder -> {
                     ItemStack stack = new ItemStack(EpicFightItems.SKILLBOOK.get());
@@ -173,7 +175,9 @@ public class EpicFightFabric implements ModInitializer {
                 });
         });
 
-        EpicFightGameRules.registerGameRules();
+        EpicFightGameRules.registerGameRules((server, value) ->
+            yesman.epicfight.network.EpicFightNetworkManager.sendToAll(
+                server, new yesman.epicfight.network.server.SPChangeGamerule(value)));
         EpicFightPotions.addRecipes();
         EpicFightMobEffects.addOffhandModifier();
 
@@ -193,7 +197,14 @@ public class EpicFightFabric implements ModInitializer {
         yesman.epicfight.network.EpicFightReloadListeners.register();
 
         // Wire datapack sync — per-player on join, all players on /reload
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) ->
+            yesman.epicfight.api.event.impl.VanillaPlayerEventHooks.onChagneDimension(player));
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            var player = handler.getPlayer();
+            yesman.epicfight.api.event.impl.VanillaPlayerEventHooks.onLoad(player,
+                server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).toFile(),
+                player.getStringUUID());
             try {
                 VanillaWorldEventHooks.onDatapackSync(handler.getPlayer());
             } catch (Throwable e) {
@@ -214,9 +225,9 @@ public class EpicFightFabric implements ModInitializer {
         // Load compat modules
         boolean isClientSide = EpicFightSharedConstants.isPhysicalClient();
         for (MinecraftMod mod : MinecraftMod.values()) {
-            if (FabricLoader.getInstance().isModLoaded(mod.getModId())) {
+            if (mod.isLoaded()) {
                 if (isClientSide || !mod.isClientOnly()) {
-                    ICompatModule.loadCompatModule(mod.getCompatibilityModule());
+                    mod.getCompatibilityModule().ifPresent(ICompatModule::loadCompatModule);
                 }
             }
         }

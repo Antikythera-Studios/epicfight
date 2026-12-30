@@ -4,7 +4,7 @@ import yesman.epicfight.EpicFight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
 import net.fabricmc.api.EnvType;
@@ -40,6 +40,9 @@ import static yesman.epicfight.generated.LangKeys.*;
 
 public class ClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+
+    public static final BooleanValue SEPARATE_CHARGED_ATTACK_BINDING =
+        BUILDER.define("migration.separate_charged_attack_binding", () -> false);
 
     // UI
     public static final BooleanValue SHOW_TARGET_INDICATOR = BUILDER.define("ingame.show_target_indicator", () -> true);
@@ -234,12 +237,8 @@ public class ClientConfig {
         playerBehaviorStrategy = PLAYER_BEHAVIOR_STRATEGY.get();
         cameraPerspectiveToggleMode = CAMERA_PERSPECTIVE_TOGGLE_MODE.get();
 
-        combatCategorizedItems = COMBAT_CATEGORIZED_ITEMS.get().stream()
-                .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                .collect(Collectors.toSet());
-        miningCategorizedItems = MINING_CATEGORIZED_ITEMS.get().stream()
-                .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                .collect(Collectors.toSet());
+        combatCategorizedItems = resolveCategorizedItems(COMBAT_CATEGORIZED_ITEMS.get());
+        miningCategorizedItems = resolveCategorizedItems(MINING_CATEGORIZED_ITEMS.get());
 
         showTargetIndicator = SHOW_TARGET_INDICATOR.get();
         healthBarVisibility = HEALTH_BAR_VISIBILITY.get();
@@ -468,9 +467,7 @@ public class ClientConfig {
         }
 
         if (!combatCategorizedItems.equals(
-            COMBAT_CATEGORIZED_ITEMS.get().stream()
-                .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                .collect(Collectors.toSet())
+            resolveCategorizedItems(COMBAT_CATEGORIZED_ITEMS.get())
         )
         ) {
             save.add(() -> {
@@ -479,15 +476,13 @@ public class ClientConfig {
             });
             discard.add(() -> {
                 combatCategorizedItems.clear();
-                combatCategorizedItems.addAll(COMBAT_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
+                combatCategorizedItems.addAll(resolveCategorizedItems(COMBAT_CATEGORIZED_ITEMS.get()));
             });
         }
 
         if (
             !miningCategorizedItems.equals(
-                MINING_CATEGORIZED_ITEMS.get().stream()
-                    .map(itemName -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)))
-                    .collect(Collectors.toSet())
+                resolveCategorizedItems(MINING_CATEGORIZED_ITEMS.get())
             )
         ) {
             save.add(() -> {
@@ -496,7 +491,7 @@ public class ClientConfig {
             });
             discard.add(() -> {
                 miningCategorizedItems.clear();
-                miningCategorizedItems.addAll(MINING_CATEGORIZED_ITEMS.get().stream().map(itemStr -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemStr))).toList());
+                miningCategorizedItems.addAll(resolveCategorizedItems(MINING_CATEGORIZED_ITEMS.get()));
             });
         }
 
@@ -909,4 +904,13 @@ public class ClientConfig {
             return this.translatable.getString();
         }
     }
+
+    private static Set<Item> resolveCategorizedItems(List<? extends String> names) {
+        return names.stream()
+            .map(Identifier::tryParse)
+            .filter(java.util.Objects::nonNull)
+            .flatMap(id -> BuiltInRegistries.ITEM.getOptional(id).stream())
+            .collect(Collectors.toSet());
+    }
+
 }

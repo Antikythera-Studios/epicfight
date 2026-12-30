@@ -1,0 +1,7 @@
+{
+  "parent": "epicfight:item/greatsword",
+  "textures": {
+    "layer0": "epicfight:item/iron_greatsword_gui"
+  },
+  "gui_light": "front"
+}

@@ -42,17 +42,18 @@ public interface AnchoredWidget {
 
     /// Relocate the widget with the given anchor types
     default void relocate(ScreenRectangle screenRectangle) {
-        if (this instanceof AbstractWidget abstractWidget) {
-            int x = this.getHorizontalAnchorType().positioner().startsAt(screenRectangle, this);
-            int width = this.getHorizontalAnchorType().scaler().withSize(screenRectangle, this);
-            int y = this.getVerticalAnchorType().positioner().startsAt(screenRectangle, this);
-            int height = this.getVerticalAnchorType().scaler().withSize(screenRectangle, this);
-            abstractWidget.setX(x);
-            abstractWidget.setY(y);
-            abstractWidget.setWidth(width);
-            abstractWidget.setHeight(height);
+        int x = this.getHorizontalAnchorType().positioner().startsAt(screenRectangle, this);
+        int width = this.getHorizontalAnchorType().scaler().withSize(screenRectangle, this);
+        int y = this.getVerticalAnchorType().positioner().startsAt(screenRectangle, this);
+        int height = this.getVerticalAnchorType().scaler().withSize(screenRectangle, this);
+        if (this instanceof AbstractSelectionList<?> list) {
+            list.updateSizeAndPosition(width, height, x, y);
+        } else if (this instanceof AbstractWidget widget) {
+            widget.setPosition(x, y);
+            widget.setWidth(width);
+            widget.setHeight(height);
         } else {
-            throw new IllegalStateException("AnchoredWidget must implement either AbstractWidget or AbstractSelectionList");
+            throw new IllegalStateException("AnchoredWidget must extend AbstractWidget");
         }
     }
 

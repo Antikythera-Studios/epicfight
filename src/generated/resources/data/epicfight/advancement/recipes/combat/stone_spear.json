@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:stone_spear"
+        "recipes": "epicfight:stone_spear"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

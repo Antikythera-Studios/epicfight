@@ -1,13 +1,14 @@
 package yesman.epicfight.client.gui.widgets;
 import net.minecraft.client.Minecraft;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
@@ -36,11 +37,11 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
     }
 
     @Override
-    protected void renderListBackground(GuiGraphics guiGraphics) {
+    protected void extractListBackground(GuiGraphicsExtractor guiGraphics) {
     }
 
     @Override
-    protected void renderListSeparators(GuiGraphics guiGraphics) {
+    protected void extractListSeparators(GuiGraphicsExtractor guiGraphics) {
     }
 
     @Override
@@ -49,7 +50,7 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
     }
 
     @Override
-    protected int getScrollbarPosition() {
+    protected int scrollBarX() {
         return this.getRight() - 6;
     }
 
@@ -117,7 +118,9 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
 
     /// Removes all widgets in table
     public void clearWidgets() {
-        this.children().clear();
+        this.setFocused(null);
+        this.clearEntries();
+        this.setScrollAmount(0);
     }
 
     /// Returns the widget by index
@@ -139,7 +142,7 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
                 /// Locate the widget at the vertical center of the current row, as we don't allow anchoring
                 /// rather than [VerticalAnchorType.TOP_HEIGHT] in [#addWidget], the
                 /// operation is expected as same as [AbstractWidget#setY]
-                int top = this.getRowTop(widgetIndex) + this.itemHeight / 2 - height / 2 - tableRectangle.top();
+                int top = this.getRowTop(widgetIndex) + this.defaultEntryHeight / 2 - height / 2 - tableRectangle.top();
                 widget.setY1(top);
                 widget.relocate(tableRectangle);
             }
@@ -149,8 +152,10 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        this.updateScrollingState(x, y, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (this.updateScrolling(event)) return true;
+        double x = event.x();
+        double y = event.y();
 
         if (!this.isMouseOver(x, y)) {
             return false;
@@ -165,9 +170,8 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
             // When the focused entry is in a visible area
             if (focusTop <= this.getBottom() && focusBottom >= this.getY()) {
                 for (GuiEventListener e : this.getFocused().children()) {
-                    if (e.mouseClicked(x, y, button)) {
-                        if (this.getFocused() != null && this.getFocused() != e) {
-                            this.getFocused().setFocused(false);
+                    if (e.mouseClicked(event, doubleClick)) {
+                        if (this.getFocused() != null && this.getFocused().getFocused() != e) {
                             this.getFocused().setFocused(e);
                         }
 
@@ -177,7 +181,7 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
             }
         }
 
-        return super.mouseClicked(x, y, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -209,20 +213,20 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         for (int i = 0; i < this.children().size(); i++) {
             WidgetEntry entry = this.children().get(i);
             int j1 = this.getRowTop(i);
             int k1 = this.getRowBottom(i);
 
             if (k1 >= this.getY() && j1 <= this.getBottom()) {
-                if (entry.getChildAt(mouseX, mouseY).filter((component) -> component.mouseDragged(mouseX, mouseY, button, dx, dy)).isPresent()) {
+                if (entry.getChildAt(event.x(), event.y()).filter(component -> component.mouseDragged(event, dx, dy)).isPresent()) {
                     return true;
                 }
             }
         }
 
-        return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+        return super.mouseDragged(event, dx, dy);
     }
 
     public class WidgetEntry extends ContainerObjectSelectionList.Entry<WidgetTable.WidgetEntry> {
@@ -261,19 +265,16 @@ public class WidgetTable extends ContainerObjectSelectionList<WidgetTable.Widget
 
         @Override
         public void setFocused(@Nullable GuiEventListener listener) {
-            if (this.getFocused() != listener) {
-                if (this.getFocused() != null) this.getFocused().setFocused(false);
-                if (listener != null) listener.setFocused(true);
-            }
-
-            ((yesman.epicfight.mixin.client.ContainerObjectSelectionListEntryAccessor) this).epicfight$setFocused(listener);
+            if (this.getFocused() != listener) super.setFocused(listener);
         }
 
         @Override
-        public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovering) {
+            int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+            float partialTick = guiGraphics.partialTicks();
             for (AbstractWidget widget : this.widgets) {
-                widget.setY(top + WidgetTable.this.itemHeight / 2 - widget.getHeight() / 2);
-                widget.render(guiGraphics, mouseX, mouseY, partialTick);
+                widget.setY(this.getContentYMiddle() - widget.getHeight() / 2);
+                widget.extractRenderState(guiGraphics);
             }
         }
     }

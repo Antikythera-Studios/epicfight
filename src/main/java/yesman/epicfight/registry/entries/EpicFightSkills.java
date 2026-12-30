@@ -16,6 +16,7 @@ import yesman.epicfight.skill.SkillCategories;
 import yesman.epicfight.skill.common.ComboAttacks;
 import yesman.epicfight.skill.dodge.DodgeSkill;
 import yesman.epicfight.skill.dodge.KnockdownWakeupSkill;
+import yesman.epicfight.skill.dodge.StepSkill;
 import yesman.epicfight.skill.guard.GuardSkill;
 import yesman.epicfight.skill.guard.ImpactGuardSkill;
 import yesman.epicfight.skill.guard.ParryingSkill;
@@ -53,7 +54,7 @@ public final class EpicFightSkills {
     );
 
     public static final DeferredHolderShim<Skill, DodgeSkill> STEP = REGISTRY.register("step", key ->
-        DodgeSkill.createDodgeBuilder(DodgeSkill::new)
+        DodgeSkill.createDodgeBuilder(StepSkill::new)
             .setAnimations(Animations.BIPED_STEP_FORWARD, Animations.BIPED_STEP_BACKWARD, Animations.BIPED_STEP_LEFT, Animations.BIPED_STEP_RIGHT)
             .build(key)
     );

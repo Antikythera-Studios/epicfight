@@ -94,7 +94,7 @@ public class AnimationClip {
 			
 			float span = this.bakedTimes[end] - this.bakedTimes[begin];
 			float delta = span <= 0.0F || !Float.isFinite(span) ? 0.0F
-				: Mth.clamp((time - this.bakedTimes[begin]) / span, 0.0F, 1.0F);
+				: Math.clamp((time - this.bakedTimes[begin]) / span, 0.0F, 1.0F);
 			TransformSheet.InterpolationInfo iInfo = new TransformSheet.InterpolationInfo(begin, end, delta);
 			
 			for (String jointName : this.jointTransforms.keySet()) {

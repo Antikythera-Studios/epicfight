@@ -1,20 +1,19 @@
 package yesman.epicfight.client.gui.screen.config;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.components.events.ContainerEventHandler;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec2;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import java.util.ArrayList;
+import java.util.List;
 import yesman.epicfight.api.utils.math.Vec2i;
+import yesman.epicfight.client.gui.CombatHudGraphics;
 import yesman.epicfight.client.gui.ScreenCalculations.AlignDirection;
 import yesman.epicfight.client.gui.ScreenCalculations.HorizontalBasis;
 import yesman.epicfight.client.gui.ScreenCalculations.VerticalBasis;
@@ -26,16 +25,19 @@ import yesman.epicfight.EpicFight;
 public class HUDLocationsScreen extends Screen {
 	protected final Screen parentScreen;
 	private HUDComponent draggingButton;
+    private AnchorPopup popup;
 
 	public HUDLocationsScreen(Screen parentScreen) {
-		super(Component.literal(LangKeys.GUI_TITLE_SETTINGS_UI_HUD_LOCATIONS));
+		super(Component.translatableWithFallback(LangKeys.GUI_TITLE_SETTINGS_UI_HUD_LOCATIONS, "HUD positions"));
 		
 		this.parentScreen = parentScreen;
 	}
 
 	@Override
 	public void init() {
-		this.renderables.clear();
+		this.clearWidgets();
+        this.draggingButton = null;
+        this.popup = null;
 		
 		int weaponInnateX = ClientConfig.weaponInnateBaseX.positionGetter.apply(this.width, ClientConfig.weaponInnateX);
 		int weaponInnateY = ClientConfig.weaponInnateBaseY.positionGetter.apply(this.height, ClientConfig.weaponInnateY);
@@ -111,573 +113,255 @@ public class HUDLocationsScreen extends Screen {
 		);
 	}
 
-	@Override
-	public boolean mouseClicked(double x, double y, int pressType) {
-		for (GuiEventListener guieventlistener : this.children()) {
-			if (guieventlistener instanceof HUDComponent HUDComponent) {
-				if (HUDComponent.popupScreen.isOpen() && HUDComponent.popupScreen.mouseClicked(x, y, pressType)) {
-					this.setFocused(guieventlistener);
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (this.popup != null) {
+            if (this.popup.mouseClicked(event, doubleClick)) {
+                return true;
+            }
+            this.popup = null;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
 
-					if (pressType == 0) {
-						this.setDragging(true);
-					}
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractRenderState(graphics);
+        if (this.popup != null) {
+            graphics.nextStratum();
+            this.popup.extract(graphics, mouseX, mouseY, partialTick);
+        }
+    }
 
-					return true;
-				}
-			}
+    @Override
+    public void onClose() {
+        this.minecraft.gui.setScreen(this.parentScreen);
+    }
 
-			if (guieventlistener.mouseClicked(x, y, pressType)) {
-				this.setFocused(guieventlistener);
+    private static class HUDComponent extends AbstractWidget {
+        private final HUDLocationsScreen screen;
+        private final Identifier texture;
+        private final OptionHandler<Integer> xCoord;
+        private final OptionHandler<Integer> yCoord;
+        protected final OptionHandler<HorizontalBasis> horizontal;
+        protected final OptionHandler<VerticalBasis> vertical;
+        private final int texU;
+        private final int texV;
+        private final int regionWidth;
+        private final int regionHeight;
+        private final int textureWidth;
+        private final int textureHeight;
+        private final int tint;
+        private double grabX;
+        private double grabY;
+        private boolean moved;
 
-				if (pressType == 0) {
-					this.setDragging(true);
-				}
-
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTicks);
-		super.render(guiGraphics, mouseX, mouseY, partialTicks);
-	}
-	
-	@Override
-	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
-	}
-
-	public void beginToDrag(HUDComponent button) {
-		this.draggingButton = button;
-	}
-
-	public void endDragging() {
-		this.draggingButton = null;
-	}
-
-	public boolean isDraggingComponent(HUDComponent button) {
-		return this.draggingButton == button;
-	}
-
-    public static class HUDComponent extends Button {
-        protected final HUDLocationsScreen parentScreen;
-        protected final ResourceLocation texture;
-        protected int texU;
-        protected int texV;
-        protected int texW;
-        protected int texH;
-        protected int resolutionDivW;
-        protected int resolutionDivH;
-        protected int draggingTime;
-        protected float r;
-        protected float g;
-        protected float b;
-        private double pressX;
-        private double pressY;
-        public final OptionHandler<Integer> xCoord;
-        public final OptionHandler<Integer> yCoord;
-        public final OptionHandler<HorizontalBasis> horizontalBasis;
-        public final OptionHandler<VerticalBasis> verticalBasis;
-
-        public UIComponentPop<?> popupScreen;
-
-        public HUDComponent(
-            int x,
-            int y,
-            OptionHandler<Integer> xCoord,
-            OptionHandler<Integer> yCoord,
-            OptionHandler<HorizontalBasis> horizontalBasis,
-            OptionHandler<VerticalBasis> verticalBasis,
-            int width,
-            int height,
-            int texU,
-            int texV,
-            int texW,
-            int texH,
-            int resolutionDivW,
-            int resolutionDivH,
-            int r,
-            int g,
-            int b,
-            HUDLocationsScreen parentScreen,
-            ResourceLocation texture
-        ) {
-
-            super(x, y, width, height, Component.literal(""), (button) -> {}, Button.DEFAULT_NARRATION);
-
+        HUDComponent(int x, int y, OptionHandler<Integer> xCoord, OptionHandler<Integer> yCoord,
+                     OptionHandler<HorizontalBasis> horizontal, OptionHandler<VerticalBasis> vertical,
+                     int width, int height, int texU, int texV, int regionWidth, int regionHeight,
+                     int textureWidth, int textureHeight, int red, int green, int blue,
+                     HUDLocationsScreen screen, Identifier texture) {
+            super(x, y, width, height, Component.literal(texture.getPath()));
+            this.screen = screen;
             this.texture = texture;
-            this.texU = texU;
-            this.texV = texV;
-            this.texW = texW;
-            this.texH = texH;
-            this.resolutionDivW = resolutionDivW;
-            this.resolutionDivH = resolutionDivH;
-            this.r = r / 255.0F;
-            this.g = g / 255.0F;
-            this.b = b / 255.0F;
-
             this.xCoord = xCoord;
             this.yCoord = yCoord;
-            this.horizontalBasis = horizontalBasis;
-            this.verticalBasis = verticalBasis;
-            this.parentScreen = parentScreen;
-            this.popupScreen = new UIComponentPop<>(30, 30, this);
+            this.horizontal = horizontal;
+            this.vertical = vertical;
+            this.texU = texU;
+            this.texV = texV;
+            this.regionWidth = regionWidth;
+            this.regionHeight = regionHeight;
+            this.textureWidth = textureWidth;
+            this.textureHeight = textureHeight;
+            this.tint = 0xFF000000 | red << 16 | green << 8 | blue;
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (this.active && this.visible) {
-                if (this.isValidClickButton(button)) {
-                    this.draggingTime = 0;
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            this.screen.draggingButton = this;
+            this.grabX = event.x() - this.getX();
+            this.grabY = event.y() - this.getY();
+            this.moved = false;
+        }
 
-                    if (this.clicked(mouseX, mouseY)) {
-                        this.parentScreen.beginToDrag(this);
-                        this.pressX = mouseX - this.getX();
-                        this.pressY = mouseY - this.getY();
-                        this.playDownSound(Minecraft.getInstance().getSoundManager());
+        @Override
+        protected void onDrag(MouseButtonEvent event, double dx, double dy) {
+            if (this.screen.draggingButton != this) {
+                return;
+            }
+            int x = Math.clamp((int) Math.round(event.x() - this.grabX), 0, Math.max(0, this.screen.width - this.width));
+            int y = Math.clamp((int) Math.round(event.y() - this.grabY), 0, Math.max(0, this.screen.height - this.height));
+            this.moved |= x != this.getX() || y != this.getY();
+            this.setPosition(x, y);
+        }
 
-                        if (!this.popupScreen.isHoverd(getX(), getY())) {
-                            this.popupScreen.closePop();
-                        }
+        @Override
+        public void onRelease(MouseButtonEvent event) {
+            if (this.screen.draggingButton != this) {
+                return;
+            }
+            this.screen.draggingButton = null;
+            this.saveCoordinates();
+            if (!this.moved) {
+                this.screen.popup = new AnchorPopup(this, (int) event.x(), (int) event.y(), this.alignment());
+            }
+        }
 
-                        return true;
-                    }
-                }
+        protected OptionHandler<AlignDirection> alignment() {
+            return null;
+        }
 
-                return false;
+        private void saveCoordinates() {
+            this.xCoord.setValue(this.horizontal.getValue().saveCoordGetter.apply(this.screen.width, this.getX()));
+            this.yCoord.setValue(this.vertical.getValue().saveCoordGetter.apply(this.screen.height, this.getY()));
+        }
+
+        private void setAnchor(HorizontalBasis x, VerticalBasis y) {
+            this.horizontal.setValue(x);
+            this.vertical.setValue(y);
+            this.saveCoordinates();
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            this.drawPreview(graphics);
+            if (this.isHighlighted() || this.screen.draggingButton == this
+                || this.screen.popup != null && this.screen.popup.owner == this) {
+                this.drawOutline(graphics);
+            }
+        }
+
+        protected void drawPreview(GuiGraphicsExtractor graphics) {
+            this.drawTexture(graphics, this.texture, this.getX(), this.getY());
+        }
+
+        protected void drawTexture(GuiGraphicsExtractor graphics, Identifier icon, int x, int y) {
+            if (this.height != this.width) {
+                int fillV = this.texV == 38 ? 47 : 57;
+                CombatHudGraphics.meter(graphics, icon, x, y, this.width, this.height, this.texU,
+                    this.texV, fillV, this.regionWidth, this.regionHeight, .65F, this.tint);
+            } else if (CombatHudGraphics.hasTexture(icon)) {
+                graphics.blit(GuiPipeline.TEXTURED, icon, x, y, this.texU, this.texV, this.width, this.height,
+                    this.regionWidth, this.regionHeight, this.textureWidth, this.textureHeight, this.tint);
             } else {
-                return false;
+                CombatHudGraphics.skillIcon(graphics, icon, x, y, this.width, this.tint);
             }
+        }
+
+        private void drawOutline(GuiGraphicsExtractor graphics) {
+            int color = 0xFF45A6F4;
+            int x = this.getX(), y = this.getY();
+            graphics.outline(x - 1, y - 1, this.width + 2, this.height + 2, color);
+            int horizontalAnchor = switch (this.horizontal.getValue()) {
+                case LEFT -> 0;
+                case RIGHT -> this.screen.width - 1;
+                case CENTER -> this.screen.width / 2;
+            };
+            int lineX = this.horizontal.getValue() == HorizontalBasis.CENTER ? x + this.width / 2 : x;
+            int lineY = this.horizontal.getValue() == HorizontalBasis.CENTER ? y + this.height / 2 : y;
+            graphics.horizontalLine(Math.min(lineX, horizontalAnchor), Math.max(lineX, horizontalAnchor), lineY, color);
+            int verticalAnchor = switch (this.vertical.getValue()) {
+                case TOP -> 0;
+                case BOTTOM -> this.screen.height - 1;
+                case CENTER -> this.screen.height / 2;
+            };
+            lineX = this.vertical.getValue() == VerticalBasis.CENTER ? x + this.width / 2 : x;
+            lineY = this.vertical.getValue() == VerticalBasis.CENTER ? y + this.height / 2 : y;
+            graphics.verticalLine(lineX, Math.min(lineY, verticalAnchor), Math.max(lineY, verticalAnchor), color);
         }
 
         @Override
-        protected void onDrag(double x, double y, double dx, double dy) {
-            if (this.parentScreen.isDraggingComponent(this)) {
-                this.setX((int)(x - this.pressX));
-                this.setY((int)(y - this.pressY));
-                this.draggingTime++;
-            }
-        }
-
-        @Override
-        public boolean mouseReleased(double mouseX, double mouseY, int button) {
-            if (this.isValidClickButton(button)) {
-                this.onRelease(mouseX, mouseY);
-                this.parentScreen.endDragging();
-
-                int xCoord = this.horizontalBasis.getValue().saveCoordGetter.apply(this.parentScreen.width, getX());
-                int yCoord = this.verticalBasis.getValue().saveCoordGetter.apply(this.parentScreen.height, getY());
-
-                this.xCoord.setValue(xCoord);
-                this.yCoord.setValue(yCoord);
-
-                return true;
-            } else {
-                return false;
-            }
-        }
-
-        @Override
-        public void onRelease(double x, double y) {
-            if (!this.popupScreen.isOpen() && this.draggingTime < 2) {
-                if (x + this.popupScreen.width > this.parentScreen.width) {
-                    this.popupScreen.x = (int)x - this.popupScreen.width;
-                } else {
-                    this.popupScreen.x = (int)x;
-                }
-
-                if (y + this.popupScreen.height > this.parentScreen.height) {
-                    this.popupScreen.y = (int)y - this.popupScreen.height;
-                } else {
-                    this.popupScreen.y = (int)y;
-                }
-
-                this.popupScreen.openPop();
-            }
-        }
-
-        public void drawOutline(GuiGraphics guiGraphics) {
-            PoseStack poseStack = guiGraphics.pose();
-
-            float screenX = this.getX() - 1;
-            float screenXEnd = (this.getX() + this.width) + 1;
-            float screenY = this.getY() - 1;
-            float screenYEnd = (this.getY() + this.height) + 1;
-
-            RenderSystem.disableCull();
-            RenderSystem.lineWidth(2.0F);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-
-            RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
-            BufferBuilder bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-
-            bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-            bufferbuilder.addVertex(poseStack.last().pose(), screenXEnd, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-
-            bufferbuilder.addVertex(poseStack.last().pose(), screenXEnd, screenY, 0).setColor(69, 166, 244, 255).setNormal(0.0F, -1.0F, 0.0F);
-            bufferbuilder.addVertex(poseStack.last().pose(), screenXEnd, screenYEnd, 0).setColor(69, 166, 244, 255).setNormal(0.0F, -1.0F, 0.0F);
-
-            bufferbuilder.addVertex(poseStack.last().pose(), screenXEnd, screenYEnd, 0).setColor(69, 166, 244, 255).setNormal(-1.0F, 0.0F, 0.0F);
-            bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenYEnd, 0).setColor(69, 166, 244, 255).setNormal(-1.0F, 0.0F, 0.0F);
-
-            bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenYEnd, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-            bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-
-            if (this.horizontalBasis.getValue() == HorizontalBasis.CENTER) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX + (screenXEnd - screenX) / 2.0F, screenY + (screenYEnd - screenY) / 2.0F, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), this.parentScreen.width / 2, screenY + (screenYEnd - screenY) / 2.0F, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-            } else if (this.horizontalBasis.getValue() == HorizontalBasis.LEFT) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), 0, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-            } else if (this.horizontalBasis.getValue() == HorizontalBasis.RIGHT) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), this.parentScreen.width, screenY, 0).setColor(69, 166, 244, 255).setNormal(1.0F, 0.0F, 0.0F);
-            }
-
-            if (this.verticalBasis.getValue() == VerticalBasis.CENTER) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX + (screenXEnd - screenX) / 2.0F, screenY + (screenYEnd - screenY) / 2.0F, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX + (screenXEnd - screenX) / 2.0F, this.parentScreen.height / 2, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-            } else if (this.verticalBasis.getValue() == VerticalBasis.TOP) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, 0, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-            } else if (this.verticalBasis.getValue() == VerticalBasis.BOTTOM) {
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, screenY, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-                bufferbuilder.addVertex(poseStack.last().pose(), screenX, this.parentScreen.height, 0).setColor(69, 166, 244, 255).setNormal(0.0F, 1.0F, 0.0F);
-            }
-            BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int x, int y, float partialTicks) {
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderColor(this.r, this.g, this.b, this.alpha);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
-
-            guiGraphics.blit(texture, getX(), getY(), this.width, this.height, this.texU, this.texV, this.texW, this.texH, this.resolutionDivW, this.resolutionDivH);
-
-            if (this.isHoveredOrFocused() || this.popupScreen.isOpen()) {
-                this.drawOutline(guiGraphics);
-            }
-
-            if (this.popupScreen.isOpen()) {
-                this.popupScreen.render(guiGraphics, x, y, partialTicks);
-            }
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
         }
     }
 
-    public static class PassiveUIComponent extends HUDComponent {
-        public final OptionHandler<AlignDirection> alignDirection;
-        protected final ResourceLocation texture2;
+    private static final class PassiveUIComponent extends HUDComponent {
+        private final OptionHandler<AlignDirection> alignment;
+        private final Identifier first;
+        private final Identifier second;
 
-        public PassiveUIComponent(int x, int y, OptionHandler<Integer> xCoord, OptionHandler<Integer> yCoord, OptionHandler<HorizontalBasis> horizontalBasis, OptionHandler<VerticalBasis> verticalBasis, OptionHandler<AlignDirection> alignDirection
-            , int width, int height, int texU, int texV, int texW, int texH, int resolutionDivW, int resolutionDivH, int r, int g, int b, HUDLocationsScreen parentScreen, ResourceLocation texture, ResourceLocation texture2) {
-            super(x, y, xCoord, yCoord, horizontalBasis, verticalBasis, width, height, texU, texV, texW, texH, resolutionDivW, resolutionDivH, r, g, b, parentScreen, texture);
-
-            this.popupScreen = new PassivesUIComponentPop(30, 44, this);
-            this.alignDirection = alignDirection;
-            this.texture2 = texture2;
+        PassiveUIComponent(int x, int y, OptionHandler<Integer> xCoord, OptionHandler<Integer> yCoord,
+                           OptionHandler<HorizontalBasis> horizontal, OptionHandler<VerticalBasis> vertical,
+                           OptionHandler<AlignDirection> alignment, int width, int height, int texU, int texV,
+                           int regionWidth, int regionHeight, int textureWidth, int textureHeight,
+                           int red, int green, int blue, HUDLocationsScreen screen, Identifier first, Identifier second) {
+            super(x, y, xCoord, yCoord, horizontal, vertical, width, height, texU, texV, regionWidth,
+                regionHeight, textureWidth, textureHeight, red, green, blue, screen, first);
+            this.alignment = alignment;
+            this.first = first;
+            this.second = second;
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int x, int y, float partialTicks) {
-            Vec2i startPos = this.alignDirection.getValue().startCoordGetter.get(getX(), getY(), this.width, this.height, 2, this.horizontalBasis.getValue(), this.verticalBasis.getValue());
+        protected OptionHandler<AlignDirection> alignment() {
+            return this.alignment;
+        }
 
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderColor(this.r, this.g, this.b, this.alpha);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
-
-            guiGraphics.blit(this.texture, startPos.x, startPos.y, this.width, this.height, this.texU, this.texV, this.texW, this.texH, this.resolutionDivW, this.resolutionDivH);
-
-            if (this.isHoveredOrFocused() || this.popupScreen.isOpen()) {
-                this.drawOutline(guiGraphics);
-            }
-
-            if (this.popupScreen.isOpen()) {
-                this.popupScreen.render(guiGraphics, x, y, partialTicks);
-            }
-
-            Vec2i nextPos = this.alignDirection.getValue().nextPositionGetter.getNext(this.horizontalBasis.getValue(), this.verticalBasis.getValue(), startPos, this.width, this.height);
-
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderColor(this.r, this.g, this.b, this.alpha);
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableDepthTest();
-            guiGraphics.blit(texture2, nextPos.x, nextPos.y, this.width, this.height, this.texU, this.texV, this.texW, this.texH, this.resolutionDivW, this.resolutionDivH);
+        @Override
+        protected void drawPreview(GuiGraphicsExtractor graphics) {
+            AlignDirection direction = this.alignment.getValue();
+            HorizontalBasis horizontal = this.horizontal.getValue();
+            VerticalBasis vertical = this.vertical.getValue();
+            Vec2i start = direction.startCoordGetter.get(this.getX(), this.getY(), this.width, this.height, 2, horizontal, vertical);
+            Vec2i next = direction.nextPositionGetter.getNext(horizontal, vertical, start, this.width, this.height);
+            this.drawTexture(graphics, this.first, start.x, start.y);
+            this.drawTexture(graphics, this.second, next.x, next.y);
         }
     }
 
-    public static class UIComponentPop<T extends HUDComponent> extends Screen implements ContainerEventHandler {
-        protected final T parentWidget;
-        protected int width;
-        protected int height;
-        public int x;
-        public int y;
-        private boolean enable;
+    private static final class AnchorPopup {
+        private static final int WIDTH = 48;
+        private final HUDComponent owner;
+        private final List<Button> choices = new ArrayList<>();
+        private final int x;
+        private final int y;
+        private final int height;
 
-        public UIComponentPop(int width, int height, T parentWidget) {
-            super(Component.literal(""));
+        AnchorPopup(HUDComponent owner, int x, int y, OptionHandler<AlignDirection> alignment) {
+            this.owner = owner;
+            this.height = alignment == null ? 48 : 64;
+            this.x = Math.clamp(x, 1, Math.max(1, owner.screen.width - WIDTH - 1));
+            this.y = Math.clamp(y, 1, Math.max(1, owner.screen.height - this.height - 1));
 
-            this.width = width;
-            this.height = height;
-            this.parentWidget = parentWidget;
+            this.add("↑", 16, 2, 16, () -> owner.setAnchor(owner.horizontal.getValue(), VerticalBasis.TOP));
+            this.add("←", 2, 16, 14, () -> owner.setAnchor(HorizontalBasis.LEFT, owner.vertical.getValue()));
+            this.add("•", 16, 16, 16, () -> owner.setAnchor(HorizontalBasis.CENTER, VerticalBasis.CENTER));
+            this.add("→", 32, 16, 14, () -> owner.setAnchor(HorizontalBasis.RIGHT, owner.vertical.getValue()));
+            this.add("↓", 16, 30, 16, () -> owner.setAnchor(owner.horizontal.getValue(), VerticalBasis.BOTTOM));
 
-            this.init();
-        }
-
-        @Override
-        public void init() {
-            this.clearWidgets();
-
-            this.addRenderableWidget(createButton(this.x + 10, this.y - 2, 11, 8, (button) -> {
-                this.parentWidget.verticalBasis.setValue(VerticalBasis.TOP);
-                this.parentWidget.yCoord.setValue(VerticalBasis.TOP.saveCoordGetter.apply(this.parentWidget.parentScreen.height, this.y));
-            }));
-
-            this.addRenderableWidget(createButton(this.x - 2, this.y + 11, 11, 7, (button) -> {
-                this.parentWidget.horizontalBasis.setValue(HorizontalBasis.LEFT);
-                this.parentWidget.xCoord.setValue(HorizontalBasis.LEFT.saveCoordGetter.apply(this.parentWidget.parentScreen.width, this.x));
-            }));
-
-            this.addRenderableWidget(createButton(this.x + 22, this.y + 11, 11, 7, (button) -> {
-                this.parentWidget.horizontalBasis.setValue(HorizontalBasis.RIGHT);
-                this.parentWidget.xCoord.setValue(HorizontalBasis.RIGHT.saveCoordGetter.apply(this.parentWidget.parentScreen.width, this.x));
-            }));
-
-            this.addRenderableWidget(createButton(this.x + 10, this.y + 24, 11, 8, (button) -> {
-                this.parentWidget.verticalBasis.setValue(VerticalBasis.BOTTOM);
-                this.parentWidget.yCoord.setValue(VerticalBasis.BOTTOM.saveCoordGetter.apply(this.parentWidget.parentScreen.height, this.y));
-            }));
-
-            this.addRenderableWidget(createButton(this.x + 10, this.y + 11, 11, 7, (button) -> {
-                this.parentWidget.verticalBasis.setValue(VerticalBasis.CENTER);
-                this.parentWidget.horizontalBasis.setValue(HorizontalBasis.CENTER);
-                this.parentWidget.xCoord.setValue(HorizontalBasis.CENTER.saveCoordGetter.apply(this.parentWidget.parentScreen.width, this.x));
-                this.parentWidget.yCoord.setValue(VerticalBasis.CENTER.saveCoordGetter.apply(this.parentWidget.parentScreen.height, this.y));
-            }));
-        }
-
-        public static Button createButton(int x, int y, int width, int height, Button.OnPress onpress) {
-            return Button.builder(Component.literal(""), onpress).bounds(x, y, width, height).build();
-        }
-
-        public void openPop() {
-            this.enable = true;
-            this.init();
-        }
-
-        public void closePop() {
-            this.enable = false;
-        }
-
-        protected boolean isHoverd(double x, double y) {
-            return this.enable && x >= this.x && y >= this.y && x < (this.x + this.width) && y < (this.y + this.height);
-        }
-
-        public boolean isOpen() {
-            return this.enable;
-        }
-
-        @Override
-        public boolean mouseClicked(double x, double y, int pressType) {
-            if (this.enable) {
-                boolean clicked = false;
-
-                for (GuiEventListener listener : this.children()) {
-                    clicked |= listener.mouseClicked(x, y, pressType);
-                }
-
-                return clicked;
-            } else {
-                return false;
+            if (alignment != null) {
+                this.add(alignment.getValue() == AlignDirection.HORIZONTAL ? "↔" : "↕", 2, 47, 44, () -> alignment.setValue(
+                    alignment.getValue() == AlignDirection.HORIZONTAL ? AlignDirection.VERTICAL : AlignDirection.HORIZONTAL));
             }
         }
 
-        @Override
-        public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-            if (this.enable) {
-                boolean popupOut = mouseX < this.x - 3 || mouseY < this.y - 3 || mouseX >= this.x + this.width + 3 || mouseY >= this.y + this.height + 3;
-                boolean parentOut = mouseX < this.parentWidget.getX() - 3 || mouseY < this.parentWidget.getY() - 3
-                    || mouseX >= this.parentWidget.getX() + this.parentWidget.getWidth() + 3 || mouseY >= this.parentWidget.getY() + this.parentWidget.getHeight() + 3;
-
-                if (popupOut && parentOut) {
-                    this.enable = false;
-                }
-
-                PoseStack poseStack = guiGraphics.pose();
-                poseStack.pushPose();
-                poseStack.translate(0, 0, 200); // zlevel
-                this.renderPopup(guiGraphics, this.x, this.y, this.width, this.height);
-
-                for(Renderable renderable : this.renderables) {
-                    renderable.render(guiGraphics, mouseX, mouseY, partialTicks);
-                }
-
-                poseStack.popPose();
-            }
+        private void add(String label, int x, int y, int width, Runnable action) {
+            this.choices.add(Button.builder(Component.literal(label), button -> {
+                action.run();
+                this.owner.screen.popup = null;
+            }).bounds(this.x + x, this.y + y, width, 14).build());
         }
 
-        protected void renderPopup(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            int i = width;
-            int j = height;
-            int j2 = x;
-            int k2 = y;
-
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-            int backgroundStart = 0xf0100010;
-            int backgroundEnd = 0xf0100010;
-            int boarderStart = 0x505000FF;
-            int boarderEnd = 0x5028007F;
-            guiGraphics.fillGradient(j2 - 3, k2 - 4, j2 + i + 3, k2 - 3, 0, backgroundStart, backgroundStart);
-            guiGraphics.fillGradient(j2 - 3, k2 + j + 3, j2 + i + 3, k2 + j + 4, 0, backgroundEnd, backgroundEnd);
-            guiGraphics.fillGradient(j2 - 3, k2 - 3, j2 + i + 3, k2 + j + 3, 0, backgroundStart, backgroundEnd);
-            guiGraphics.fillGradient(j2 - 4, k2 - 3, j2 - 3, k2 + j + 3, 0, backgroundStart, backgroundEnd);
-            guiGraphics.fillGradient(j2 + i + 3, k2 - 3, j2 + i + 4, k2 + j + 3, 0, backgroundStart, backgroundEnd);
-            guiGraphics.fillGradient(j2 - 3, k2 - 3 + 1, j2 - 3 + 1, k2 + j + 3 - 1, 0, boarderStart, boarderEnd);
-            guiGraphics.fillGradient(j2 + i + 2, k2 - 3 + 1, j2 + i + 3, k2 + j + 3 - 1, 0, boarderStart, boarderEnd);
-            guiGraphics.fillGradient(j2 - 3, k2 - 3, j2 + i + 3, k2 - 3 + 1, 0, boarderStart, boarderStart);
-            guiGraphics.fillGradient(j2 - 3, k2 + j + 2, j2 + i + 3, k2 + j + 3, 0, boarderEnd, boarderEnd);
-        }
-    }
-
-    public static class PassivesUIComponentPop extends UIComponentPop<PassiveUIComponent> {
-        public PassivesUIComponentPop(int width, int height, PassiveUIComponent parentWidget) {
-            super(width, height, parentWidget);
-        }
-
-        @Override
-        protected void renderPopup(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            super.renderPopup(guiGraphics, x, y + 14, width, height - 14);
-        }
-
-        @Override
-        public void init() {
-            super.init();
-
-            for (GuiEventListener gui : this.children()) {
-                if (gui instanceof AbstractWidget widget) {
-                    widget.setY(widget.getY() + 14);
+        boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            for (Button button : this.choices) {
+                if (button.mouseClicked(event, doubleClick)) {
+                    return true;
                 }
             }
-
-            this.addRenderableWidget(new PassivesUIComponentPop.AlignButton(this.x - 3, this.y, 12, 10, this.parentWidget.horizontalBasis, this.parentWidget.verticalBasis, this.parentWidget.alignDirection, (button) -> {
-                AlignDirection newAlignDirection = AlignDirection.values()[(this.parentWidget.alignDirection.getValue().ordinal() + 1) % AlignDirection.values().length];
-                this.parentWidget.alignDirection.setValue(newAlignDirection);
-            }));
+            return false;
         }
 
-        public static class AlignButton extends Button {
-            private static final ResourceLocation BATTLE_ICONS = EpicFight.identifier("textures/gui/battle_icons.png");
-            private final OptionHandler<HorizontalBasis> horBasis;
-            private final OptionHandler<VerticalBasis> verBasis;
-            private final OptionHandler<AlignDirection> alignDirection;
-
-            public AlignButton(int x, int y, int width, int height, OptionHandler<HorizontalBasis> horBasis, OptionHandler<VerticalBasis> verBasis, OptionHandler<AlignDirection> alignDirection, OnPress onpress) {
-                super(x, y, width, height, Component.literal(""), onpress, Button.DEFAULT_NARRATION);
-
-                this.horBasis = horBasis;
-                this.verBasis = verBasis;
-                this.alignDirection = alignDirection;
-            }
-
-            @Override
-            protected void renderWidget(GuiGraphics guiGraphics, int x, int y, float partialTicks) {
-                RenderSystem.setShader(GameRenderer::getPositionTexShader);
-                RenderSystem.setShaderTexture(0, BATTLE_ICONS);
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, this.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.enableDepthTest();
-
-                Vec2[] texCoords = new Vec2[4];
-
-                float startX;
-                float startY;
-                float width;
-                float height;
-
-                if (this.isHovered) {
-                    startX = 132 / 255.0F;
-                    startY = 0;
-                    width = 36 / 255.0F;
-                    height = 36 / 255.0F;
-
-                    //GuiComponent.blit(poseStack, this.x, this.y, this.width, this.height, 132, 0, 36, 36, 255, 255);
-                } else {
-                    startX = 97 / 255.0F;
-                    startY = 2 / 255.0F;
-                    width = 31 / 255.0F;
-                    height = 31 / 255.0F;
-
-                    //GuiComponent.blit(poseStack, this.x, this.y, this.width, this.height, 97, 2, 31, 31, 255, 255);
-                }
-
-                Vec2 uv0 = new Vec2(startX, startY);
-                Vec2 uv1 = new Vec2(startX + width, startY);
-                Vec2 uv2 = new Vec2(startX + width, startY + height);
-                Vec2 uv3 = new Vec2(startX, startY + height);
-
-                texCoords[0] = uv0;
-                texCoords[1] = uv1;
-                texCoords[2] = uv2;
-                texCoords[3] = uv3;
-
-                if (this.alignDirection.getValue() == AlignDirection.HORIZONTAL) {
-                    if (this.horBasis.getValue() == HorizontalBasis.LEFT) {
-                        texCoords[0] = uv1;
-                        texCoords[1] = uv2;
-                        texCoords[2] = uv3;
-                        texCoords[3] = uv0;
-                    } else {
-                        texCoords[0] = uv3;
-                        texCoords[1] = uv0;
-                        texCoords[2] = uv1;
-                        texCoords[3] = uv2;
-                    }
-                } else {
-                    if (this.verBasis.getValue() == VerticalBasis.BOTTOM) {
-                        texCoords[0] = uv2;
-                        texCoords[1] = uv3;
-                        texCoords[2] = uv0;
-                        texCoords[3] = uv1;
-                    }
-                }
-
-                this.blitRotate(guiGraphics, texCoords);
-            }
-
-            public void blitRotate(GuiGraphics guiGraphics, Vec2[] texCoords) {
-                PoseStack poseStack = guiGraphics.pose();
-                RenderSystem.setShader(GameRenderer::getPositionTexShader);
-                BufferBuilder bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-
-                bufferbuilder
-                    .addVertex(poseStack.last().pose(), this.getX(), this.getY(), this.getBlitOffset())
-                    .setUv(texCoords[0].x, texCoords[0].y);
-                bufferbuilder
-                    .addVertex(poseStack.last().pose(), this.getX() + this.width, this.getY(), this.getBlitOffset())
-                    .setUv(texCoords[1].x, texCoords[1].y);
-                bufferbuilder
-                    .addVertex(poseStack.last().pose(), this.getX() + this.width, this.getY() + this.height, this.getBlitOffset())
-                    .setUv(texCoords[2].x, texCoords[2].y);
-                bufferbuilder
-                    .addVertex(poseStack.last().pose(), this.getX(), this.getY() + this.height, this.getBlitOffset())
-                    .setUv(texCoords[3].x, texCoords[3].y);
-
-                BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
-            }
-
-            public int getBlitOffset() {
-                return 0;
+        void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            graphics.fill(this.x, this.y, this.x + WIDTH, this.y + this.height, 0xF0100010);
+            graphics.outline(this.x, this.y, WIDTH, this.height, 0xFF45A6F4);
+            for (Button button : this.choices) {
+                button.extractRenderState(graphics);
             }
         }
     }

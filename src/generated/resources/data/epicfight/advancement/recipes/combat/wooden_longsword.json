@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "epicfight:wooden_longsword"
+        "recipes": "epicfight:wooden_longsword"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

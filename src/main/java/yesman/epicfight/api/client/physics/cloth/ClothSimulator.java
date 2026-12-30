@@ -29,8 +29,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import yesman.epicfight.client.renderer.EpicFightRenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -58,9 +61,9 @@ import yesman.epicfight.main.EpicFightSharedConstants;
  * 
  * https://www.youtube.com/@TenMinutePhysics
  **/
-public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObjectBuilder, SoftBodyTranslatable, ClothSimulatable, ClothSimulator.ClothObject> {
-    public static final ResourceLocation PLAYER_CLOAK = EpicFight.identifier("ingame_cloak");
-    public static final ResourceLocation MODELPREVIEWER_CLOAK = EpicFight.identifier("previewer_cloak");
+public class ClothSimulator extends AbstractSimulator<Identifier, ClothObjectBuilder, SoftBodyTranslatable, ClothSimulatable, ClothSimulator.ClothObject> {
+    public static final Identifier PLAYER_CLOAK = EpicFight.identifier("ingame_cloak");
+    public static final Identifier MODELPREVIEWER_CLOAK = EpicFight.identifier("previewer_cloak");
 	private static final float SPATIAL_HASH_SPACING = 0.05F;
 	
 	public static class ClothObjectBuilder extends SimulationObject.SimulationObjectBuilder {
@@ -184,11 +187,11 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 				this.normalOffsetParticles.put(entry.getKey(), entry.getValue().copy());
 			}
 			
-			for (Map.Entry<Integer, ClothPart.OffsetParticle> entry : copyTarget.normalOffsetParticles.entrySet()) {
-				this.normalOffsetParticles.put(entry.getKey(), entry.getValue().copy());
-			}
-			
-			this.particleNormals = ImmutableList.copyOf(copyTarget.particleNormals);
+			this.particleNormals = copyTarget.particleNormals.stream().map(normals -> {
+				Map<Integer, Vec3f> snapshot = new HashMap<>(normals.size());
+				normals.forEach((id, normal) -> snapshot.put(id, new Vec3f(normal.x, normal.y, normal.z)));
+				return snapshot;
+			}).toList();
 			this.parentJoint = copyTarget.parentJoint;
 		}
 		
@@ -234,7 +237,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 					}
 				}
 				
-				float deltaFrameTime = Minecraft.getInstance().getTimer().getGameTimeDeltaTicks();
+				float deltaFrameTime = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaTicks();
 				float subStebInvert = 1.0F / SUB_STEPS;
 				float subSteppingDeltaTime = deltaFrameTime * subStebInvert;
 				float gravity = simulatableObj.getGravity() * subSteppingDeltaTime * EpicFightSharedConstants.A_TICK;
@@ -288,7 +291,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 					float substepPartialTick = partialTick - deltaFrameTime + subSteppingDeltaTime * (i + 1);
 					
 					if (this.clothColliders != null) {
-						simulatableObj.getArmature().setPose(simulatableObj.getSimulatableAnimator().getPose(Mth.clamp(substepPartialTick, 0.0F, 1.0F)));
+						simulatableObj.getArmature().setPose(simulatableObj.getSimulatableAnimator().getPose(Math.clamp(substepPartialTick, 0.0F, 1.0F)));
 						OpenMatrix4f colliderTransform = colliderTransformGetter.apply(substepPartialTick);
 						
 						for (Pair<Function<ClothSimulatable, OpenMatrix4f>, ClothSimulator.ClothOBBCollider> entry : this.clothColliders) {
@@ -385,13 +388,8 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 		
 		@Override
 		public void draw(PoseStack poseStack, VertexConsumer bufferBuilder, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay) {
-			if (DRAW_OUTLINES) {
-				this.drawOutline(poseStack, Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.lines()), Mesh.DrawingFunction.POSITION_COLOR_NORMAL, r, g, b, a);
-				//part.drawNormals(poseStack, Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.lines()), Mesh.DrawingFunction.POSITION_COLOR_NORMAL, r, g, b, a);
-			} else {
-				this.drawParts(poseStack, bufferBuilder, drawingFunction, packedLight, r, g, b, a, overlay);
-			}
-			
+			this.drawParts(poseStack, bufferBuilder, drawingFunction, packedLight, r, g, b, a, overlay);
+
 			if (this.provider instanceof CompositeMesh compositeMesh) {
 				poseStack.popPose();
 				compositeMesh.getStaticMesh().draw(poseStack, bufferBuilder, drawingFunction, packedLight, 1.0F, 1.0F, 1.0F, 1.0F, overlay);
@@ -403,19 +401,47 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 		
 		@Override
 		public void drawPosed(PoseStack poseStack, VertexConsumer bufferBuilder, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a, int overlay, Armature armature, OpenMatrix4f[] poses) {
-			if (DRAW_OUTLINES) {
-				this.drawOutline(poseStack, Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.lines()), Mesh.DrawingFunction.POSITION_COLOR_NORMAL, r, g, b, a);
-				//part.drawNormals(poseStack, Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.lines()), Mesh.DrawingFunction.POSITION_COLOR_NORMAL, r, g, b, a);
-			} else {
-				this.drawParts(poseStack, bufferBuilder, drawingFunction, packedLight, r, g, b, a, overlay);
-			}
-			
-			if (DRAW_MESH_COLLIDERS && this.clothColliders != null) {
-				for (Pair<Function<ClothSimulatable, OpenMatrix4f>, ClothSimulator.ClothOBBCollider> entry : this.clothColliders) {
-					entry.getSecond().draw(poseStack, Minecraft.getInstance().renderBuffers().bufferSource(), 0xFFFFFFFF);
-				}
-			}
-			
+            this.drawPosed(poseStack, bufferBuilder, drawingFunction, packedLight, r, g, b, a, overlay,
+                armature, poses, true);
+        }
+
+        public void submitPosed(PoseStack pose, PoseStack.Pose modelPose, OrderedSubmitNodeCollector collector,
+                                RenderType layer, int light, float r, float g, float b, float a, int overlay,
+                                Armature armature, OpenMatrix4f[] jointPoses) {
+            ClothObject snapshot = this.captureMyself();
+            PoseStack.Pose base = modelPose.copy();
+            boolean showOutline = DRAW_OUTLINES;
+            if (!showOutline || this.provider instanceof CompositeMesh) {
+                collector.submitCustomGeometry(pose, EpicFightRenderTypes.getTriangulated(layer), (frame, output) -> {
+                    PoseStack local = new PoseStack();
+                    local.last().set(base);
+                    local.pushPose();
+                    local.last().set(frame);
+                    snapshot.drawPosed(local, output, Mesh.DrawingFunction.NEW_ENTITY, light, r, g, b, a, overlay,
+                        armature, jointPoses, !showOutline);
+                });
+            }
+            if (showOutline) {
+                collector.submitCustomGeometry(pose, RenderTypes.lines(), (frame, output) -> {
+                    PoseStack local = new PoseStack();
+                    local.last().set(frame);
+                    snapshot.drawOutline(local, output, (buffer, x, y, z, nx, ny, nz, lightUnused, red, green, blue, alpha,
+                            u, v, overlayUnused) -> buffer.addVertex(x, y, z).setColor(red, green, blue, alpha)
+                                .setNormal(nx, ny, nz).setLineWidth(1.5F), r, g, b, a);
+                });
+            }
+            if (DRAW_MESH_COLLIDERS && this.clothColliders != null) {
+                for (var entry : this.clothColliders) {
+                    entry.getSecond().submitWorldOutline(pose, collector, 0xFFFFFFFF);
+                }
+            }
+        }
+
+        private void drawPosed(PoseStack poseStack, VertexConsumer bufferBuilder, Mesh.DrawingFunction drawingFunction,
+                               int packedLight, float r, float g, float b, float a, int overlay,
+                               Armature armature, OpenMatrix4f[] poses, boolean drawSurface) {
+            if (drawSurface) this.drawParts(poseStack, bufferBuilder, drawingFunction, packedLight, r, g, b, a, overlay);
+
 			// Remove entity inverted world translation while keeping the scale
 			poseStack.last().pose().getScale(SCALER);
 			float scaleX = SCALER.x;
@@ -520,7 +546,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 					Vec3f pos3 = this.getParticlePosition(v3.position);
 					
 					POSITION.set(pos1.x, pos1.y, pos1.z);
-					NORMAL.set(pos2.x - pos1.x, pos2.x - pos1.x, pos2.x - pos1.x);
+					NORMAL.set(pos2.x - pos1.x, pos2.y - pos1.y, pos2.z - pos1.z);
 					POSITION.mul(matrix4f);
 					NORMAL.mul(matrix3f);
 					drawingFunction.draw(builder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x(), NORMAL.y(), NORMAL.z(), -1, r, g, b, a, 0, 0, 0);
@@ -529,7 +555,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 					drawingFunction.draw(builder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x(), NORMAL.y(), NORMAL.z(), -1, r, g, b, a, 0, 0, 0);
 					
 					POSITION.set(pos2.x, pos2.y, pos2.z);
-					NORMAL.set(pos3.x - pos2.x, pos3.x - pos2.x, pos3.x - pos2.x);
+					NORMAL.set(pos3.x - pos2.x, pos3.y - pos2.y, pos3.z - pos2.z);
 					POSITION.mul(matrix4f);
 					NORMAL.mul(matrix3f);
 					drawingFunction.draw(builder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x(), NORMAL.y(), NORMAL.z(), -1, r, g, b, a, 0, 0, 0);
@@ -538,7 +564,7 @@ public class ClothSimulator extends AbstractSimulator<ResourceLocation, ClothObj
 					drawingFunction.draw(builder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x(), NORMAL.y(), NORMAL.z(), -1, r, g, b, a, 0, 0, 0);
 					
 					POSITION.set(pos3.x, pos3.y, pos3.z);
-					NORMAL.set(pos1.x - pos3.x, pos1.x - pos3.x, pos1.x - pos3.x);
+					NORMAL.set(pos1.x - pos3.x, pos1.y - pos3.y, pos1.z - pos3.z);
 					POSITION.mul(matrix4f);
 					NORMAL.mul(matrix3f);
 					drawingFunction.draw(builder, POSITION.x, POSITION.y, POSITION.z, NORMAL.x(), NORMAL.y(), NORMAL.z(), -1, r, g, b, a, 0, 0, 0);

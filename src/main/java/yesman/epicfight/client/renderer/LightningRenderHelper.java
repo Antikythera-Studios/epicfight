@@ -35,12 +35,12 @@ public class LightningRenderHelper {
 		Random random = new Random(123);
 		
 		for (int i = 0; (float)i < density; ++i) {
-			poseStack.mulPose(QuaternionUtils.XP.rotationDegrees(random.nextFloat() * 360.0F));
-			poseStack.mulPose(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
-			poseStack.mulPose(QuaternionUtils.ZP.rotationDegrees(random.nextFloat() * 360.0F));
-			poseStack.mulPose(QuaternionUtils.XP.rotationDegrees(random.nextFloat() * 360.0F));
-			poseStack.mulPose(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
-			poseStack.mulPose(QuaternionUtils.ZP.rotationDegrees(random.nextFloat() * 360.0F + progression * 90.0F));
+			poseStack.rotate(QuaternionUtils.XP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(QuaternionUtils.ZP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(QuaternionUtils.XP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(QuaternionUtils.ZP.rotationDegrees(random.nextFloat() * 360.0F + progression * 90.0F));
 			float height = (random.nextFloat() * 20.0F + 5.0F + repeater * 10.0F) * size;
 			float width = (random.nextFloat() * 2.0F + 1.0F + repeater * 2.0F) * size;
 			float randomf = random.nextFloat();
@@ -71,8 +71,8 @@ public class LightningRenderHelper {
 			randomAxis.normalize();
 			float randomDegree = -120.0F + random.nextFloat() * 240.0F;
 			Quaternionf randomRotation = QuaternionUtils.rotationDegrees(randomAxis, randomDegree);
-			poseStack.mulPose(randomRotation);
-			poseStack.mulPose(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
+			poseStack.rotate(randomRotation);
+			poseStack.rotate(QuaternionUtils.YP.rotationDegrees(random.nextFloat() * 360.0F));
 
 			float height = 14.0F * linearDelta * size;
 			float width = (0.3F + random.nextFloat()) * size;

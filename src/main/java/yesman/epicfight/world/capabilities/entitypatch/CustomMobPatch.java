@@ -52,10 +52,10 @@ public class CustomMobPatch<T extends PathfinderMob> extends MobPatch<T> {
 	}
 	
 	public void initAttributes() {
-		this.setBaseValueIfPresent(EpicFightAttributes.MAX_STRIKES);
-		this.setBaseValueIfPresent(EpicFightAttributes.ARMOR_NEGATION);
-		this.setBaseValueIfPresent(EpicFightAttributes.IMPACT);
-		this.setBaseValueIfPresent(EpicFightAttributes.STUN_ARMOR);
+		this.setBaseValueIfPresent(EpicFightAttributes.MAX_STRIKES.asHolder());
+		this.setBaseValueIfPresent(EpicFightAttributes.ARMOR_NEGATION.asHolder());
+		this.setBaseValueIfPresent(EpicFightAttributes.IMPACT.asHolder());
+		this.setBaseValueIfPresent(EpicFightAttributes.STUN_ARMOR.asHolder());
 
 		if (this.provider.getAttributeValues().containsKey(Attributes.ATTACK_DAMAGE)) {
 			AttributeInstance attackDamage = this.original.getAttribute(Attributes.ATTACK_DAMAGE);

@@ -13,14 +13,15 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.platform.neoforged.event.EventHooks;
@@ -95,15 +96,15 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 	protected void registerExpandedEntityDataAccessors(final ExpandedSyncedData expandedSynchedData) {
 		super.registerExpandedEntityDataAccessors(expandedSynchedData);
 		
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_ARMOR_ACTIVATED);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_GHOST_MODE);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_TRANSPARENCY);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_LEFT_TARGET_LOCATION);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_CENTER_TARGET_LOCATION);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_RIGHT_TARGET_LOCATION);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_LEFT_TARGET_ENTITY_ID);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_CENTER_TARGET_ENTITY_ID);
-		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_RIGHT_TARGET_ENTITY_ID);
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_ARMOR_ACTIVATED.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_GHOST_MODE.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_TRANSPARENCY.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_LEFT_TARGET_LOCATION.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_CENTER_TARGET_LOCATION.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_RIGHT_TARGET_LOCATION.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_LEFT_TARGET_ENTITY_ID.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_CENTER_TARGET_ENTITY_ID.asHolder());
+		expandedSynchedData.register(EpicFightExpandedEntityDataAccessors.WITHER_HEAD_RIGHT_TARGET_ENTITY_ID.asHolder());
 	}
 	
 	@Override
@@ -134,7 +135,7 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.WITHER, EpicFightAttributes.IMPACT, 3.0D);
+		event.add(EntityTypes.WITHER, EpicFightAttributes.IMPACT, 3.0D);
 	}
 	
 	@Override
@@ -228,7 +229,9 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 			}
 		}
 		
-		if (this.animator.getPlayerFor(null).getAnimation().equals(Animations.WITHER_CHARGE) && this.getEntityState().attacking() && this.original.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+		if (this.animator.getPlayerFor(null).getAnimation().equals(Animations.WITHER_CHARGE)
+			&& this.getEntityState().attacking() && this.original.level() instanceof ServerLevel level
+			&& level.getGameRules().get(GameRules.MOB_GRIEFING)) {
 			int x = Mth.floor(this.original.getX());
 			int y = Mth.floor(this.original.getY());
 			int z = Mth.floor(this.original.getZ());
@@ -325,7 +328,8 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 	public void onDeath(DamageSource damageSource) {
 		super.onDeath(damageSource);
 		
-		if (!this.isLogicalClient() && this.original.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT) && EpicFightGameRules.EPIC_DROP.getRuleValue(this.original.level())) {
+		        if (this.original.level() instanceof ServerLevel server && server.getGameRules().get(GameRules.MOB_DROPS)
+                && EpicFightGameRules.EPIC_DROP.getRuleValue(server)) {
 			Vec3 startMovement = this.original.getLookAngle().scale(0.4D).add(0.0D, 0.63D, 0.0D);
 			ItemEntity itemEntity = new DroppedNetherStar(this.original.level(), this.original.position().add(0.0D, this.original.getBbHeight() * 0.5D, 0.0D), startMovement);
 			this.original.level().addFreshEntity(itemEntity);
@@ -478,7 +482,7 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 			List<LivingEntity> nearbyEnemies = this.getNearbyTargets();
 			this.ghostSummonCount = 0;
 			this.summonInverval = 25;
-			this.maxGhostSpawn = Mth.clamp(nearbyEnemies.size() / 2, 2, 4);
+			this.maxGhostSpawn = Math.clamp(nearbyEnemies.size() / 2, 2, 4);
 		}
 		
 		@Override
@@ -527,7 +531,12 @@ public class WitherPatch extends MobPatch<WitherBoss> implements BossPatch<Withe
 		}
 		
 		public List<LivingEntity> getNearbyTargets() {
-			return WitherPatch.this.original.level().getNearbyEntities(LivingEntity.class, WTIHER_GHOST_TARGETING_CONDITIONS, WitherPatch.this.original, WitherPatch.this.original.getBoundingBox().inflate(20.0D, 5.0D, 20.0D));
+            WitherBoss wither = WitherPatch.this.original;
+            if (wither.level() instanceof ServerLevel server) {
+                return server.getNearbyEntities(LivingEntity.class, WTIHER_GHOST_TARGETING_CONDITIONS,
+                    wither, wither.getBoundingBox().inflate(20.0D, 5.0D, 20.0D));
+            }
+            return List.of();
 		}
 	}
 	

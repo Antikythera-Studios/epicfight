@@ -2,7 +2,7 @@ package yesman.epicfight.registry.deferred;
 
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.registry.deferred_shim.DeferredRegisterShim;
 import yesman.epicfight.api.ex_cap.provider.ProviderConditional;
 import yesman.epicfight.registry.EpicFightRegistries;
@@ -27,7 +27,7 @@ public final class ProviderConditionalRegister extends DeferredRegisterShim<Prov
     public DeferredConditional registerConditional(String name, Supplier<ProviderConditional.Builder> builder) {
         ResourceKey<ProviderConditional.Builder> key = ResourceKey.create(
                 this.getRegistryKey(),
-                ResourceLocation.fromNamespaceAndPath(this.getNamespace(), name)
+                Identifier.fromNamespaceAndPath(this.getNamespace(), name)
         );
         DeferredConditional conditional = new DeferredConditional(key, builder);
         this.addEntry(conditional);

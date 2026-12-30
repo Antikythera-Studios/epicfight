@@ -2,7 +2,7 @@ package yesman.epicfight.client.gui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
@@ -36,26 +36,26 @@ public class TargetIndicator extends EntityUI {
 	}
 	
 	@Override
-	public void draw(LivingEntity entity, @Nullable LivingEntityPatch<?> entitypatch, LocalPlayerPatch playerpatch, PoseStack poseStack, MultiBufferSource buffers, float partialTicks) {
+	public void draw(LivingEntity entity, @Nullable LivingEntityPatch<?> entitypatch, LocalPlayerPatch playerpatch, PoseStack poseStack, SubmitNodeCollector buffers, float partialTicks) {
 		poseStack.pushPose();
 		
 		setupPoseStack(poseStack, entity, 0.0F, entity.getBbHeight() + 0.45F, 0.0F, true, partialTicks);
 		
 		if (entitypatch == null) {
-			drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
+			drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
 		} else {
             TickTargetIndicatorEvent event = new TickTargetIndicatorEvent(playerpatch, entitypatch);
             EpicFightClientEventHooks.HUD.TARGET_INDICATOR_TICK.postWithListener(event, playerpatch.getEventListener());
 
 			switch (event.getIndicatorType()) {
 			case NORMAL -> {
-				drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
+				drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
 			}
 			case FLASH -> {
 				if (entity.tickCount % 2 == 0) {
-					drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 132, 0, 167, 36, 256);
+					drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 132, 0, 167, 36, 256);
 				} else {
-					drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
+					drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.1F, -0.1F, 0.1F, 0.1F, 97, 2, 128, 33, 256);
 				}
 			}
 			}

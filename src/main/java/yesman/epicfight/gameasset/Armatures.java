@@ -11,9 +11,10 @@ import com.google.common.collect.Sets;
 import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.asset.JsonAssetLoader;
@@ -42,7 +43,7 @@ public class Armatures {
 		T invoke(String name, int jointNumber, Joint joint, Map<String, Joint> jointMap);
 	}
 	
-	private static final Map<ResourceLocation, ArmatureAccessor<? extends Armature>> ACCESSORS = new HashMap<> ();
+	private static final Map<Identifier, ArmatureAccessor<? extends Armature>> ACCESSORS = new HashMap<> ();
 	private static final Map<ArmatureAccessor<? extends Armature>, Armature> ARMATURES = new HashMap<> ();
 	private static final Map<EntityType<?>, AssetAccessor<? extends Armature>> ENTITY_TYPE_ARMATURE_MAPPER = new HashMap<> ();
 	
@@ -60,32 +61,32 @@ public class Armatures {
 	public static final ArmatureAccessor<WitherArmature> WITHER = ArmatureAccessor.create(EpicFight.MODID, "entity/wither", WitherArmature::new);
 	
 	public static void registerEntityTypes() {
-		registerEntityTypeArmature(EntityType.CAVE_SPIDER, SPIDER);
-		registerEntityTypeArmature(EntityType.CREEPER, CREEPER);
-		registerEntityTypeArmature(EntityType.DROWNED, BIPED);
-		registerEntityTypeArmature(EntityType.ENDERMAN, ENDERMAN);
-		registerEntityTypeArmature(EntityType.EVOKER, BIPED);
-		registerEntityTypeArmature(EntityType.HOGLIN, HOGLIN);
-		registerEntityTypeArmature(EntityType.HUSK, BIPED);
-		registerEntityTypeArmature(EntityType.IRON_GOLEM, IRON_GOLEM);
-		registerEntityTypeArmature(EntityType.PIGLIN_BRUTE, PIGLIN);
-		registerEntityTypeArmature(EntityType.PIGLIN, PIGLIN);
-		registerEntityTypeArmature(EntityType.PILLAGER, BIPED);
-		registerEntityTypeArmature(EntityType.RAVAGER, RAVAGER);
-		registerEntityTypeArmature(EntityType.SKELETON, SKELETON);
-		registerEntityTypeArmature(EntityType.SPIDER, SPIDER);
-		registerEntityTypeArmature(EntityType.STRAY, SKELETON);
-		registerEntityTypeArmature(EntityType.VEX, VEX);
-		registerEntityTypeArmature(EntityType.VINDICATOR, BIPED);
-		registerEntityTypeArmature(EntityType.WITCH, BIPED);
-		registerEntityTypeArmature(EntityType.WITHER_SKELETON, SKELETON);
-		registerEntityTypeArmature(EntityType.ZOGLIN, HOGLIN);
-		registerEntityTypeArmature(EntityType.ZOMBIE, BIPED);
-		registerEntityTypeArmature(EntityType.ZOMBIE_VILLAGER, BIPED);
-		registerEntityTypeArmature(EntityType.ZOMBIFIED_PIGLIN, PIGLIN);
-		registerEntityTypeArmature(EntityType.PLAYER, BIPED);
-		registerEntityTypeArmature(EntityType.ENDER_DRAGON, DRAGON);
-		registerEntityTypeArmature(EntityType.WITHER, WITHER);
+		registerEntityTypeArmature(EntityTypes.CAVE_SPIDER, SPIDER);
+		registerEntityTypeArmature(EntityTypes.CREEPER, CREEPER);
+		registerEntityTypeArmature(EntityTypes.DROWNED, BIPED);
+		registerEntityTypeArmature(EntityTypes.ENDERMAN, ENDERMAN);
+		registerEntityTypeArmature(EntityTypes.EVOKER, BIPED);
+		registerEntityTypeArmature(EntityTypes.HOGLIN, HOGLIN);
+		registerEntityTypeArmature(EntityTypes.HUSK, BIPED);
+		registerEntityTypeArmature(EntityTypes.IRON_GOLEM, IRON_GOLEM);
+		registerEntityTypeArmature(EntityTypes.PIGLIN_BRUTE, PIGLIN);
+		registerEntityTypeArmature(EntityTypes.PIGLIN, PIGLIN);
+		registerEntityTypeArmature(EntityTypes.PILLAGER, BIPED);
+		registerEntityTypeArmature(EntityTypes.RAVAGER, RAVAGER);
+		registerEntityTypeArmature(EntityTypes.SKELETON, SKELETON);
+		registerEntityTypeArmature(EntityTypes.SPIDER, SPIDER);
+		registerEntityTypeArmature(EntityTypes.STRAY, SKELETON);
+		registerEntityTypeArmature(EntityTypes.VEX, VEX);
+		registerEntityTypeArmature(EntityTypes.VINDICATOR, BIPED);
+		registerEntityTypeArmature(EntityTypes.WITCH, BIPED);
+		registerEntityTypeArmature(EntityTypes.WITHER_SKELETON, SKELETON);
+		registerEntityTypeArmature(EntityTypes.ZOGLIN, HOGLIN);
+		registerEntityTypeArmature(EntityTypes.ZOMBIE, BIPED);
+		registerEntityTypeArmature(EntityTypes.ZOMBIE_VILLAGER, BIPED);
+		registerEntityTypeArmature(EntityTypes.ZOMBIFIED_PIGLIN, PIGLIN);
+		registerEntityTypeArmature(EntityTypes.PLAYER, BIPED);
+		registerEntityTypeArmature(EntityTypes.ENDER_DRAGON, DRAGON);
+		registerEntityTypeArmature(EntityTypes.WITHER, WITHER);
 		registerEntityTypeArmature(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), SKELETON);
 		registerEntityTypeArmature(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WITHER);
 	}
@@ -107,13 +108,16 @@ public class Armatures {
 	
 	//For presets
 	public static void registerEntityTypeArmatureByPreset(EntityType<?> entityType, String presetName) {
-		ResourceLocation presetKey = ResourceLocation.parse(presetName);
+		Identifier presetKey = Identifier.parse(presetName);
 		if (!BuiltInRegistries.ENTITY_TYPE.containsKey(presetKey)) {
 			yesman.epicfight.EpicFight.LOGGER.warn("No armature preset entity named {} — skipping", presetKey);
 			return;
 		}
-		EntityType<?> presetEntityType = BuiltInRegistries.ENTITY_TYPE.get(presetKey);
-		ENTITY_TYPE_ARMATURE_MAPPER.put(entityType, ENTITY_TYPE_ARMATURE_MAPPER.get(presetEntityType));
+		EntityType<?> presetEntityType = BuiltInRegistries.ENTITY_TYPE.getValue(presetKey);
+		AssetAccessor<? extends Armature> armature = ENTITY_TYPE_ARMATURE_MAPPER.get(presetEntityType);
+		if (armature != null) {
+			registerEntityTypeArmature(entityType, armature);
+		}
 	}
 	
 	@SuppressWarnings("unchecked")
@@ -123,18 +127,18 @@ public class Armatures {
 	
 	@SuppressWarnings("unchecked")
 	@Nullable
-	public static <A extends Armature> AssetAccessor<A> get(ResourceLocation id) {
+	public static <A extends Armature> AssetAccessor<A> get(Identifier id) {
 		return (AssetAccessor<A>) ACCESSORS.get(id);
 	}
 	
 	@SuppressWarnings("unchecked")
-	public static <A extends Armature> AssetAccessor<A> getOrCreate(ResourceLocation id, ArmatureContructor<A> armatureConstructor) {
+	public static <A extends Armature> AssetAccessor<A> getOrCreate(Identifier id, ArmatureContructor<A> armatureConstructor) {
 		return ACCESSORS.containsKey(id) ? (AssetAccessor<A>)ACCESSORS.get(id) : ArmatureAccessor.create(id, armatureConstructor, false);
 	}
 	
 	@SuppressWarnings("unchecked")
-	public static <A extends Armature> Set<Pair<ResourceLocation, AssetAccessor<A>>> entry() {
-		Set<Pair<ResourceLocation, AssetAccessor<A>>> newset = Sets.newHashSet();
+	public static <A extends Armature> Set<Pair<Identifier, AssetAccessor<A>>> entry() {
+		Set<Pair<Identifier, AssetAccessor<A>>> newset = Sets.newHashSet();
 		
 		for (AssetAccessor<? extends Armature> accessor : ACCESSORS.values()) {
 			try {
@@ -147,16 +151,16 @@ public class Armatures {
 		return newset;
 	}
 	
-	public static ResourceLocation wrapLocation(ResourceLocation rl) {
-		return rl.getPath().matches("animmodels/.*\\.json") ? rl : ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), "animmodels/" + rl.getPath() + ".json");
+	public static Identifier wrapLocation(Identifier rl) {
+		return rl.getPath().matches("animmodels/.*\\.json") ? rl : Identifier.fromNamespaceAndPath(rl.getNamespace(), "animmodels/" + rl.getPath() + ".json");
 	}
 	
-	public static record ArmatureAccessor<A extends Armature> (ResourceLocation registryName, ArmatureContructor<A> armatureConstructor, boolean inRegistry) implements AssetAccessor<A> {
+	public static record ArmatureAccessor<A extends Armature> (Identifier registryName, ArmatureContructor<A> armatureConstructor, boolean inRegistry) implements AssetAccessor<A> {
 		public static <A extends Armature> ArmatureAccessor<A> create(String namespaceId, String path, ArmatureContructor<A> armatureConstructor) {
-			return create(ResourceLocation.fromNamespaceAndPath(namespaceId, path), armatureConstructor, true);
+			return create(Identifier.fromNamespaceAndPath(namespaceId, path), armatureConstructor, true);
 		}
 		
-		private static <A extends Armature> ArmatureAccessor<A> create(ResourceLocation id, ArmatureContructor<A> armatureConstructor, boolean inRegistry) {
+		private static <A extends Armature> ArmatureAccessor<A> create(Identifier id, ArmatureContructor<A> armatureConstructor, boolean inRegistry) {
 			ArmatureAccessor<A> accessor = new ArmatureAccessor<A> (id, armatureConstructor, inRegistry);
 			ACCESSORS.put(id, accessor);
 			return accessor;
@@ -186,7 +190,7 @@ public class Armatures {
 				return true;
 			} else if (obj instanceof ArmatureAccessor armatureAccessor) {
 				return this.registryName.equals(armatureAccessor.registryName());
-			} else if (obj instanceof ResourceLocation rl) {
+			} else if (obj instanceof Identifier rl) {
 				return this.registryName.equals(rl);
 			} else if (obj instanceof String name) {
 				return this.registryName.toString().equals(name);

@@ -1,9 +1,11 @@
 package yesman.epicfight.client.gui.datapack.widgets;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 public class RowSpliter implements ResizableComponent {
@@ -21,15 +23,15 @@ public class RowSpliter implements ResizableComponent {
 	public RowSpliter(int x1, int x2, int y1, int y2, HorizontalSizing horizontalSizing, VerticalSizing verticalSizing) {
 		this.x1 = x1;
 		this.x2 = x2;
-		this.x1 = x1;
-		this.x1 = x1;
+		this.y1 = y1;
+		this.y2 = y2;
 		this.horizontalSizing = horizontalSizing;
 		this.verticalSizing = verticalSizing;
 	}
 	
 	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		guiGraphics.blit(Screen.HEADER_SEPARATOR, this.x, this.y + this.height / 2, 0.0F, 0.0F, this.width, 2, 32, 2);
+	public void _renderWidget(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		guiGraphics.blit(GuiPipeline.TEXTURED, Screen.HEADER_SEPARATOR, this.x, this.y + this.height / 2, 0.0F, 0.0F, this.width, 2, 32, 2);
 	}
 	
 	@Override
@@ -44,16 +46,16 @@ public class RowSpliter implements ResizableComponent {
 	}
 	
 	@Override
-	public boolean mouseClicked(double p_93641_, double p_93642_, int p_93643_) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		return false;
 	}
 	
 	@Override
-	public boolean mouseReleased(double p_93684_, double p_93685_, int p_93686_) {
+	public boolean mouseReleased(MouseButtonEvent event) {
 		return false;
 	}
 	
-	public boolean mouseDragged(double p_93645_, double p_93646_, int p_93647_, double p_93648_, double p_93649_) {
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		return false;
 	}
 	
@@ -67,7 +69,7 @@ public class RowSpliter implements ResizableComponent {
 	}
 
 	@Override
-	public NarrationPriority narrationPriority() {
+	public NarrationPriority narrationPriority(net.minecraft.client.gui.narration.NarrationTrigger trigger) {
 		return NarrationPriority.NONE;
 	}
 

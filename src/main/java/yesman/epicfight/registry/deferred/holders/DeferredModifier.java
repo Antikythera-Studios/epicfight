@@ -10,6 +10,6 @@ import java.util.function.Supplier;
 public final class DeferredModifier extends DeferredHolderShim<WeaponModifier.Builder, WeaponModifier.Builder>
 {
     public DeferredModifier(ResourceKey<WeaponModifier.Builder> key, Supplier<WeaponModifier.Builder> supplier) {
-        super(EpicFightRegistries.Keys.MODIFIERS, key.location(), supplier);
+        super(EpicFightRegistries.Keys.MODIFIERS, key.identifier(), supplier);
     }
 }

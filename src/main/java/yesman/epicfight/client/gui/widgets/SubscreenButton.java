@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.CommonComponents;
 
 import java.util.function.Supplier;
@@ -21,12 +22,12 @@ public class SubscreenButton extends AnchoredButton {
         Button.OnPress onPress,
         Supplier<Screen> openScreen
     ) {
-        super(x1, x2, y1, y2, CommonComponents.ELLIPSIS, onPress, Button.DEFAULT_NARRATION, horizontalAnchorType, verticalAnchorType, BuiltInTheme.VANILLA, AbstractWidget::isHoveredOrFocused);
+        super(x1, x2, y1, y2, CommonComponents.ELLIPSIS, onPress, Button.DEFAULT_NARRATION, horizontalAnchorType, verticalAnchorType, BuiltInTheme.VANILLA, AbstractWidget::isHighlighted);
         this.openScreen = openScreen;
     }
 
     @Override
-    public void onPress() {
-        Minecraft.getInstance().setScreen(this.openScreen.get());
+    public void onPress(InputWithModifiers input) {
+        Minecraft.getInstance().gui.setScreen(this.openScreen.get());
     }
 }

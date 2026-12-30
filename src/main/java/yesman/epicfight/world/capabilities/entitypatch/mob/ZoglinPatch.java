@@ -6,6 +6,7 @@ import java.util.Optional;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Zoglin;
@@ -45,8 +46,8 @@ public class ZoglinPatch extends MobPatch<Zoglin> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.ZOGLIN, EpicFightAttributes.MAX_STRIKES, 4.0D);
-		event.add(EntityType.ZOGLIN, EpicFightAttributes.IMPACT, 5.0D);
+		event.add(EntityTypes.ZOGLIN, EpicFightAttributes.MAX_STRIKES, 4.0D);
+		event.add(EntityTypes.ZOGLIN, EpicFightAttributes.IMPACT, 5.0D);
 	}
 	
 	@Override

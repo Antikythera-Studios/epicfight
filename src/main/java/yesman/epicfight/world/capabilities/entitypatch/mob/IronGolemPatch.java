@@ -6,10 +6,11 @@ import java.util.Set;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Animator;
@@ -51,8 +52,8 @@ public class IronGolemPatch extends MobPatch<IronGolem> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.IRON_GOLEM, EpicFightAttributes.MAX_STRIKES, 4.0D);
-		event.add(EntityType.IRON_GOLEM, EpicFightAttributes.IMPACT, 6.0D);
+		event.add(EntityTypes.IRON_GOLEM, EpicFightAttributes.MAX_STRIKES, 4.0D);
+		event.add(EntityTypes.IRON_GOLEM, EpicFightAttributes.IMPACT, 6.0D);
 	}
 	
 	@Override

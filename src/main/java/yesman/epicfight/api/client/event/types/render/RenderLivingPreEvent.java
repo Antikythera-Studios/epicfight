@@ -1,54 +1,95 @@
 package yesman.epicfight.api.client.event.types.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.LivingEntity;
 import yesman.epicfight.api.event.CancelableEvent;
 import yesman.epicfight.api.event.Event;
+import yesman.epicfight.client.renderer.EntityRenderSource;
 
-/// Fired before [net.minecraft.client.renderer.entity.LivingEntityRenderer#render].
-///
-/// Cancels the vanilla render when a patched renderer exists for the entity.
-/// Replaces NeoForge's [RenderLivingEvent.Pre].
+/// Fires before the renderer queues a living entity's model and accessory layers.
 public class RenderLivingPreEvent extends Event implements CancelableEvent {
-	private final LivingEntity entity;
-	private final EntityRenderer<?> renderer;
-	private final float partialTick;
-	private final PoseStack poseStack;
-	private final MultiBufferSource bufferSource;
-	private final int packedLight;
+    private final EntityRenderSource source;
+    private final EntityRenderer<?, ?> renderer;
+    private final LivingEntityRenderState state;
+    private final PoseStack poseStack;
+    private final SubmitNodeCollector collector;
+    private final CameraRenderState camera;
+    private boolean modelReplaced;
+    private boolean handsReplaced;
+    private final Set<RenderLayer<?, ?>> replacedLayers = new HashSet<>();
 
-	public RenderLivingPreEvent(LivingEntity entity, EntityRenderer<?> renderer, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-		this.entity = entity;
-		this.renderer = renderer;
-		this.partialTick = partialTick;
-		this.poseStack = poseStack;
-		this.bufferSource = bufferSource;
-		this.packedLight = packedLight;
-	}
+    public RenderLivingPreEvent(EntityRenderSource source, EntityRenderer<?, ?> renderer, LivingEntityRenderState state,
+                                PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        this.source = source;
+        this.renderer = renderer;
+        this.state = state;
+        this.poseStack = poseStack;
+        this.collector = collector;
+        this.camera = camera;
+    }
 
-	public LivingEntity getEntity() {
-		return entity;
-	}
+    public LivingEntity getEntity() {
+        return this.source.entity();
+    }
 
-	public EntityRenderer<?> getRenderer() {
-		return renderer;
-	}
+    public EntityRenderer<?, ?> getRenderer() {
+        return this.renderer;
+    }
 
-	public float getPartialTick() {
-		return partialTick;
-	}
+    public float getPartialTick() {
+        return this.source.partialTick();
+    }
 
-	public PoseStack getPoseStack() {
-		return poseStack;
-	}
+    public PoseStack getPoseStack() {
+        return this.poseStack;
+    }
 
-	public MultiBufferSource getBufferSource() {
-		return bufferSource;
-	}
+    public SubmitNodeCollector getCollector() {
+        return this.collector;
+    }
 
-	public int getPackedLight() {
-		return packedLight;
-	}
+    public LivingEntityRenderState getState() {
+        return this.state;
+    }
+
+    public CameraRenderState getCamera() {
+        return this.camera;
+    }
+
+    public boolean isGuiPreview() {
+        return !this.camera.initialized;
+    }
+
+    public int getPackedLight() {
+        return this.state.lightCoords;
+    }
+
+    public void replaceModel() {
+        this.modelReplaced = true;
+    }
+
+    public void replaceHands() {
+        this.handsReplaced = true;
+    }
+
+    public boolean hasReplacedModel() {
+        return this.modelReplaced;
+    }
+
+    public void replaceLayer(RenderLayer<?, ?> layer) {
+        this.replacedLayers.add(layer);
+    }
+
+    public Replacements replacements() {
+        return new Replacements(this.modelReplaced, this.handsReplaced, Set.copyOf(this.replacedLayers));
+    }
+
+    public record Replacements(boolean model, boolean hands, Set<RenderLayer<?, ?>> layers) {}
 }

@@ -34,7 +34,7 @@ public final class EpicFightItemCapabilityPresets
 
     public static final DeferredWeapon AXE = REGISTRY.registerWeapon("axe",
             () -> WeaponCapability.builder()
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.TOOLS)
                     .setTierValues(0, 10d, 0.7, 0.3)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.AXE_1H)
@@ -45,7 +45,7 @@ public final class EpicFightItemCapabilityPresets
     public static final DeferredWeapon SWORD = REGISTRY.registerWeapon("sword",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.SWORD)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.SWORD)
                     .setTierValues(0, 0, 0.0, 0.0)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.SWORD_1H)
@@ -58,8 +58,8 @@ public final class EpicFightItemCapabilityPresets
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.GREATSWORD)
                     .collider(ColliderPreset.GREATSWORD)
-                    .swingSound(EpicFightSounds.WHOOSH_BIG)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .swingSound(EpicFightSounds.WHOOSH_BIG.asHolder())
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .canBePlacedOffhand(false)
                     .reach(1.0F)
                     .setTierValues(0, 0d, 0.0, 0.0)
@@ -72,7 +72,7 @@ public final class EpicFightItemCapabilityPresets
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.LONGSWORD)
                     .collider(ColliderPreset.LONGSWORD)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .canBePlacedOffhand(true)
                     .setTierValues(0, 0d, 0.0, 0.0)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.LONGSWORD_1H)
@@ -85,7 +85,7 @@ public final class EpicFightItemCapabilityPresets
     public static final DeferredWeapon UCHIGATANA = REGISTRY.registerWeapon("uchigatana",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.UCHIGATANA)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.UCHIGATANA)
                     .canBePlacedOffhand(true)
                     .setTierValues(0, 0d, 0.0, 0.0)
@@ -95,11 +95,22 @@ public final class EpicFightItemCapabilityPresets
                     .addTag(EpicFight.identifier("uchigatana"))
     );
 
+    public static final DeferredWeapon RONIN_KATANA = REGISTRY.registerWeapon("ronin_katana",
+            () -> WeaponCapability.builder()
+                    .category(CapabilityItem.WeaponCategories.UCHIGATANA)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
+                    .collider(ColliderPreset.UCHIGATANA)
+                    .canBePlacedOffhand(false)
+                    .setTierValues(0, 0d, 0.0, 0.0)
+                    .addMoveset(CapabilityItem.Styles.TWO_HAND, EpicFightMovesets.RONIN_KATANA)
+                    .addConditionals(EpicFightProviderConditionals.DEFAULT_2H_WIELD_STYLE)
+    );
+
     public static final DeferredWeapon DAGGER = REGISTRY.registerWeapon("dagger",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.DAGGER)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
-                    .swingSound(EpicFightSounds.WHOOSH_SMALL)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
+                    .swingSound(EpicFightSounds.WHOOSH_SMALL.asHolder())
                     .collider(ColliderPreset.DAGGER)
                     .setTierValues(0, 0d, 0.0, 0.0)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.DAGGER_1H)
@@ -111,7 +122,7 @@ public final class EpicFightItemCapabilityPresets
     public static final DeferredWeapon TRIDENT = REGISTRY.registerWeapon("trident",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.TRIDENT)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.SPEAR)
                     .zoomInType(CapabilityItem.ZoomInType.USE_TICK)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.TRIDENT)
@@ -136,7 +147,7 @@ public final class EpicFightItemCapabilityPresets
     public static final DeferredWeapon HOE = REGISTRY.registerWeapon("hoe",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.HOE)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.TOOLS)
                     .setTierValues(0, 0d, -0.4, 0.1)
                     .addMoveset(CapabilityItem.Styles.ONE_HAND, EpicFightMovesets.SWORD_1H)
@@ -151,15 +162,15 @@ public final class EpicFightItemCapabilityPresets
             WeaponCapability.builder()
                     .parent(SWORD)
                     .addMoveset(CapabilityItem.Styles.SHEATH, EpicFightMovesets.TACHI_2H)
-                    .addConditionals(ProviderConditional.createSkillCondition(CapabilityItem.Styles.SHEATH, EpicFightSkills.SWORD_MASTER,
+                    .addConditionals(ProviderConditional.createSkillCondition(CapabilityItem.Styles.SHEATH, EpicFightSkills.SWORD_MASTER.asHolder(),
                             SkillSlots.PASSIVE1, false, false))
                     .addTag(EpicFight.identifier("bokken")));
 
     public static final DeferredWeapon SPEAR = REGISTRY.registerWeapon("spear",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.SPEAR)
-                    .swingSound(EpicFightSounds.WHOOSH_ROD)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .swingSound(EpicFightSounds.WHOOSH_ROD.asHolder())
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.SPEAR)
                     .canBePlacedOffhand(false)
                     .reach(1.0F)
@@ -173,7 +184,7 @@ public final class EpicFightItemCapabilityPresets
     public static final DeferredWeapon TACHI = REGISTRY.registerWeapon("tachi",
             () -> WeaponCapability.builder()
                     .category(CapabilityItem.WeaponCategories.TACHI)
-                    .hitSound(EpicFightSounds.BLADE_HIT)
+                    .hitSound(EpicFightSounds.BLADE_HIT.asHolder())
                     .collider(ColliderPreset.TACHI)
                     .canBePlacedOffhand(true)
                     .setTierValues(0, 0d, 0.0, 0.0)

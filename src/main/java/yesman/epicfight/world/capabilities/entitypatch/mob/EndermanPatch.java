@@ -9,13 +9,15 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
 
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -53,7 +55,7 @@ import yesman.epicfight.world.entity.ai.goal.TargetChasingGoal;
 
 import java.util.EnumSet;
 
-public class EndermanPatch extends MobPatch<EnderMan> {
+public class EndermanPatch extends MobPatch<Enderman> {
     private static final AttributeModifier SPEED_MODIFIER_ON_RAGE = new AttributeModifier(EpicFight.identifier("rage_speed_bonus"), 0.1D, AttributeModifier.Operation.ADD_VALUE);
 
     private boolean onRage;
@@ -62,7 +64,7 @@ public class EndermanPatch extends MobPatch<EnderMan> {
     private Goal rageAttacks;
     private Goal rageTargeting;
 
-    public EndermanPatch(EnderMan original) {
+    public EndermanPatch(Enderman original) {
         super(original, Factions.ENDERMAN);
 
         this.eventListener.registerEvent(
@@ -105,8 +107,8 @@ public class EndermanPatch extends MobPatch<EnderMan> {
     }
 
     public static void initAttributes(EntityAttributeModificationEvent event) {
-        event.add(EntityType.ENDERMAN, EpicFightAttributes.STUN_ARMOR, 8.0D);
-        event.add(EntityType.ENDERMAN, EpicFightAttributes.IMPACT, 1.8D);
+        event.add(EntityTypes.ENDERMAN, EpicFightAttributes.STUN_ARMOR, 8.0D);
+        event.add(EntityTypes.ENDERMAN, EpicFightAttributes.IMPACT, 1.8D);
     }
 
     @Override
@@ -216,8 +218,8 @@ public class EndermanPatch extends MobPatch<EnderMan> {
             this.original.goalSelector.removeGoal(this.teleportAttacks);
             this.original.goalSelector.addGoal(1, this.rageAttacks);
             this.original.targetSelector.addGoal(3, this.rageTargeting);
-            this.original.getEntityData().set(EnderMan.DATA_CREEPY, Boolean.valueOf(true));
-            this.original.addEffect(new MobEffectInstance(EpicFightMobEffects.STUN_IMMUNITY, 120000));
+            this.original.getEntityData().set(Enderman.DATA_CREEPY, Boolean.valueOf(true));
+            this.original.addEffect(new MobEffectInstance(EpicFightMobEffects.STUN_IMMUNITY.asHolder(), 120000));
             this.original.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(SPEED_MODIFIER_ON_RAGE);
 
             SPChangeLivingMotion msg = new SPChangeLivingMotion(this.original.getId(), true)
@@ -238,10 +240,10 @@ public class EndermanPatch extends MobPatch<EnderMan> {
             this.original.targetSelector.removeGoal(this.rageTargeting);
 
             if (this.original.getTarget() == null) {
-                this.original.getEntityData().set(EnderMan.DATA_CREEPY, Boolean.valueOf(false));
+                this.original.getEntityData().set(Enderman.DATA_CREEPY, Boolean.valueOf(false));
             }
 
-            this.original.removeEffect(EpicFightMobEffects.STUN_IMMUNITY);
+            this.original.removeEffect(EpicFightMobEffects.STUN_IMMUNITY.asHolder());
             this.original.getAttribute(Attributes.MOVEMENT_SPEED).removeModifier(SPEED_MODIFIER_ON_RAGE);
 
             SPChangeLivingMotion msg = new SPChangeLivingMotion(this.original.getId(), true)
@@ -317,7 +319,7 @@ public class EndermanPatch extends MobPatch<EnderMan> {
                 vec.normalize().scale(1.414F);
 
                 // Don't broadcast teleport, it is handled in animation packet
-                boolean flag = mob.randomTeleport(target.getX() + vec.x, target.getY(), target.getZ() + vec.z, false);
+                boolean flag = mob.randomTeleport(target.getX() + vec.x, target.getY(), target.getZ() + vec.z, false, BlockTags.ENDERMAN_DOES_NOT_TELEPORT_TO);
 
                 if (flag) {
                     this.mobpatch.rotateTo(target, 360.0F, true);

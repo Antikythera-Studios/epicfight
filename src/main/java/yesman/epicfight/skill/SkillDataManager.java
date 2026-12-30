@@ -24,23 +24,7 @@ public class SkillDataManager {
 		this.container = container;
 	}
 
-	/// Normalizes a Holder key to its underlying vanilla Holder.Reference.
-	/// This is necessary because registerData() receives vanilla Holder.Reference instances
-	/// (from registry callbacks), while setData()/getDataValue() receive DeferredHolderShim instances.
-	/// Without normalization, HashMap lookups fail due to mismatched equals()/hashCode().
-	@SuppressWarnings("unchecked")
-	private Holder<SkillDataKey<?>> normalizeKey(Holder<SkillDataKey<?>> key) {
-		if (key instanceof DeferredHolderShim<?, ?> shim) {
-			Holder<?> underlying = shim.asHolder();
-			if (underlying != null) {
-				return (Holder<SkillDataKey<?>>) underlying;
-			}
-		}
-		return key;
-	}
-
 	public void registerData(Holder<SkillDataKey<?>> key) {
-		key = normalizeKey(key);
 		if (this.hasData(key)) {
 			throw new IllegalStateException(key + " is already registered!");
 		}
@@ -53,7 +37,7 @@ public class SkillDataManager {
 	}
 
 	public void removeData(Holder<SkillDataKey<?>> key) {
-		this.data.remove(normalizeKey(key));
+		this.data.remove(key);
 	}
 
 	public Set<Holder<SkillDataKey<?>>> keySet() {
@@ -65,7 +49,6 @@ public class SkillDataManager {
 	 */
 	@ApiStatus.Internal
 	public void setDataRawtype(Holder<SkillDataKey<?>> key, Object data) {
-		key = normalizeKey(key);
 		if (!this.data.containsKey(key)) {
 			throw new IllegalStateException(key + " is unregistered.");
 		}
@@ -74,11 +57,11 @@ public class SkillDataManager {
 	}
 
 	public <T> void setData(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key, T data) {
-		this.setDataRawtype(key, data);
+		this.setDataRawtype(key.asHolder(), data);
 	}
 
 	public <T> void setDataF(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key, Function<T, T> dataMapper) {
-		this.setDataRawtype(key, dataMapper.apply(this.getDataValue(key)));
+		this.setDataRawtype(key.asHolder(), dataMapper.apply(this.getDataValue(key)));
 	}
 
 	public <T> void setDataSync(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key, T data) {
@@ -102,7 +85,7 @@ public class SkillDataManager {
 	}
 	
 	private <T> void syncServerPlayerData(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key, ServerPlayer serverplayer) {
-		SPHandleSkillData msg = new SPHandleSkillData(SPHandleSkillData.WorkType.MODIFY, this.container.getSlot(), serverplayer.getId(), key);
+		SPHandleSkillData msg = new SPHandleSkillData(SPHandleSkillData.WorkType.MODIFY, this.container.getSlot(), serverplayer.getId(), key.asHolder());
 		@SuppressWarnings("unchecked") Object dataValue = this.getDataValue((DeferredHolderShim) key); ((SkillDataKey) key.value()).encode(msg.buffer(), dataValue);
 		EpicFightNetworkManager.sendToPlayer(msg, serverplayer);
 		
@@ -113,7 +96,7 @@ public class SkillDataManager {
 
     @ClientOnly
 	private <T> void syncLocalPlayerData(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key, LocalPlayer player) {
-		CPHandleSkillData msg = new CPHandleSkillData(this.container.getSlot(), key);
+		CPHandleSkillData msg = new CPHandleSkillData(this.container.getSlot(), key.asHolder());
 		@SuppressWarnings("unchecked") Object dataValue = this.getDataValue((DeferredHolderShim) key); ((SkillDataKey) key.value()).encode(msg.buffer(), dataValue);
 		EpicFightNetworkManager.sendToServer(msg);
 	}
@@ -132,22 +115,26 @@ public class SkillDataManager {
 	
 	@SuppressWarnings("unchecked")
 	public <T> T getDataValue(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key) {
-		Holder<SkillDataKey<?>> normalized = normalizeKey(key);
+		Holder<SkillDataKey<?>> normalized = key.asHolder();
 		return this.hasData(normalized) ? (T)this.data.get(normalized) : null;
 	}
 
 	@SuppressWarnings("unchecked")
 	public <T> Optional<T> getDataValueOptional(DeferredHolderShim<SkillDataKey<?>, ? extends SkillDataKey<T>> key) {
-		return Optional.ofNullable((T)this.data.get(normalizeKey(key)));
+		return Optional.ofNullable((T)this.data.get(key.asHolder()));
 	}
 
 	@ApiStatus.Internal
 	public Object getRawDataValue(Holder<SkillDataKey<?>> key) {
-		return this.data.get(normalizeKey(key));
+		return this.data.get(key);
+	}
+
+	public boolean hasData(DeferredHolderShim<SkillDataKey<?>, ?> key) {
+		return this.hasData(key.asHolder());
 	}
 
 	public boolean hasData(Holder<SkillDataKey<?>> key) {
-		return this.data.containsKey(normalizeKey(key));
+		return this.data.containsKey(key);
 	}
 	
 	public void clearData() {

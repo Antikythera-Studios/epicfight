@@ -1,7 +1,7 @@
 package yesman.epicfight.api.animation.types.grappling;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -68,15 +68,18 @@ public class GrapplingAttackAnimation extends AttackAnimation {
 			if (grapplingTarget != null) {
 				EpicFightDamageSource source = this.getEpicFightDamageSource(entitypatch, grapplingTarget, phase);
 				source.setInitialPosition(null);
-				int prevInvulTime = grapplingTarget.invulnerableTime;
-				grapplingTarget.invulnerableTime = 0;
-				entitypatch.attack(source, grapplingTarget, InteractionHand.MAIN_HAND);
-				grapplingTarget.invulnerableTime = prevInvulTime;
+				int prevInvulTime = grapplingTarget.getInvulnerableTime();
+				grapplingTarget.setInvulnerableTime(0);
+				try {
+					entitypatch.attack(source, grapplingTarget, InteractionHand.MAIN_HAND);
+				} finally {
+					grapplingTarget.setInvulnerableTime(prevInvulTime);
+				}
 			}
 		}
 	}
 	
 	@Override @ClientOnly
-	public void renderDebugging(PoseStack poseStack, MultiBufferSource buffer, LivingEntityPatch<?> entitypatch, float playTime, float partialTicks) {
+	public void renderDebugging(PoseStack poseStack, SubmitNodeCollector collector, LivingEntityPatch<?> entitypatch, float playTime, float partialTicks) {
 	}
 }

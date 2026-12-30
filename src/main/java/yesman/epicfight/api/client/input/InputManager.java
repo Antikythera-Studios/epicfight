@@ -3,14 +3,11 @@ package yesman.epicfight.api.client.input;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import yesman.epicfight.api.client.input.action.InputAction;
 import yesman.epicfight.api.client.input.controller.ControllerBinding;
@@ -163,19 +160,19 @@ public final class InputManager {
 
     /// Retrieves the current input state for the current player (client-side).
     ///
-    ///  You should use this method instead of depending on the vanilla [Input] directly support controllers.
+    ///  You should use this method instead of depending on the vanilla [ClientInput] directly support controllers.
     ///
     /// The [PlayerInputState] is immutable, so properties cannot be updated directly, for that,
     /// use [InputManager#setInputState].
     ///
     /// **Note:** [InputMode#MIXED] is currently unsupported and its behavior is undefined.
     ///
-    /// @param vanillaInput the Minecraft vanilla [Input] which will be mapped to a [PlayerInputState];
+    /// @param vanillaInput the Minecraft vanilla [ClientInput] which will be mapped to a [PlayerInputState];
     ///                                                                                                                                                                                                                                                                                                                                                                         ignored if using a controller.
     /// @return an immutable [PlayerInputState] representing the current input state.
     /// @see InputManager#setInputState
     @NotNull
-    public static PlayerInputState getInputState(@NotNull Input vanillaInput) {
+    public static PlayerInputState getInputState(@NotNull ClientInput vanillaInput) {
         final IEpicFightControllerMod controllerMod = getControllerModApi();
         if (controllerMod != null && controllerMod.getInputMode() == InputMode.CONTROLLER) {
             return controllerMod.getInputState();
@@ -184,10 +181,10 @@ public final class InputManager {
         return PlayerInputState.fromVanillaInput(vanillaInput);
     }
 
-    /// Convenience overload of [#getInputState(Input)] that requires the full [LocalPlayer],
-    /// which is needed to read the vanilla [Input] used for non-controller inputs.
+    /// Convenience overload of [#getInputState(ClientInput)] that requires the full [LocalPlayer],
+    /// which is needed to read the vanilla [ClientInput] used for non-controller inputs.
     ///
-    /// @param localPlayer the player whose vanilla [Input] will be read; ignored when using a controller.
+    /// @param localPlayer the player whose vanilla [ClientInput] will be read; ignored when using a controller.
     /// @return an immutable [PlayerInputState] representing the current input state.
     @NotNull
     public static PlayerInputState getInputState(@NotNull LocalPlayer localPlayer) {
@@ -196,7 +193,7 @@ public final class InputManager {
 
     /// Updates the current input state for the current player (client-side).
     ///
-    /// Consider using this instead of modifying fields in the vanilla [Input] directly
+    /// Consider using this instead of modifying fields in the vanilla [ClientInput] directly
     /// to avoid direct dependency on Minecraft.
     ///
     /// @param inputState the updated input state.
@@ -204,7 +201,7 @@ public final class InputManager {
     public static void setInputState(@NotNull PlayerInputState inputState) {
         final LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            final Input input = player.input;
+            final ClientInput input = player.input;
             PlayerInputState.applyToVanillaInput(inputState, input);
         }
     }
@@ -215,69 +212,12 @@ public final class InputManager {
     /// Minecraft internals.
     /// The exact behavior varied from one Minecraft version to another.
     private static boolean isKeyDown(@NotNull KeyMapping keyMapping) {
-        final boolean isDown = keyMapping.isDown();
-        if (!isDown && InputUtils.getKey(keyMapping).getType() == InputConstants.Type.MOUSE) {
-            // TODO: (WORKAROUND) Remove this entire "if" statement when
-            //  porting to Minecraft 1.21.10 or a newer version.
-            //  This exists only due to inconsistent behavior in older Minecraft versions,
-            //  such as 1.21.1 and 1.20.1.
-            //  It fixes an issue where the weapon's innate skill fails to trigger
-            //  even though the left mouse button is actually pressed.
-            //  In vanilla Minecraft, "KeyMapping#isDown" incorrectly reports "false"
-            //  when multiple keybindings share the same physical mouse button.
-            //  (This is not an issue with keyboard inputs.)
-            //  When porting to 1.21.10 or 1.22, test the weapon's innate skill
-            //  without this condition.
-            //  If it works correctly, remove this "if" block.
-            //  For more details, see: https://github.com/Epic-Fight/epicfight/issues/2174
-            return isPhysicalKeyDown(keyMapping);
-        }
-        return isDown;
+        return keyMapping.isDown();
     }
 
-    /// Checks whether the physical key is actually pressed, regardless of Minecraft's internal state.
-    ///
-    /// This method does not respect any Minecraft behavior and may return `true` even
-    /// if a screen is open, for example.
-    ///
-    /// Consumers or addons should **never** rely on this internal method unless absolutely necessary.
-    /// For instance, Epic Fight still uses it internally as a workaround for a specific issue.
-    ///
-    /// This method serves as a workaround for an issue where the weapon's innate skill fails to trigger
-    /// when bound to the left mouse button.
-    ///
-    /// Since other keybindings may share the same physical input,
-    /// Minecraft incorrectly reports the key as `false`, even though it should be `true`.
-    ///
-    /// This issue occurs in versions `1.21.1` and `1.20.1` but is fixed in 1.21.10 and newer.
-    ///
-    /// Once migration to a newer version is complete, this workaround should be removed entirely
-    /// while ensuring the weapon's innate skill continues to function correctly.
-    ///
-    /// For more details, see [Issue #2174](https://github.com/Epic-Fight/epicfight/issues/2174).
-    ///
-    /// Note: At the time of writing, this workaround is confirmed to be unnecessary in 1.21.10,
-    /// but may still (though unlikely) be required in 1.22 or later versions.
-    ///
-    /// This is also useful when a screen is open,
-    /// since [#isKeyDown(KeyMapping)] will return `false`.
-    ///
-    /// See [issue #2170](https://github.com/Epic-Fight/epicfight/issues/2170) for details.
+    /// Checks whether the key is physically held, including while a screen is open.
     @ApiStatus.Internal
     private static boolean isPhysicalKeyDown(@NotNull KeyMapping keyMapping) {
-        if (!RenderSystem.isOnRenderThread()) {
-            return keyMapping.isDown();
-        }
-
-        final InputConstants.Key key = InputUtils.getKey(keyMapping);
-        final int keyValue = key.getValue();
-        final long windowPointer = Minecraft.getInstance().getWindow().getWindow();
-
-        if (key.getType() == InputConstants.Type.KEYSYM) {
-            return keyValue != GLFW.GLFW_KEY_UNKNOWN && GLFW.glfwGetKey(windowPointer, keyValue) > 0;
-        } else if (key.getType() == InputConstants.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(windowPointer, keyValue) > 0;
-        }
-        return false;
+        return InputUtils.isPhysicalKeyDown(keyMapping);
     }
 }

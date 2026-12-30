@@ -11,19 +11,19 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 
 import io.netty.util.internal.StringUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.ComboBox;
 import yesman.epicfight.client.gui.datapack.widgets.Grid;
@@ -55,8 +55,6 @@ public class StylesScreen extends Screen {
 		super(Component.translatable("datapack_edit.weapon_type.styles"));
 		
 		this.parentScreen = parentScreen;
-		this.minecraft = Minecraft.getInstance();
-		this.font = Minecraft.getInstance().font;
 		this.rootTag = rootTag;
 		
 		this.stylesGrid = Grid.builder(this, Minecraft.getInstance())
@@ -70,10 +68,10 @@ public class StylesScreen extends Screen {
 									CompoundTag caseCompound = this.cases.get(rowposition);
 									Grid.PackImporter parameters = new Grid.PackImporter();
 									
-									for (Tag tag : caseCompound.getList("conditions", Tag.TAG_COMPOUND)) {
+									for (Tag tag : ParseUtil.getTypedList(caseCompound, "conditions", Tag.TAG_COMPOUND)) {
 										CompoundTag conditionCompound = (CompoundTag)tag;
 										parameters.newRow();
-										parameters.newValue("condition", EpicFightConditions.getConditionOrNull(ResourceLocation.parse(conditionCompound.getString("predicate"))));
+										parameters.newValue("condition", EpicFightConditions.getConditionOrNull(Identifier.parse(conditionCompound.getStringOr("predicate", ""))));
 									}
 									
 									this.conditionGrid._setValue(parameters);
@@ -109,8 +107,6 @@ public class StylesScreen extends Screen {
 		this.defaultStyle = new ComboBox<>(parentScreen, this.font, 55, 116, 15, 53, HorizontalSizing.LEFT_WIDTH, VerticalSizing.HEIGHT_BOTTOM, 8, Component.translatable("datapack_edit.weapon_type.styles.default"),
 											new ArrayList<>(ParseUtil.remove(Style.ENUM_MANAGER.universalValues(), CapabilityItem.Styles.COMMON)), ParseUtil::snakeToSpacedCamel, null);
 		
-		this.font = Minecraft.getInstance().font;
-		
 		this.conditionGrid = Grid.builder(this, Minecraft.getInstance())
 									.xy1(187, 60)
 									.xy2(15, 50)
@@ -127,7 +123,7 @@ public class StylesScreen extends Screen {
 										if (conditionProvider != null) {
 											Condition<?> condition = conditionProvider.get();
 											ListTag conditionList = ParseUtil.getOrDefaultTag(this.cases.get(this.stylesGrid.getRowposition()), "conditions", new ListTag());
-											CompoundTag conditionCompound = conditionList.getCompound(rowposition);
+											CompoundTag conditionCompound = conditionList.getCompoundOrEmpty(rowposition);
 											Grid.PackImporter parameters = new Grid.PackImporter();
 											
 											for (ParameterEditor editor : condition.getAcceptingParameters(this)) {
@@ -145,7 +141,7 @@ public class StylesScreen extends Screen {
 													.toDisplayText((condition) -> ParseUtil.getRegistryName(condition, EpicFightRegistries.CONDITION))
 													.valueChanged((event) -> {
 														ListTag conditionList = ParseUtil.getOrDefaultTag(this.cases.get(this.stylesGrid.getRowposition()), "conditions", new ListTag());
-														CompoundTag conditionCompound = conditionList.getCompound(event.rowposition);
+														CompoundTag conditionCompound = conditionList.getCompoundOrEmpty(event.rowposition);
 														
 														conditionCompound.putString("predicate", ParseUtil.getRegistryName(event.postValue, EpicFightRegistries.CONDITION));
 														this.parameterGrid.reset();
@@ -206,7 +202,7 @@ public class StylesScreen extends Screen {
 													.editable(true)
 													.valueChanged((event) -> {
 														ListTag conditionList = ParseUtil.getOrDefaultTag(this.cases.get(this.stylesGrid.getRowposition()), "conditions", new ListTag());
-														CompoundTag conditionCompound = conditionList.getCompound(this.conditionGrid.getRowposition());
+														CompoundTag conditionCompound = conditionList.getCompoundOrEmpty(this.conditionGrid.getRowposition());
 														
 														ParameterEditor editor = event.grid.getValue(event.rowposition, "parameter_key");
 														conditionCompound.put(editor.editWidget.getMessage().getString(), editor.toTag.apply(event.postValue));
@@ -217,10 +213,10 @@ public class StylesScreen extends Screen {
 		this.parameterGrid._setActive(false);
 		
 		if (rootTag.contains("styles")) {
-			CompoundTag stylesCompound = rootTag.getCompound("styles");
+			CompoundTag stylesCompound = rootTag.getCompoundOrEmpty("styles");
 			Grid.PackImporter packImporter = new Grid.PackImporter();
 			
-			for (Tag caseTag : stylesCompound.getList("cases", Tag.TAG_COMPOUND)) {
+			for (Tag caseTag : ParseUtil.getTypedList(stylesCompound, "cases", Tag.TAG_COMPOUND)) {
 				CompoundTag caseComp = (CompoundTag)caseTag;
 				CompoundTag caseComp$2 = new CompoundTag();
 				
@@ -233,13 +229,13 @@ public class StylesScreen extends Screen {
 				}
 				
 				packImporter.newRow();
-				packImporter.newValue("style", Style.ENUM_MANAGER.get(caseComp$2.getString("style")));
+				packImporter.newValue("style", Style.ENUM_MANAGER.get(caseComp$2.getStringOr("style", "")));
 				
 				this.cases.add(caseComp$2);
 			}
 			
 			this.stylesGrid._setValue(packImporter);
-			this.defaultStyle._setValue(Style.ENUM_MANAGER.get(stylesCompound.getString("default")));
+			this.defaultStyle._setValue(Style.ENUM_MANAGER.get(stylesCompound.getStringOr("default", "")));
 		}
 	}
 	
@@ -257,8 +253,8 @@ public class StylesScreen extends Screen {
 			String currentStyle = "";
 			
 			if (this.defaultStyle._getValue() == null) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Define a default style", this, (button2) -> {
-					this.minecraft.setScreen(this);
+				this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Define a default style", this, (button2) -> {
+					this.minecraft.gui.setScreen(this);
 				}, 180, 90).autoCalculateHeight());
 				return;
 			}
@@ -267,24 +263,24 @@ public class StylesScreen extends Screen {
 			
 			try {
 				for (CompoundTag tag : this.cases) {
-					currentStyle = tag.getString("style");
+					currentStyle = tag.getStringOr("style", "");
 					
 					this.validateTagSave(tag);
 					
-					if (styleNames.contains(tag.getString("style"))) {
-						throw new IllegalStateException("Duplicated style " + tag.getString("style"));
+					if (styleNames.contains(tag.getStringOr("style", ""))) {
+						throw new IllegalStateException("Duplicated style " + tag.getStringOr("style", ""));
 					}
 					
 					caseListTag.add(tag);
-					styleNames.add(tag.getString("style"));
+					styleNames.add(tag.getStringOr("style", ""));
 				}
 				
 				if (this.defaultStyle._getValue() == null) {
 					throw new IllegalStateException("Define a default style");
 				}
 			} catch (Exception e) {
-				this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save style " + currentStyle + ": " + e.getMessage(), this, (button2) -> {
-					this.minecraft.setScreen(this);
+				this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Failed to save style " + currentStyle + ": " + e.getMessage(), this, (button2) -> {
+					this.minecraft.gui.setScreen(this);
 				}, 180, 90).autoCalculateHeight());
 				
 				return;
@@ -301,7 +297,7 @@ public class StylesScreen extends Screen {
 		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this, (button2) -> this.onClose(), (button2) -> this.minecraft.setScreen(this), 180, 70));
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this, (button2) -> this.onClose(), (button2) -> this.minecraft.gui.setScreen(this), 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
 		
 		Static defaultStyleTitle = new Static(this, 12, 100, 15, 53, HorizontalSizing.LEFT_WIDTH, VerticalSizing.HEIGHT_BOTTOM, "datapack_edit.weapon_type.styles.default");
@@ -325,14 +321,14 @@ public class StylesScreen extends Screen {
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 	}
 	
 	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int action) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (this.getFocused() != null) {
-			if (this.getFocused().mouseClicked(mouseX, mouseY, action)) {
-				if (action == 0) {
+			if (this.getFocused().mouseClicked(event, doubleClick)) {
+				if (event.button() == 0) {
 					this.setDragging(true);
 				}
 
@@ -345,10 +341,10 @@ public class StylesScreen extends Screen {
 				continue;
 			}
 			
-			if (guieventlistener.mouseClicked(mouseX, mouseY, action)) {
+			if (guieventlistener.mouseClicked(event, doubleClick)) {
 				this.setFocused(guieventlistener);
 				
-				if (action == 0) {
+				if (event.button() == 0) {
 					this.setDragging(true);
 				}
 
@@ -360,25 +356,19 @@ public class StylesScreen extends Screen {
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
 	}
 	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
@@ -387,13 +377,13 @@ public class StylesScreen extends Screen {
 				throw new IllegalStateException("Define conditions");
 			}
 			
-			for (Tag conditionTag : tag.getList("conditions", Tag.TAG_COMPOUND)) {
+			for (Tag conditionTag : ParseUtil.getTypedList(tag, "conditions", Tag.TAG_COMPOUND)) {
 				CompoundTag conditionCompound = (CompoundTag)conditionTag;
-				Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(ResourceLocation.parse(conditionCompound.getString("predicate")));
+				Supplier<Condition<?>> condition = EpicFightConditions.getConditionOrThrow(Identifier.parse(conditionCompound.getStringOr("predicate", "")));
 				condition.get().read(conditionCompound);
 			}
 			
-			if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getString("style"))) {
+			if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getStringOr("style", ""))) {
 				throw new IllegalStateException("Define a style");
 			}
 		} catch (Exception e) {

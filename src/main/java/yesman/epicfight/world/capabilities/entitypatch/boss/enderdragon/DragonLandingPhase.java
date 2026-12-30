@@ -3,6 +3,7 @@ package yesman.epicfight.world.capabilities.entitypatch.boss.enderdragon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.DragonPhaseInstance;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
@@ -12,20 +13,18 @@ import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.gameasset.Animations;
 
 public class DragonLandingPhase extends PatchedDragonPhase {
-	private final BlockPos[] landingCandidates;
+    private static final BlockPos[] LANDING_OFFSETS = {
+        new BlockPos(-3, 0, -11), new BlockPos(17, 0, 0), new BlockPos(0, 0, 17)
+    };
 	private Vec3 landingPosition;
 	private boolean actualLandingPhase;
 	
 	public DragonLandingPhase(EnderDragon enderdragon) {
 		super(enderdragon);
-		this.landingCandidates = new BlockPos[3];
-		this.landingCandidates[0] = enderdragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(-3, 0, -11));
-		this.landingCandidates[1] = enderdragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(17, 0, 0));
-		this.landingCandidates[2] = enderdragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(0, 0, 17));
 	}
 	
 	@Override
-	public void begin() {
+	protected void onStart() {
 		this.actualLandingPhase = false;
 		this.landingPosition = this.getFarthestLandingPosition();
 		
@@ -35,11 +34,13 @@ public class DragonLandingPhase extends PatchedDragonPhase {
 	}
 	
 	public Vec3 getFarthestLandingPosition() {
-		double max = 0.0D;
+		double max = -1.0D;
 		Vec3 result = null;
 		
-		for (int i = 0; i < this.landingCandidates.length; i++) {
-			Vec3 vec3d = new Vec3(this.landingCandidates[i].getX(), this.landingCandidates[i].getY(), this.landingCandidates[i].getZ());
+        for (BlockPos offset : LANDING_OFFSETS) {
+            BlockPos pos = this.dragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING,
+                this.dragon.getFightOrigin().offset(offset));
+            Vec3 vec3d = Vec3.atLowerCornerOf(pos);
 			double distanceSqr = vec3d.distanceToSqr(this.dragon.position());
 			
 			if (distanceSqr > max) {
@@ -52,7 +53,7 @@ public class DragonLandingPhase extends PatchedDragonPhase {
 	}
 	
 	@Override
-	public void doServerTick() {
+	protected void tickServer(ServerLevel level) {
 		double dx = this.landingPosition.x - this.dragon.getX();
 		double dy = this.landingPosition.y - this.dragon.getY();
 		double dz = this.landingPosition.z - this.dragon.getZ();
@@ -69,7 +70,7 @@ public class DragonLandingPhase extends PatchedDragonPhase {
 			double yMove = dy;
 			
 			if (horizontalD > 0.0D) {
-				yMove = Mth.clamp(dy, -f5, f5) * Mth.clamp((Math.abs(dy) - 13.0D) * 0.01D, 0.01D, 0.03D);
+				yMove = Math.clamp(dy, -f5, f5) * Math.clamp((Math.abs(dy) - 13.0D) * 0.01D, 0.01D, 0.03D);
 			}
 			
 			this.dragon.setDeltaMovement(this.dragon.getDeltaMovement().add(0.0D, yMove, 0.0D));
@@ -79,7 +80,7 @@ public class DragonLandingPhase extends PatchedDragonPhase {
 			float f6 = Math.max(((float) vec33.dot(vec32) + 0.5F) / 1.5F, 0.0F);
 			
 			if (Math.abs(dx) > (double) 1.0E-5F || Math.abs(dz) > (double) 1.0E-5F) {
-				double d5 = Mth.clamp(Mth.wrapDegrees(180.0D - Mth.atan2(dx, dz) * (double) (180F / (float) Math.PI) - (double) this.dragon.getYRot()), -50.0D, 50.0D);
+				double d5 = Math.clamp(Mth.wrapDegrees(180.0D - Mth.atan2(dx, dz) * (double) (180F / (float) Math.PI) - (double) this.dragon.getYRot()), -50.0D, 50.0D);
 				this.dragon.yRotA *= 0.8F;
 				this.dragon.yRotA = (float) ((double) this.dragon.yRotA + d5 * (double) this.getTurnSpeed());
 				this.dragon.setYRot(this.dragon.getYRot() + this.dragon.yRotA * 0.1F);

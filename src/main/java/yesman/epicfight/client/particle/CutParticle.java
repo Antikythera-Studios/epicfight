@@ -1,6 +1,7 @@
 package yesman.epicfight.client.particle;
 
-import java.util.Random;
+import net.minecraft.util.RandomSource;
+
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -18,8 +19,7 @@ public class CutParticle extends HitParticle {
 	    this.quadSize = 1.0F;
 		this.lifetime = 4;
 		
-		Random rand = new Random();
-		float angle = (float)Math.toRadians(rand.nextFloat() * 90.0F);
+		float angle = (float)Math.toRadians(this.random.nextFloat() * 90.0F);
 		this.oRoll = angle;
 		this.roll = angle;
 	}
@@ -32,7 +32,7 @@ public class CutParticle extends HitParticle {
 	    }
 	    
 		@Override
-		public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+		public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource random) {
 			if (!ClientConfig.bloodEffects) {
 				return null;
 			}

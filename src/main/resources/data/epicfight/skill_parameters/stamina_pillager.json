@@ -2,7 +2,7 @@
 	"regen_rate": 30,
 	"attribute_modifiers": [
 		{
-			"attribute": "minecraft:generic.attack_damage",
+			"attribute": "minecraft:attack_damage",
 			"id": "epicfight:stamina_pillager_modifier",
 			"operation": "add_multiplied_total",
 			"amount": 0.1

@@ -5,6 +5,7 @@ import java.util.Set;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.behavior.MeleeAttack;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.piglin.PiglinBrute;
@@ -28,8 +29,8 @@ public class PiglinBrutePatch extends HumanoidMobPatch<PiglinBrute> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.PIGLIN_BRUTE, EpicFightAttributes.STUN_ARMOR, 8.0D);
-		event.add(EntityType.PIGLIN_BRUTE, EpicFightAttributes.IMPACT, 3.0D);
+		event.add(EntityTypes.PIGLIN_BRUTE, EpicFightAttributes.STUN_ARMOR, 8.0D);
+		event.add(EntityTypes.PIGLIN_BRUTE, EpicFightAttributes.IMPACT, 3.0D);
 	}
 	
 	@Override

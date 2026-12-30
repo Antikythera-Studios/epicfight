@@ -3,6 +3,7 @@ import yesman.epicfight.platform.fabric.event.EntityAttributeModificationEvent;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.SwellGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
@@ -29,7 +30,7 @@ public class CreeperPatch extends MobPatch<Creeper> {
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.CREEPER, EpicFightAttributes.STUN_ARMOR, 1.0D);
+		event.add(EntityTypes.CREEPER, EpicFightAttributes.STUN_ARMOR, 1.0D);
 	}
 	
 	@Override
@@ -83,7 +84,7 @@ public class CreeperPatch extends MobPatch<Creeper> {
 		if (this.isLogicalClient()) {
 			float f = this.original.getSwelling(partialTicks);
 			float f1 = 1.0F + Mth.sin(f * 100.0F) * f * 0.01F;
-	        f = Mth.clamp(f, 0.0F, 1.0F);
+	        f = Math.clamp(f, 0.0F, 1.0F);
 	        f = f * f;
 	        f = f * f;
 	        float f2 = (1.0F + f * 0.4F) * f1;

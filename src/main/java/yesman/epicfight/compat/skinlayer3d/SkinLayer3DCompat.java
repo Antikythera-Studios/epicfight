@@ -18,15 +18,17 @@ import dev.tr7zw.skinlayers.util.NMSWrapper.WrappedNativeImage;
 import dev.tr7zw.skinlayers.versionless.util.wrapper.SolidPixelWrapper;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
@@ -55,7 +57,7 @@ import java.util.function.Function;
 
 public class SkinLayer3DCompat implements ICompatModule {
 	public static final AttachmentType<SkinLayer3DMeshes> SKINLAYER_MESH = AttachmentRegistry.createDefaulted(
-            ResourceLocation.fromNamespaceAndPath(EpicFight.MODID, "skinlayer_mesh"),
+            Identifier.fromNamespaceAndPath(EpicFight.MODID, "skinlayer_mesh"),
             SkinLayer3DMeshes::new
     );
 	
@@ -70,7 +72,7 @@ public class SkinLayer3DCompat implements ICompatModule {
 	@Override
 	public void onInitializeClient() {
         EpicFightClientEventHooks.Registry.MODIFY_PATCHED_ENTITY.registerEvent(event -> {
-            if (event.get(EntityType.PLAYER) instanceof PPlayerRenderer playerrenderer) {
+            if (event.get(EntityTypes.PLAYER) instanceof PPlayerRenderer playerrenderer) {
                 playerrenderer.addPatchedLayerAlways(CustomLayerFeatureRenderer.class, new EpicFight3DSkinLayerRenderer());
             }
         });
@@ -188,14 +190,14 @@ public class SkinLayer3DCompat implements ICompatModule {
 					SkinnedMesh mesh = skin3dlayerMeshes.partMeshes.get(playerModelPart);
 					
 					if (mesh != null) {
-						mesh.draw(poseStack, buffer, RenderType.entityTranslucent(player.getSkin().texture(), true), packedLight, 1.0F, 1.0F, 1.0F, 1.0F, overlay, entitypatch.getArmature(), poses);
+						mesh.draw(poseStack, buffer, RenderTypes.entityTranslucent(player.getSkin().texture(), true), packedLight, 1.0F, 1.0F, 1.0F, 1.0F, overlay, entitypatch.getArmature(), poses);
 					}
 				}
 			}
 		}
 		
 		private static SkinnedMesh createEpicFight3DSkinLayer(AbstractClientPlayer player, PlayerModelPart playerModelPart, Mesh skinlayerModelPart, ModelPart vanillaModelPart, int width, int height, int depth, int textureU, int textureV, boolean topPivot, float rotationOffset) {
-			ResourceLocation skinLocation = player.getSkin().texture();
+			Identifier skinLocation = player.getSkin().texture();
 			NativeImage skinImage = SkinUtil.getTexture(skinLocation, null);
 
 			if (skinImage == null) {

@@ -25,7 +25,8 @@ import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OutlineBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 import org.lwjgl.opengl.GL46C;
@@ -274,14 +275,14 @@ public class IrisComputeShaderSetup extends ComputeShaderSetup {
 		
 		if (buffers instanceof BufferSourceWrapper bufferwrapper) {
 			if (bufferwrapper.getOriginal() instanceof OutlineBufferSource outlineBufferSource) {
-				renderType.outline().ifPresent(outlineRendertype -> {
+				RenderTypes.outline().ifPresent(outlineRendertype -> {
 					this.draw(poseStack, outlineRendertype, ((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamR() / 255.0F,
 							((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamG() / 255.0F, ((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamB() / 255.0F,
 							((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamA() / 255.0F, overlay, packedLight, poses.length);
 				});
 			}
 		} else if (buffers instanceof OutlineBufferSource outlineBufferSource) {
-			renderType.outline().ifPresent(outlineRendertype -> {
+			RenderTypes.outline().ifPresent(outlineRendertype -> {
 				this.draw(poseStack, outlineRendertype, ((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamR() / 255.0F,
 						((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamG() / 255.0F, ((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamB() / 255.0F,
 						((yesman.epicfight.mixin.client.OutlineBufferSourceAccessor) outlineBufferSource).epicfight$getTeamA() / 255.0F, overlay, packedLight, poses.length);

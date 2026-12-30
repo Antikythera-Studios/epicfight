@@ -1,13 +1,15 @@
 package yesman.epicfight.client.gui.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.client.gui.widgets.common.ThemeApplicableWidget;
@@ -69,13 +71,20 @@ public class AnchoredButton extends Button implements AnchoredWidget, ThemeAppli
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
         this.theme.renderBackground(this, guiGraphics, mouseX, mouseY, partialTick);
-        int i = this.getFGColor();
-        this.renderString(guiGraphics, Minecraft.getInstance().font, i | Mth.ceil(this.alpha * 255.0F) << 24);
+        var font = Minecraft.getInstance().font;
+        guiGraphics.centeredText(font, this.getMessage(), this.getX() + this.getWidth() / 2,
+            this.getY() + (this.getHeight() - font.lineHeight) / 2, this.withAlpha(this.getFGColor()));
     }
 
-        public int getFGColor() {
+    private int withAlpha(int color) {
+        return ARGB.color(Mth.ceil(this.alpha * 255.0F), color);
+    }
+
+    public int getFGColor() {
         if (this.packedFGColor != -1) {
             return this.packedFGColor;
         } else {
@@ -99,13 +108,19 @@ public class AnchoredButton extends Button implements AnchoredWidget, ThemeAppli
     }
 
     public interface ButtonTheme extends WidgetTheme {
-        void renderBackground(AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
+        void renderBackground(AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
     }
 
     @FunctionalInterface
     public interface ButtonRenderer {
-        void renderBackground(AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
+        void renderBackground(AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
     }
+
+    private static final WidgetSprites VANILLA_SPRITES = new WidgetSprites(
+        Identifier.withDefaultNamespace("widget/button"),
+        Identifier.withDefaultNamespace("widget/button_disabled"),
+        Identifier.withDefaultNamespace("widget/button_highlighted")
+    );
 
     static final WidgetSprites NUMBERED_TAB_SPRITES = new WidgetSprites(
         EpicFight.identifier("widget/numbered_tab_button"),
@@ -127,53 +142,33 @@ public class AnchoredButton extends Button implements AnchoredWidget, ThemeAppli
 
     public enum BuiltInTheme implements ButtonTheme {
         VANILLA(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, widget.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.enableDepthTest();
-                guiGraphics.blitSprite(SPRITES.get(widget.active, widget.highlightWhen.apply(widget)), widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+                guiGraphics.blitSprite(GuiPipeline.TEXTURED, VANILLA_SPRITES.get(widget.active, widget.highlightWhen.apply(widget)), widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), widget.withAlpha(0xFFFFFFFF));
             }
         ),
         BLACK(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, widget.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.enableDepthTest();
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
                 int color = widget.highlightWhen.apply(widget) ? 0xFF2A2A2A : widget.active ? 0xFF0A0A0A : 0xFF000000;
-                guiGraphics.fill(widget.getX(), widget.getY(), widget.getX() + widget.getWidth(), widget.getY() + widget.getHeight(), color);
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                guiGraphics.fill(widget.getX(), widget.getY(), widget.getX() + widget.getWidth(), widget.getY() + widget.getHeight(), widget.withAlpha(color));
             }
         ),
         NUMBERED_TAB(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, widget.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.enableDepthTest();
-                guiGraphics.blitSprite(NUMBERED_TAB_SPRITES.get(widget.active, widget.highlightWhen.apply(widget)), widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+                guiGraphics.blitSprite(GuiPipeline.TEXTURED, NUMBERED_TAB_SPRITES.get(widget.active, widget.highlightWhen.apply(widget)), widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), widget.withAlpha(0xFFFFFFFF));
             }
         ),
         UPSIDE_EMOTE_WHEEL(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, widget.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.enableDepthTest();
-                guiGraphics.blitSprite(EMOTE_WHEEL_UP_SPRITES.get(widget.isActive(), widget.highlightWhen.apply(widget)), widget.getX() - 9, widget.getY() + 1, 61, 54);
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+                guiGraphics.blitSprite(GuiPipeline.TEXTURED, EMOTE_WHEEL_UP_SPRITES.get(widget.isActive(), widget.highlightWhen.apply(widget)), widget.getX() - 9, widget.getY() + 1, 61, 54, widget.withAlpha(0xFFFFFFFF));
             }
         ),
         DOWNSIDE_EMOTE_WHEEL(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, widget.alpha);
-                RenderSystem.enableBlend();
-                RenderSystem.enableDepthTest();
-                guiGraphics.blitSprite(EMOTE_WHEEL_DOWN_SPRITES.get(widget.isActive(), widget.highlightWhen.apply(widget)), widget.getX() - 9, widget.getY() + 1, 61, 54);
-                guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+                guiGraphics.blitSprite(GuiPipeline.TEXTURED, EMOTE_WHEEL_DOWN_SPRITES.get(widget.isActive(), widget.highlightWhen.apply(widget)), widget.getX() - 9, widget.getY() + 1, 61, 54, widget.withAlpha(0xFFFFFFFF));
             }
         ),
         TRANSPARENT(
-            (AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+            (AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
             }
         );
 
@@ -186,7 +181,7 @@ public class AnchoredButton extends Button implements AnchoredWidget, ThemeAppli
         }
 
         @Override
-        public void renderBackground(AnchoredButton widget, GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        public void renderBackground(AnchoredButton widget, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
             this.buttonRenderer.renderBackground(widget, guiGraphics, mouseX, mouseY, partialTick);
         }
 
@@ -223,7 +218,7 @@ public class AnchoredButton extends Button implements AnchoredWidget, ThemeAppli
             this.horizontalAnchorType = HorizontalAnchorType.LEFT_WIDTH;
             this.verticalAnchorType = VerticalAnchorType.TOP_HEIGHT;
             this.buttonTheme = BuiltInTheme.VANILLA;
-            this.highlihgtFontWhen = AbstractWidget::isHoveredOrFocused;
+            this.highlihgtFontWhen = AbstractWidget::isHighlighted;
             this.alpha = 1.0F;
         }
 

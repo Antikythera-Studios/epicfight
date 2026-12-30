@@ -1,7 +1,7 @@
 package yesman.epicfight.world.capabilities.projectile;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.DragonFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -29,7 +29,7 @@ public class DragonFireballPatch extends ProjectilePatch<DragonFireball> {
 		if (hitResult instanceof EntityHitResult entityHitResult) {
 			Entity entity = entityHitResult.getEntity();
 			
-			if (!entity.level().isClientSide() && !entity.is(this.original.getOwner())) {
+			if (!entity.level().isClientSide() && (entity != this.original.getOwner())) {
 				entity.hurt(entity.level().damageSources().indirectMagic(this.original, this.original.getOwner()), 8.0F);
 			}
 		}

@@ -7,18 +7,15 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
-import yesman.epicfight.api.data.reloader.ItemCapabilityReloadListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.types.player.StartUsingItemEvent;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.events.engine.RenderEngine;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
-import yesman.epicfight.world.capabilities.item.WeaponTypeReloadListener;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
-import yesman.epicfight.world.level.block.FractureBlockState;
 
 public final class VanillaGeneralClientEventHooks {
     /// Called when the player starts using an item in hand
@@ -37,7 +34,7 @@ public final class VanillaGeneralClientEventHooks {
         if (playerpatch != null) {
             if (!playerpatch.getEntityState().canUseItem()) {
                 return true;
-            } else if (playerpatch.getOriginal().getOffhandItem().getUseAnimation() == UseAnim.NONE) {
+            } else if (playerpatch.getOriginal().getOffhandItem().getUseAnimation() == ItemUseAnimation.NONE) {
                 StartUsingItemEvent startUsingItemEvent = new StartUsingItemEvent(playerpatch);
                 EpicFightEventHooks.Player.USE_ITEM.postWithListener(startUsingItemEvent, playerpatch.getEventListener());
 
@@ -89,22 +86,16 @@ public final class VanillaGeneralClientEventHooks {
             newCap.toMode(oldCap.getPlayerMode(), false);
         }
 
-        EpicFightGameRules.GAME_RULES.values().forEach(gamerule -> {
-            Object val = gamerule.getRuleValue(oldPlayer.level());
-            ((EpicFightGameRules.ConfigurableGameRule<Object, ?, ?>)gamerule).setRuleValue(newPlayer.level(), val);
-        });
+        EpicFightGameRules.GAME_RULES.values().forEach(gamerule ->
+            gamerule.copyClientValue(oldPlayer.level(), newPlayer.level()));
 
         ControlEngine.getInstance().reloadPlayerPatch(newCap);
         RenderEngine.getInstance().initHUD(newCap);
     }
 
     public static void onPlayerLoggedOut(LocalPlayer player) {
-        ItemCapabilityReloadListener.reset();
-        EpicFightCapabilities.ITEM_CAPABILITY_PROVIDER.clear();
-        EpicFightCapabilities.ENTITY_PATCH_PROVIDER.clearDatapackEntities();
-        WeaponTypeReloadListener.clear();
+        EpicFightCapabilities.ENTITY_PATCH_PROVIDER.replaceDatapackEntities(true, java.util.Map.of());
         RenderEngine.getInstance().clear();
-        FractureBlockState.reset();
     }
 
     private VanillaGeneralClientEventHooks() {

@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "minecraft:netherite_ingot"
+            "items": "#minecraft:netherite_tool_materials"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "minecraft:netherite_greatsword_smithing"
+        "recipes": "minecraft:netherite_greatsword_smithing"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

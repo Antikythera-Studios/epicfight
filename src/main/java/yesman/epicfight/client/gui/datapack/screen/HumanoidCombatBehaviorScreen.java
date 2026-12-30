@@ -8,11 +8,11 @@ import java.util.Locale;
 import com.google.common.collect.Lists;
 
 import io.netty.util.internal.StringUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -49,8 +49,6 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 		super(Component.translatable("datapack_edit.mob_patch.humanoid_combat_behavior"));
 		
 		this.parentScreen = parentScreen;
-		this.minecraft = Minecraft.getInstance();
-		this.font = Minecraft.getInstance().font;
 		
 		this.rootTag = rootTag;
 		this.inputComponentsList = new InputComponentList<>(this, 0, 0, 0, 26) {
@@ -58,17 +56,17 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 			public void importTag(CompoundTag tag) {
 				this.setComponentsActive(true);
 				
-				ListTag weaponCategoriesList = tag.getList("weapon_categories", Tag.TAG_STRING);
+				ListTag weaponCategoriesList = ParseUtil.getTypedList(tag, "weapon_categories", Tag.TAG_STRING);
 				Grid.PackImporter packImporter = new Grid.PackImporter();
 				
 				for (Tag weaponCategory : weaponCategoriesList) {
 					packImporter.newRow();
-					packImporter.newValue("weapon_category", weaponCategory.getAsString());
+					packImporter.newValue("weapon_category", ParseUtil.tagText(weaponCategory));
 				}
 				
 				this.setDataBindingComponenets(new Object[] {
 					packImporter,
-					Style.ENUM_MANAGER.get(tag.getString("style"))
+					Style.ENUM_MANAGER.get(tag.getStringOr("style", ""))
 				});
 			}
 		};
@@ -118,7 +116,7 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 													.editable(true)
 													.valueChanged((event) -> {
 														CompoundTag weaponBehaviorTag = this.weaponList.get(this.weaponGrid.getRowposition());
-														ListTag weaponCategoriesList = weaponBehaviorTag.getList("weapon_categories", Tag.TAG_STRING);
+														ListTag weaponCategoriesList = ParseUtil.getTypedList(weaponBehaviorTag, "weapon_categories", Tag.TAG_STRING);
 														weaponCategoriesList.set(event.rowposition, StringTag.valueOf(ParseUtil.nullParam(event.postValue).toLowerCase(Locale.ROOT)));
 													}).width(150))
 									.pressAdd((grid, button) -> {
@@ -135,7 +133,7 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 									.pressRemove((grid, button) -> {
 										grid.removeRow((removedRow) -> {
 											CompoundTag weaponBehaviorTag = this.weaponList.get(this.weaponGrid.getRowposition());
-											ListTag weaponCategoriesList = weaponBehaviorTag.getList("weapon_categories", Tag.TAG_STRING);
+											ListTag weaponCategoriesList = ParseUtil.getTypedList(weaponBehaviorTag, "weapon_categories", Tag.TAG_STRING);
 											weaponCategoriesList.remove(removedRow);
 										});
 									})
@@ -168,10 +166,10 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 		
 		if (this.rootTag.contains("combat_behavior_humanoid")) {
 			Grid.PackImporter packImporter = new Grid.PackImporter();
-			ListTag list = this.rootTag.getList("combat_behavior_humanoid", Tag.TAG_COMPOUND);
+			ListTag list = ParseUtil.getTypedList(this.rootTag, "combat_behavior_humanoid", Tag.TAG_COMPOUND);
 			
 			for (int i = 0; i < list.size(); i++) {
-				this.weaponList.add(list.getCompound(i));
+				this.weaponList.add(list.getCompoundOrEmpty(i));
 				packImporter.newRow();
 				packImporter.newValue("weapon", "weapon" + (i+1));
 			}
@@ -201,8 +199,8 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 					newListTag.add(tag);
 					idx++;
 				} catch (Exception e) {
-					this.minecraft.setScreen(new MessageScreen<>("Save Failed", "Failed to save " + this.weaponGrid.getValue(idx, "weapon") + ": " + e.getMessage(), this, (button2) -> {
-						this.minecraft.setScreen(this);
+					this.minecraft.gui.setScreen(new MessageScreen<>("Save Failed", "Failed to save " + this.weaponGrid.getValue(idx, "weapon") + ": " + e.getMessage(), this, (button2) -> {
+						this.minecraft.gui.setScreen(this);
 					}, 180, 90).autoCalculateHeight());
 					return;
 				}
@@ -214,11 +212,11 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 		}).pos(this.width / 2 - 162, this.height - 32).size(160, 21).build());
 		
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
-			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 														(button2) -> {
 															this.onClose();
 														}, (button2) -> {
-															this.minecraft.setScreen(this);
+															this.minecraft.gui.setScreen(this);
 														}, 180, 70));
 		}).pos(this.width / 2 + 2, this.height - 32).size(160, 21).build());
 		
@@ -228,58 +226,52 @@ public class HumanoidCombatBehaviorScreen extends Screen {
 	
 	@Override
 	public void onClose() {
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
 	}
 	
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		if (this.inputComponentsList.mouseDragged(mouseX, mouseY, button, dx, dy)) {
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (this.inputComponentsList.mouseDragged(event, dx, dy)) {
 			return true;
 		}
 		
-		return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+		return super.mouseDragged(event, dx, dy);
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int yBegin = 32;
-		int yEnd = this.height - 45;
-		
-		guiGraphics.drawString(this.font, this.title, 20, 16, 16777215);
-		
-		guiGraphics.setColor(0.125F, 0.125F, 0.125F, 1.0F);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yBegin, (float)this.width, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-		
-		guiGraphics.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-		guiGraphics.blit(Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, yBegin, 32, 32);
-        guiGraphics.blit(Screen.MENU_BACKGROUND, 0, yEnd, 0.0F, (float)yEnd - yBegin, this.width, yEnd, 32, 32);
-        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        
-        guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yBegin, this.width, yBegin + 4, -16777216, 0, 0);
-		guiGraphics.fillGradient(RenderType.guiOverlay(), 0, yEnd, this.width, yEnd + 1, 0, -16777216, 0);
-		
-		super.render(guiGraphics, mouseX, mouseY, partialTick);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		this.extractMenuBackground(graphics);
+		DatapackEditorFrame.extractForm(graphics, this.width, this.height);
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.text(this.font, this.title, 20, 16, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
 	}
 	
 	private void validateTagSave(CompoundTag tag) throws IllegalStateException {
-		if (!tag.contains("weapon_categories") || tag.getList("weapon_categories", Tag.TAG_STRING).size() == 0) {
+		if (ParseUtil.getTypedList(tag, "weapon_categories", Tag.TAG_STRING).isEmpty()) {
 			throw new IllegalStateException("Define at least one weapon category");
 		}
 		
-		for (Tag weaponCategoryTag : tag.getList("weapon_categories", Tag.TAG_STRING)) {
-			if (StringUtil.isNullOrEmpty(weaponCategoryTag.getAsString())) {
+		for (Tag weaponCategoryTag : ParseUtil.getTypedList(tag, "weapon_categories", Tag.TAG_STRING)) {
+			if (StringUtil.isNullOrEmpty(ParseUtil.tagText(weaponCategoryTag))) {
 				throw new IllegalStateException("Invalid weapon category");
 			}
 			
 			try {
-				WeaponCategory.ENUM_MANAGER.getOrThrow(weaponCategoryTag.getAsString());
+				WeaponCategory.ENUM_MANAGER.getOrThrow(ParseUtil.tagText(weaponCategoryTag));
 			} catch (IllegalArgumentException e) {
-				throw new IllegalStateException("Invalid weapon category " + weaponCategoryTag.getAsString());
+				throw new IllegalStateException("Invalid weapon category " + ParseUtil.tagText(weaponCategoryTag));
 			}
 		}
 		
-		if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getString("style"))) {
+		if (!tag.contains("style") || StringUtil.isNullOrEmpty(tag.getStringOr("style", ""))) {
 			throw new IllegalStateException("Define a style");
 		}
 		

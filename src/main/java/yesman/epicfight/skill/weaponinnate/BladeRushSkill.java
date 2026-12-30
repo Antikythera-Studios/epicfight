@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -52,12 +53,12 @@ public class BladeRushSkill extends WeaponInnateSkill {
 
     public static Builder createBladeRushBuilder() {
         BladeRushSkill.Builder builder = new BladeRushSkill.Builder(BladeRushSkill::new).setCategory(SkillCategories.WEAPON_INNATE).setResource(Resource.WEAPON_CHARGE);
-        builder.putTryAnimation(EntityType.ZOMBIE, Animations.BLADE_RUSH_TRY)
-                .putTryAnimation(EntityType.HUSK, Animations.BLADE_RUSH_TRY)
-                .putTryAnimation(EntityType.DROWNED, Animations.BLADE_RUSH_TRY)
-                .putTryAnimation(EntityType.SKELETON, Animations.BLADE_RUSH_TRY)
-                .putTryAnimation(EntityType.STRAY, Animations.BLADE_RUSH_TRY)
-                .putTryAnimation(EntityType.CREEPER, Animations.BLADE_RUSH_TRY);
+        builder.putTryAnimation(EntityTypes.ZOMBIE, Animations.BLADE_RUSH_TRY)
+                .putTryAnimation(EntityTypes.HUSK, Animations.BLADE_RUSH_TRY)
+                .putTryAnimation(EntityTypes.DROWNED, Animations.BLADE_RUSH_TRY)
+                .putTryAnimation(EntityTypes.SKELETON, Animations.BLADE_RUSH_TRY)
+                .putTryAnimation(EntityTypes.STRAY, Animations.BLADE_RUSH_TRY)
+                .putTryAnimation(EntityTypes.CREEPER, Animations.BLADE_RUSH_TRY);
 
         return builder;
     }
@@ -89,9 +90,9 @@ public class BladeRushSkill extends WeaponInnateSkill {
             EpicFightEventHooks.Entity.DELIVER_DAMAGE_POST,
             event -> {
                 if (event.getDamageSource().getAnimation().idBetween(Animations.BLADE_RUSH_COMBO1, Animations.BLADE_RUSH_COMBO3) && this.tryAnimations.containsKey(event.getTarget().getType())) {
-                    MobEffectInstance effectInstance = event.getTarget().getEffect(EpicFightMobEffects.INSTABILITY);
+                    MobEffectInstance effectInstance = event.getTarget().getEffect(EpicFightMobEffects.INSTABILITY.asHolder());
                     int amp = effectInstance == null ? 0 : effectInstance.getAmplifier() + 1;
-                    event.getTarget().addEffect(new MobEffectInstance(EpicFightMobEffects.INSTABILITY, 100, amp));
+                    event.getTarget().addEffect(new MobEffectInstance(EpicFightMobEffects.INSTABILITY.asHolder(), 100, amp));
                 }
             },
             this
@@ -104,7 +105,7 @@ public class BladeRushSkill extends WeaponInnateSkill {
         boolean instaKill = false;
 
         if (target != null) {
-            if (target.hasEffect(EpicFightMobEffects.INSTABILITY) && target.getEffect(EpicFightMobEffects.INSTABILITY).getAmplifier() >= 2) {
+            if (target.hasEffect(EpicFightMobEffects.INSTABILITY.asHolder()) && target.getEffect(EpicFightMobEffects.INSTABILITY.asHolder()).getAmplifier() >= 2) {
                 instaKill = true;
             } else {
                 LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(target, LivingEntityPatch.class);
@@ -166,12 +167,13 @@ public class BladeRushSkill extends WeaponInnateSkill {
         InteractionHand activeHand = container.getExecutor().getPrimaryHand();
         Skill skill = container.getExecutor().getHoldingItemCapability(activeHand).getInnateSkill(container.getExecutor(), container.getExecutor().getOriginal().getItemInHand(activeHand));
 
-        if (this.equals(skill) && !this.checkExecuteCondition(container)) {
-            if (container.getExecutor().getTarget() == null || !container.getExecutor().getTarget().isAlive()) {
-                Minecraft.getInstance().gui.setOverlayMessage(Component.translatable(LangKeys.GUI_MESSAGE_INGAME_NO_TARGET_WARNING), false);
-            } else {
-                Minecraft.getInstance().gui.setOverlayMessage(Component.translatable(LangKeys.GUI_MESSAGE_INGAME_TOO_FAR_TARGET_WARNING), false);
-            }
+        var player = Minecraft.getInstance().player;
+        if (player != null && this.equals(skill) && !this.checkExecuteCondition(container)) {
+            var target = container.getExecutor().getTarget();
+            String notice = target == null || !target.isAlive()
+                ? LangKeys.GUI_MESSAGE_INGAME_NO_TARGET_WARNING
+                : LangKeys.GUI_MESSAGE_INGAME_TOO_FAR_TARGET_WARNING;
+            player.sendOverlayMessage(Component.translatable(notice));
         }
     }
 }

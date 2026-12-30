@@ -30,6 +30,7 @@ public class EpicFightDamageSource extends DamageSource {
 	private StunType stunType = StunType.SHORT;
 	private ItemStack usedItem = ItemStack.EMPTY;
 	private AnimationAccessor<? extends StaticAnimation> animation;
+    private final Vec3 explicitSourcePosition;
 	private Vec3 initialPosition;
 	
 	private float baseArmorNegation;
@@ -41,10 +42,21 @@ public class EpicFightDamageSource extends DamageSource {
 	}
 	
 	public EpicFightDamageSource(Holder<DamageType> damageType, @Nullable Entity directEntity, @Nullable Entity causingEntity, @Nullable Vec3 initialPosition) {
-		super(damageType, directEntity, causingEntity, initialPosition);
+		super(damageType, directEntity, causingEntity);
+        this.explicitSourcePosition = initialPosition;
 		this.initialPosition = initialPosition;
 	}
 	
+    @Override
+    public @Nullable Vec3 getSourcePosition() {
+        return this.explicitSourcePosition == null ? super.getSourcePosition() : this.explicitSourcePosition;
+    }
+
+    @Override
+    public @Nullable Vec3 sourcePositionRaw() {
+        return this.explicitSourcePosition;
+    }
+
 	public EpicFightDamageSource attachDamageModifier(ValueModifier damageModifier) {
 		this.modifiedDamageCalculator.attach(damageModifier);
 		return this;

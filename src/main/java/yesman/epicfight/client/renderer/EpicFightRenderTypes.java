@@ -1,655 +1,260 @@
 package yesman.epicfight.client.renderer;
 
-import java.util.ArrayList;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.HashMap;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-
-import org.joml.Vector4f;
-
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Maps;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
-
-import net.minecraft.Util;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.rendertype.LayeringTransform;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.TextureTransform;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.InventoryMenu;
-import yesman.epicfight.main.EpicFightMod;
-import yesman.epicfight.EpicFight;
+import yesman.epicfight.mixin.client.RenderTypeAccessor;
 
-public final class EpicFightRenderTypes extends RenderType {
-	public static RenderType makeTriangulated(RenderType renderType) {
-		if (renderType.mode() == VertexFormat.Mode.TRIANGLES) {
-			return renderType;
-		}
-		
-		if (renderType instanceof CompositeRenderType compositeRenderType) {
-			return new CompositeRenderType(renderType.name, renderType.format, VertexFormat.Mode.TRIANGLES, renderType.bufferSize(), renderType.affectsCrumbling(), renderType.sortOnUpload, compositeRenderType.state);
-		} else {
-			return renderType;
-		}
-	}
-	
-	private static final BiFunction<ResourceLocation, RenderStateShard.CullStateShard, RenderType> TRIANGULATED_OUTLINE =
-		Util.memoize((texLocation, cullStateShard) -> {
-			return RenderType.create(
-				EpicFightMod.prefix("outline"),
-				DefaultVertexFormat.POSITION_TEX_COLOR,
-				VertexFormat.Mode.TRIANGLES,
-				256,
-				false,
-				false,
-				RenderType.CompositeState.builder()
-					.setShaderState(RENDERTYPE_OUTLINE_SHADER)
-					.setTextureState(new RenderStateShard.TextureStateShard(texLocation, false, false))
-					.setCullState(cullStateShard)
-					.setDepthTestState(NO_DEPTH_TEST)
-					.setOutputState(OUTLINE_TARGET)
-					.createCompositeState(RenderType.OutlineProperty.IS_OUTLINE)
-			);
-		});
-	
-	private static final Map<String, Map<ResourceLocation, RenderType>> TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE = new HashMap<> ();
-	
-	private static final Function<RenderType, RenderType> TRIANGULATED_RENDER_TYPES = Util.memoize(renderType -> {
-		if (renderType.mode() == VertexFormat.Mode.TRIANGLES) {
-			return renderType;
-		}
-		
-		if (renderType instanceof CompositeRenderType compositeRenderType) {
-			Optional<ResourceLocation> cutoutTexture;
-			
-			if (compositeRenderType.state.textureState instanceof TextureStateShard texStateShard) {
-				cutoutTexture = texStateShard.texture;
-			} else {
-				cutoutTexture = Optional.empty();
-			}
-			
-			if (TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.containsKey(renderType.name)) {
-				Map<ResourceLocation, RenderType> renderTypesByTexture = TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.get(renderType.name);
-				
-				if (compositeRenderType.state.textureState instanceof TextureStateShard) {
-					ResourceLocation texLocation = cutoutTexture.orElse(null);
-					
-					if (renderTypesByTexture.containsKey(texLocation)) {
-						return renderTypesByTexture.get(texLocation);
-					}
-				}
-			}
-			
-			CompositeRenderType triangulatedRenderType = new CompositeRenderType(
-				renderType.name,
-				renderType.format,
-				VertexFormat.Mode.TRIANGLES,
-				renderType.bufferSize(),
-				renderType.affectsCrumbling(),
-				renderType.sortOnUpload,
-				compositeRenderType.state
-			);
-			
-			triangulatedRenderType.outline = triangulatedRenderType.outline.isEmpty() ? triangulatedRenderType.outline : cutoutTexture.map(texLocation -> {
-				return TRIANGULATED_OUTLINE.apply(texLocation, compositeRenderType.state.cullState);
-			});
-			
-			return triangulatedRenderType;
-		} else {
-			return renderType;
-		}
-	});
-	
-	public static RenderType getTriangulated(RenderType renderType) {
-		return TRIANGULATED_RENDER_TYPES.apply(renderType);
-	}
-	
-	/**
-	 * Cache all Texture - RenderType entries to replace texture by MeshPart
-	 */
-	public static void addRenderType(String name, ResourceLocation textureLocation, RenderType renderType) {
-		Map<ResourceLocation, RenderType> renderTypesByTexture = TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.computeIfAbsent(name, (k) -> Maps.newHashMap());
-		renderTypesByTexture.put(textureLocation, renderType);
-	}
-	
-	// Custom shards
-	protected static final RenderStateShard.ShaderStateShard PARTICLE_SHADER = new RenderStateShard.ShaderStateShard(GameRenderer::getParticleShader);
-	
-	public static class ShaderColorStateShard extends RenderStateShard {
-		private Vector4f color;
-		
-		public ShaderColorStateShard(Vector4f color) {
-			super(
-				"shader_color",
-				() -> {
-					RenderSystem.setShaderColor(color.x, color.y, color.z, color.w);
-				},
-				() -> {
-					RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-				}
-			);
-			
-			this.color = color;
-		}
-		
-		public void setColor(float r, float g, float b, float a) {
-			this.color.set(r, g, b, a);
-		}
-	}
-	
-	public static class MutableCompositeState extends CompositeState {
-		private ShaderColorStateShard shaderColorState = new ShaderColorStateShard(new Vector4f(1.0F));
-		
-		public MutableCompositeState(
-			EmptyTextureStateShard pTextureState, ShaderStateShard pShaderState,
-			TransparencyStateShard pTransparencyState, DepthTestStateShard pDepthState, CullStateShard pCullState,
-			LightmapStateShard pLightmapState, OverlayStateShard pOverlayState, LayeringStateShard pLayeringState,
-			OutputStateShard pOutputState, TexturingStateShard pTexturingState, WriteMaskStateShard pWriteMaskState,
-			LineStateShard pLineState, ColorLogicStateShard pColorLogicState, RenderType.OutlineProperty pOutlineProperty
-		) {
-			super(
-				pTextureState, pShaderState, pTransparencyState, pDepthState, pCullState, pLightmapState, pOverlayState,
-				pLayeringState, pOutputState, pTexturingState, pWriteMaskState, pLineState, pColorLogicState, pOutlineProperty
-			);
-			
-			List<RenderStateShard> list = new ArrayList<> (this.states);
-			list.add(this.shaderColorState);
-			this.states = ImmutableList.copyOf(list);
-		}
-		
-		public void setShaderColor(int r, int g, int b, int a) {
-			this.shaderColorState.setColor(r / 255.0F, g / 255.0F, b / 255.0F, a / 255.0F);
-		}
-		
-		public void setShaderColor(float r, float g, float b, float a) {
-			this.shaderColorState.setColor(r, g, b, a);
-		}
-		
-		public static EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder mutableStateBuilder() {
-	        return new EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder();
-	    }
-		
-		public static class MutableCompositeStateBuilder {
-			private RenderStateShard.EmptyTextureStateShard textureState = RenderStateShard.NO_TEXTURE;
-			private RenderStateShard.ShaderStateShard shaderState = RenderStateShard.NO_SHADER;
-			private RenderStateShard.TransparencyStateShard transparencyState = RenderStateShard.NO_TRANSPARENCY;
-			private RenderStateShard.DepthTestStateShard depthTestState = RenderStateShard.LEQUAL_DEPTH_TEST;
-			private RenderStateShard.CullStateShard cullState = RenderStateShard.CULL;
-			private RenderStateShard.LightmapStateShard lightmapState = RenderStateShard.NO_LIGHTMAP;
-			private RenderStateShard.OverlayStateShard overlayState = RenderStateShard.NO_OVERLAY;
-			private RenderStateShard.LayeringStateShard layeringState = RenderStateShard.NO_LAYERING;
-			private RenderStateShard.OutputStateShard outputState = RenderStateShard.MAIN_TARGET;
-			private RenderStateShard.TexturingStateShard texturingState = RenderStateShard.DEFAULT_TEXTURING;
-			private RenderStateShard.WriteMaskStateShard writeMaskState = RenderStateShard.COLOR_DEPTH_WRITE;
-			private RenderStateShard.LineStateShard lineState = RenderStateShard.DEFAULT_LINE;
-			private RenderStateShard.ColorLogicStateShard colorLogicState = RenderStateShard.NO_COLOR_LOGIC;
+public final class EpicFightRenderTypes {
+    private static final Identifier WHITE = id("textures/common/white.png");
+    private static final DepthStencilState OVERLAY_DEPTH = new DepthStencilState(CompareOp.EQUAL, false);
+    private static final ColorTargetState NO_COLOR =
+        new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE);
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setTextureState(RenderStateShard.EmptyTextureStateShard pTextureState) {
-				this.textureState = pTextureState;
-				return this;
-			}
+    private static final RenderPipeline PARTICLE_PIPELINE =
+        RenderPipelines.particle(new RenderPipelines.ParticleParameters(ParticleRenderPipelineVariant.TRANSLUCENT, null));
+    private static final RenderPipeline ENTITY_PIPELINE =
+        RenderPipelines.entity(new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.TRANSLUCENT, null));
+    private static final RenderPipeline GUI_TEXTURED_TRIANGLES = new LayerPipeline("gui_textured_triangles", GuiPipeline.TEXTURED.pipeline(),
+        PrimitiveTopology.TRIANGLES, null, null);
+    private static final RenderPipeline GUI_TRIANGLES = new LayerPipeline("gui_triangles", GuiPipeline.DEFAULT.pipeline(),
+        PrimitiveTopology.TRIANGLES, null, null);
+    private static final RenderPipeline ENTITY_OVERLAY = new LayerPipeline("overlay_actor", ENTITY_PIPELINE,
+        PrimitiveTopology.TRIANGLES, OVERLAY_DEPTH, null);
+    private static final RenderPipeline ITEM_OVERLAY = new LayerPipeline("overlay_item", ENTITY_PIPELINE,
+        PrimitiveTopology.QUADS, OVERLAY_DEPTH, null);
+    private static final RenderPipeline ACTOR_STENCIL = new LayerPipeline("stencil_actor", GuiPipeline.TEXTURED.pipeline(),
+        PrimitiveTopology.TRIANGLES, DepthStencilState.DEFAULT, NO_COLOR);
+    private static final RenderPipeline ITEM_STENCIL = new LayerPipeline("stencil_item", GuiPipeline.TEXTURED.pipeline(),
+        PrimitiveTopology.QUADS, DepthStencilState.DEFAULT, NO_COLOR);
+    private static final RenderPipeline ENTITY_SILHOUETTE = new LayerPipeline("silhouette_actor", PARTICLE_PIPELINE,
+        PrimitiveTopology.TRIANGLES, OVERLAY_DEPTH, null);
+    private static final RenderPipeline ITEM_SILHOUETTE = new LayerPipeline("silhouette_item", PARTICLE_PIPELINE,
+        PrimitiveTopology.QUADS, OVERLAY_DEPTH, null);
+    private static final RenderPipeline MODEL_PARTICLE = new LayerPipeline("model_particle", PARTICLE_PIPELINE,
+        PrimitiveTopology.TRIANGLES, DepthStencilState.DEFAULT, null);
+    private static final RenderPipeline HIGHLIGHT = new LayerPipeline("block_highlight", PARTICLE_PIPELINE,
+        PrimitiveTopology.QUADS, new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false), null);
+    private static final RenderPipeline GLINT = new LayerPipeline("colored_glint", RenderPipelines.GLINT,
+        PrimitiveTopology.TRIANGLES, OVERLAY_DEPTH, null);
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setShaderState(RenderStateShard.ShaderStateShard pShaderState) {
-				this.shaderState = pShaderState;
-				return this;
-			}
+    private static final RenderType GUI_LAYER = layer("gui_triangle", RenderSetup.nonOitBuilder(GUI_TRIANGLES));
+    private static final RenderType WHITE_ENTITY_AFTERIMAGE = layer("white_entity_afterimage",
+        textured(ENTITY_SILHOUETTE, WHITE).useLightmap());
+    private static final RenderType WHITE_ITEM_AFTERIMAGE = layer("white_item_afterimage",
+        textured(ITEM_SILHOUETTE, WHITE).useLightmap().sortOnUpload());
+    private static final RenderType BLOCK_HIGHLIGHT = layer("block_highlight",
+        textured(HIGHLIGHT, WHITE).useLightmap()
+            .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING).sortOnUpload());
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setTransparencyState(RenderStateShard.TransparencyStateShard pTransparencyState) {
-				this.transparencyState = pTransparencyState;
-				return this;
-			}
+    private static final Map<Identifier, RenderType> UI_TEXTURES = new HashMap<>();
+    private static final Map<Identifier, RenderType> AFTERIMAGE_STENCILS = new HashMap<>();
+    private static final Map<Identifier, RenderType> ITEM_AFTERIMAGE_STENCILS = new HashMap<>();
+    private static final Map<Identifier, RenderType> ITEM_AFTERIMAGES = new HashMap<>();
+    private static final Map<Identifier, RenderType> ENTITY_OVERLAYS = new HashMap<>();
+    private static final Map<Identifier, RenderType> PARTICLE_MODELS = new HashMap<>();
+    private static final Map<Identifier, RenderType> TRAILS = new HashMap<>();
+    private static final Map<Identifier, TextureResources> GLINT_TEXTURES = new HashMap<>();
+    private static final Set<Entity> GLINT_OWNERS = new HashSet<>();
+    private static final Map<Integer, RenderType> GLINT_LAYERS = new HashMap<>();
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setDepthTestState(RenderStateShard.DepthTestStateShard pDepthTestState) {
-				this.depthTestState = pDepthTestState;
-				return this;
-			}
+    private EpicFightRenderTypes() {}
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setCullState(RenderStateShard.CullStateShard pCullState) {
-				this.cullState = pCullState;
-				return this;
-			}
+    public static RenderType makeTriangulated(RenderType layer) {
+        return RenderLayerVariants.dynamicTriangles(layer);
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setLightmapState(RenderStateShard.LightmapStateShard pLightmapState) {
-				this.lightmapState = pLightmapState;
-				return this;
-			}
+    public static RenderType getTriangulated(RenderType layer) {
+        return RenderLayerVariants.triangles(layer);
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setOverlayState(RenderStateShard.OverlayStateShard pOverlayState) {
-				this.overlayState = pOverlayState;
-				return this;
-			}
+    public static RenderType replaceTexture(Identifier texture, RenderType layer) {
+        return RenderLayerVariants.withTexture(layer, texture);
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setLayeringState(RenderStateShard.LayeringStateShard pLayerState) {
-				this.layeringState = pLayerState;
-				return this;
-			}
+    public static RenderType entityUIColor() {
+        return RenderTypes.debugQuads();
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setOutputState(RenderStateShard.OutputStateShard pOutputState) {
-				this.outputState = pOutputState;
-				return this;
-			}
+    public static RenderType entityUITexture(Identifier texture) {
+        return UI_TEXTURES.computeIfAbsent(texture, id -> layer("entity_ui_texture", textured(GuiPipeline.TEXTURED.pipeline(), id)));
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setTexturingState(RenderStateShard.TexturingStateShard pTexturingState) {
-				this.texturingState = pTexturingState;
-				return this;
-			}
+    public static RenderType trail(Identifier texture) {
+        return TRAILS.computeIfAbsent(texture, id -> layer("weapon_trail",
+            RenderSetup.builder(stage -> RenderPipelines.particle(new RenderPipelines.ParticleParameters(ParticleRenderPipelineVariant.TRANSLUCENT, stage)))
+                .withTexture("Sampler0", id, () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST))
+                .useLightmap()
+                .sortOnUpload()));
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setWriteMaskState(RenderStateShard.WriteMaskStateShard pWriteMaskState) {
-				this.writeMaskState = pWriteMaskState;
-				return this;
-			}
+    public static RenderType particleModel(Identifier texture) {
+        return PARTICLE_MODELS.computeIfAbsent(texture, id -> layer("particle_model", textured(MODEL_PARTICLE, id).useLightmap()));
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setLineState(RenderStateShard.LineStateShard pLineState) {
-				this.lineState = pLineState;
-				return this;
-			}
+    public static RenderType untexturedParticleModel() {
+        return particleModel(WHITE);
+    }
 
-			public EpicFightRenderTypes.MutableCompositeState.MutableCompositeStateBuilder setColorLogicState(RenderStateShard.ColorLogicStateShard pColorLogicState) {
-				this.colorLogicState = pColorLogicState;
-				return this;
-			}
-			
-			public EpicFightRenderTypes.MutableCompositeState createCompositeState(boolean pOutline) {
-				return this.createCompositeState(pOutline ? RenderType.OutlineProperty.AFFECTS_OUTLINE : RenderType.OutlineProperty.NONE);
-			}
-			
-			public EpicFightRenderTypes.MutableCompositeState createCompositeState(RenderType.OutlineProperty pOutlineState) {
-				return new EpicFightRenderTypes.MutableCompositeState(
-					this.textureState,
-					this.shaderState,
-					this.transparencyState,
-					this.depthTestState,
-					this.cullState,
-					this.lightmapState,
-					this.overlayState,
-					this.layeringState,
-					this.outputState,
-					this.texturingState,
-					this.writeMaskState,
-					this.lineState,
-					this.colorLogicState,
-					pOutlineState
-				);
-			}
-		}
-	}
-	
-	private static final RenderType ENTITY_UI_COLORED = 
-		create(
-			  EpicFightMod.prefix("ui_color")
-			, DefaultVertexFormat.POSITION_COLOR
-			, VertexFormat.Mode.QUADS
-			, 256
-			, true
-			, false
-			, RenderType.CompositeState.builder()
-				.setShaderState(POSITION_COLOR_SHADER)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setLightmapState(NO_LIGHTMAP)
-				.setOverlayState(NO_OVERLAY)
-				.createCompositeState(false)
-		);
-	
-	private static final Function<ResourceLocation, RenderType> ENTITY_UI_TEXTURE = Util.memoize(
-		(textureLocation) -> create( 
-			  EpicFightMod.prefix("ui_texture")
-			, DefaultVertexFormat.POSITION_TEX
-			, VertexFormat.Mode.QUADS
-			, 256
-			, true
-			, false
-			, RenderType.CompositeState.builder()
-				.setShaderState(POSITION_TEX_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(textureLocation, false, false))
-				.setTransparencyState(NO_TRANSPARENCY)
-				.setLightmapState(NO_LIGHTMAP)
-				.setOverlayState(NO_OVERLAY)
-				.createCompositeState(false)
-		)
-	);
-	
-	private static final RenderType OBB = create(
-		  EpicFightMod.prefix("debug_collider")
-		, DefaultVertexFormat.POSITION_COLOR_NORMAL
-		, VertexFormat.Mode.LINE_STRIP
-		, 256
-		, false
-		, false
-		, RenderType.CompositeState.builder()
-			.setShaderState(POSITION_COLOR_SHADER)
-			.setLineState(new RenderStateShard.LineStateShard(OptionalDouble.empty()))
-			.setLayeringState(VIEW_OFFSET_Z_LAYERING)
-			.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-			.setOutputState(ITEM_ENTITY_TARGET)
-			.setWriteMaskState(COLOR_DEPTH_WRITE)
-			.setCullState(NO_CULL)
-			.createCompositeState(false)
-	);
-	
-	private static final RenderType DEBUG_QUADS = create(
-		  EpicFightMod.prefix("debug_quad")
-		, DefaultVertexFormat.POSITION_COLOR
-		, VertexFormat.Mode.QUADS
-		, 256
-		, false
-		, false
-		, RenderType.CompositeState.builder()
-			.setShaderState(POSITION_COLOR_SHADER)
-			.setLayeringState(VIEW_OFFSET_Z_LAYERING)
-			.setTransparencyState(NO_TRANSPARENCY)
-			.setWriteMaskState(COLOR_DEPTH_WRITE)
-			.setCullState(NO_CULL)
-			.createCompositeState(false)
-	);
-	
-	private static final RenderType GUI_TRIANGLE = create(
-		  EpicFightMod.prefix("gui_triangle")
-		, DefaultVertexFormat.POSITION_COLOR
-		, VertexFormat.Mode.TRIANGLES
-		, 256
-		, false
-		, false
-		, RenderType.CompositeState.builder()
-			.setShaderState(RENDERTYPE_GUI_SHADER)
-			.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-			.setDepthTestState(LEQUAL_DEPTH_TEST)
-			.createCompositeState(false)
-	);
-	
-	private static final Function<ResourceLocation, RenderType> OVERLAY_MODEL = Util.memoize(texLocation -> {
-		return create(
-			EpicFightMod.prefix("overlay_model"),
-			DefaultVertexFormat.NEW_ENTITY,
-			VertexFormat.Mode.TRIANGLES,
-			256,
-			false,
-			false,
-			RenderType.CompositeState.builder()
-				.setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(texLocation, false, false))
-				.setWriteMaskState(COLOR_WRITE)
-				.setCullState(NO_CULL)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setLightmapState(LIGHTMAP)
-				.createCompositeState(false)
-			);
-		}
-	);
-	
-	private static final RenderType ENTITY_AFTERIMAGE_WHITE = 
-		create(
-			EpicFightMod.prefix("entity_afterimage"),
-			DefaultVertexFormat.PARTICLE,
-			VertexFormat.Mode.TRIANGLES,
-			256,
-			true,
-			true,
-			RenderType.CompositeState.builder()
-				.setShaderState(PARTICLE_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(EpicFight.identifier("textures/common/white.png"), false, false))
-				.setCullState(NO_CULL)
-				.setWriteMaskState(COLOR_WRITE)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setLightmapState(LIGHTMAP)
-				.createCompositeState(false)
-		);
-	
-	private static final RenderType ITEM_AFTERIMAGE_WHITE = 
-		create(
-			EpicFightMod.prefix("item_afterimage"),
-			DefaultVertexFormat.PARTICLE,
-			VertexFormat.Mode.QUADS,
-			256,
-			true,
-			true,
-			RenderType.CompositeState.builder()
-				.setShaderState(PARTICLE_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(EpicFight.identifier("textures/common/white.png"), false, false))
-				.setCullState(NO_CULL)
-				.setWriteMaskState(COLOR_WRITE)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setLightmapState(LIGHTMAP)
-				.createCompositeState(false)
-		);
-	
-	private static final Function<ResourceLocation, RenderType> ENTITY_PARTICLE = Util.memoize(texLocation -> {
-		return create(
-			EpicFightMod.prefix("entity_particle"),
-			DefaultVertexFormat.NEW_ENTITY,
-			VertexFormat.Mode.TRIANGLES,
-			256,
-			true,
-			true,
-			RenderType.CompositeState.builder()
-				.setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(texLocation, false, false))
-				.setWriteMaskState(COLOR_WRITE)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setCullState(NO_CULL)
-				.setLightmapState(LIGHTMAP)
-				.createCompositeState(false)
-		);
-	});
-	
-	private static final RenderType ITEM_PARTICLE = 
-		create(
-			EpicFightMod.prefix("item_particle"),
-			DefaultVertexFormat.NEW_ENTITY,
-			VertexFormat.Mode.QUADS,
-			256,
-			true,
-			true,
-			RenderType.CompositeState.builder()
-				.setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
-				.setWriteMaskState(COLOR_WRITE)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setCullState(NO_CULL)
-				.setLightmapState(LIGHTMAP)
-				.createCompositeState(false)
-		);
-	
-	private static final Function<ResourceLocation, RenderType> ENTITY_PARTICLE_STENCIL = Util.memoize(texLocation -> {
-		return create(
-			EpicFightMod.prefix("entity_particle_stencil"),
-			DefaultVertexFormat.POSITION_TEX,
-			VertexFormat.Mode.TRIANGLES,
-			256,
-			false,
-			false,
-			RenderType.CompositeState.builder()
-				.setShaderState(POSITION_TEX_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(texLocation, false, false))
-				.setWriteMaskState(DEPTH_WRITE)
-				.createCompositeState(false)
-		);
-	});
-	
-	private static final RenderType ITEM_PARTICLE_STENCIL = 
-		create(
-			EpicFightMod.prefix("item_particle_stencil"),
-			DefaultVertexFormat.POSITION_TEX,
-			VertexFormat.Mode.QUADS,
-			256,
-			false,
-			false,
-			RenderType.CompositeState.builder()
-				.setShaderState(POSITION_TEX_SHADER)
-				.setTextureState(new RenderStateShard.TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
-				.setWriteMaskState(DEPTH_WRITE)
-				.createCompositeState(false)
-		);
-	
-	private static final RenderType.CompositeRenderType BLOCK_HIGHLIGHT =
-		create(
-			EpicFightMod.prefix("block_highlight"),
-			DefaultVertexFormat.BLOCK,
-			VertexFormat.Mode.QUADS,
-			256,
-			false,
-			true,
-			RenderType.CompositeState.builder()
-				.setTextureState(new RenderStateShard.TextureStateShard(EpicFight.identifier("textures/common/white.png"), false, false))
-				.setLightmapState(LIGHTMAP)
-				.setShaderState(RENDERTYPE_TRANSLUCENT_SHADER)
-				.setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-				.setDepthTestState(EQUAL_DEPTH_TEST)
-				//.setDepthTestState(NO_DEPTH_TEST)
-				.createCompositeState(false)
-		);
+    public static RenderType debugCollider() {
+        return RenderTypes.linesDepthBias();
+    }
 
-	private static RenderType replaceTextureShard(ResourceLocation texToReplace, RenderType renderType) {
-		if (renderType instanceof CompositeRenderType compositeRenderType && compositeRenderType.state.textureState instanceof TextureStateShard texStateShard) {
-			CompositeState textureReplacedState = new CompositeState(
-				  new RenderStateShard.TextureStateShard(texToReplace, texStateShard.blur, texStateShard.mipmap)
-				, compositeRenderType.state.shaderState
-				, compositeRenderType.state.transparencyState
-				, compositeRenderType.state.depthTestState
-				, compositeRenderType.state.cullState
-				, compositeRenderType.state.lightmapState
-				, compositeRenderType.state.overlayState
-				, compositeRenderType.state.layeringState
-				, compositeRenderType.state.outputState
-				, compositeRenderType.state.texturingState
-				, compositeRenderType.state.writeMaskState
-				, compositeRenderType.state.lineState
-				, compositeRenderType.state.colorLogicState
-				, compositeRenderType.state.outlineProperty
-			);
-			
-			return new CompositeRenderType(renderType.name, renderType.format, compositeRenderType.mode, renderType.bufferSize(), renderType.affectsCrumbling(), renderType.sortOnUpload, textureReplacedState);
-		} else {
-			return null;
-		}
-	}
-	
-	public static RenderType replaceTexture(ResourceLocation texLocation, RenderType renderType) {
-		if (TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.containsKey(renderType.name)) {
-			Map<ResourceLocation, RenderType> renderTypesByTexture = TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.get(renderType.name);
-			
-			if (renderTypesByTexture.containsKey(texLocation)) {
-				return renderTypesByTexture.get(texLocation);
-			}
-		}
-		
-		RenderType textureReplacedRenderType = replaceTextureShard(texLocation, renderType);
-		
-		if (textureReplacedRenderType == null) {
-			return renderType;
-		}
-		
-		Map<ResourceLocation, RenderType> renderTypesByTexture = TRIANGLED_RENDERTYPES_BY_NAME_TEXTURE.computeIfAbsent(textureReplacedRenderType.name, k -> new HashMap<> ());
-		renderTypesByTexture.put(texLocation, textureReplacedRenderType);
-		
-		return textureReplacedRenderType;
-	}
-	
-	public static RenderType entityUIColor() {
-		return ENTITY_UI_COLORED;
-	}
-	
-	public static RenderType entityUITexture(ResourceLocation resourcelocation) {
-		return ENTITY_UI_TEXTURE.apply(resourcelocation);
-	}
-	
-	public static RenderType debugCollider() {
-		return OBB;
-	}
-	
-	public static RenderType debugQuads() {
-		return DEBUG_QUADS;
-	}
-	
-	public static RenderType guiTriangle() {
-		return GUI_TRIANGLE;
-	}
-	
-	public static RenderType overlayModel(ResourceLocation textureLocation) {
-		return OVERLAY_MODEL.apply(textureLocation);
-	}
-	
-	public static RenderType entityAfterimageStencil(ResourceLocation textureLocation) {
-		return ENTITY_PARTICLE_STENCIL.apply(textureLocation);
-	}
-	
-	public static RenderType itemAfterimageStencil() {
-		return ITEM_PARTICLE_STENCIL;
-	}
-	
-	public static RenderType entityAfterimageTranslucent(ResourceLocation textureLocation) {
-		return ENTITY_PARTICLE.apply(textureLocation);
-	}
-	
-	public static RenderType itemAfterimageTranslucent() {
-		return ITEM_PARTICLE;
-	}
-	
-	public static RenderType entityAfterimageWhite() {
-		return ENTITY_AFTERIMAGE_WHITE;
-	}
-	
-	public static RenderType itemAfterimageWhite() {
-		return ITEM_AFTERIMAGE_WHITE;
-	}
-	
-	public static RenderType blockHighlight() {
-		return BLOCK_HIGHLIGHT;
-	}
-	
-	private static final Map<Entity, CompositeRenderType> WORLD_RENDERTYPES_COLORED_GLINT = new HashMap<> ();
-	
-	public static void freeUnusedWorldRenderTypes() {
-		WORLD_RENDERTYPES_COLORED_GLINT.entrySet().removeIf(entry -> entry.getKey().isRemoved());
-	}
-	
-	public static void clearWorldRenderTypes() {
-		WORLD_RENDERTYPES_COLORED_GLINT.clear();
-	}
-	
-	public static RenderType coloredGlintWorldRendertype(Entity owner, float r, float g, float b) {
-		CompositeRenderType glintRenderType = WORLD_RENDERTYPES_COLORED_GLINT.computeIfAbsent(
-			owner,
-			k -> create(
-				EpicFightMod.prefix("colored_glint"),
-				DefaultVertexFormat.POSITION_TEX,
-				VertexFormat.Mode.TRIANGLES,
-				256,
-				false,
-				false,
-				EpicFightRenderTypes.MutableCompositeState.mutableStateBuilder()
-					.setShaderState(RENDERTYPE_ARMOR_ENTITY_GLINT_SHADER)
-					.setTextureState(new RenderStateShard.TextureStateShard(EpicFight.identifier("textures/entity/overlay/glint_white.png"), true, false))
-					.setWriteMaskState(COLOR_WRITE)
-					.setCullState(NO_CULL)
-					.setDepthTestState(EQUAL_DEPTH_TEST)
-					.setTransparencyState(GLINT_TRANSPARENCY)
-					.setTexturingState(ENTITY_GLINT_TEXTURING)
-					.createCompositeState(false)
-			));
-		
-		((MutableCompositeState)glintRenderType.state).setShaderColor(r, g, b, 1.0F);
-		
-		return glintRenderType;
-	}
-	
-	public static RenderType coloredGlintWorldRendertype(Entity owner, int r, int g, int b) {
-		return coloredGlintWorldRendertype(owner, r / 255.0F, g / 255.0F, b / 255.0F);
-	}
-	
-	//Util class
-	private EpicFightRenderTypes() {
-		super(null, null, null, -1, false, false, null, null);
-	}
+    public static RenderType debugQuads() {
+        return RenderTypes.debugQuads();
+    }
+
+    private static final GuiPipeline DIAL = GuiPipeline.of(() -> GUI_TEXTURED_TRIANGLES);
+
+    public static GuiPipeline guiTexturedTriangles() {
+        return DIAL;
+    }
+
+    public static RenderType guiTriangle() {
+        return GUI_LAYER;
+    }
+
+    public static RenderType overlayModel(Identifier texture) {
+        return ENTITY_OVERLAYS.computeIfAbsent(texture, id ->
+            layer("overlay_model", textured(ENTITY_OVERLAY, id).useLightmap().useOverlay()));
+    }
+
+    public static RenderType entityAfterimageStencil(Identifier texture) {
+        return AFTERIMAGE_STENCILS.computeIfAbsent(texture, id -> layer("entity_afterimage_stencil", textured(ACTOR_STENCIL, id)));
+    }
+
+    public static RenderType itemAfterimageStencil() {
+        return itemAfterimageStencil(TextureAtlas.LOCATION_BLOCKS);
+    }
+
+    public static RenderType itemAfterimageStencil(Identifier atlas) {
+        return ITEM_AFTERIMAGE_STENCILS.computeIfAbsent(atlas,
+            id -> layer("item_afterimage_stencil", textured(ITEM_STENCIL, id)));
+    }
+
+    public static RenderType entityAfterimageTranslucent(Identifier texture) {
+        return overlayModel(texture);
+    }
+
+    public static RenderType itemAfterimageTranslucent() {
+        return itemAfterimageTranslucent(TextureAtlas.LOCATION_BLOCKS);
+    }
+
+    public static RenderType itemAfterimageTranslucent(Identifier atlas) {
+        return ITEM_AFTERIMAGES.computeIfAbsent(atlas,
+            id -> layer("item_afterimage", textured(ITEM_OVERLAY, id).useLightmap().useOverlay().sortOnUpload()));
+    }
+
+    public static RenderType entityAfterimageWhite() {
+        return WHITE_ENTITY_AFTERIMAGE;
+    }
+
+    public static RenderType itemAfterimageWhite() {
+        return WHITE_ITEM_AFTERIMAGE;
+    }
+
+    public static RenderType blockHighlight() {
+        return BLOCK_HIGHLIGHT;
+    }
+
+    public static void freeUnusedWorldRenderTypes() {
+        GLINT_OWNERS.removeIf(Entity::isRemoved);
+        if (GLINT_OWNERS.isEmpty() && !GLINT_LAYERS.isEmpty()) clearWorldRenderTypes();
+    }
+
+    public static void clearWorldRenderTypes() {
+        var textures = Minecraft.getInstance().getTextureManager();
+        GLINT_LAYERS.keySet().forEach(rgb -> textures.release(glintId(rgb)));
+        GLINT_TEXTURES.values().forEach(TextureResources::close);
+        GLINT_TEXTURES.clear();
+        GLINT_LAYERS.clear();
+        GLINT_OWNERS.clear();
+        UI_TEXTURES.clear();
+        AFTERIMAGE_STENCILS.clear();
+        ENTITY_OVERLAYS.clear();
+    }
+
+    public static RenderType coloredGlintWorldRendertype(Entity owner, float r, float g, float b) {
+        return coloredGlintWorldRendertype(owner, channel(r), channel(g), channel(b));
+    }
+
+    public static RenderType coloredGlintWorldRendertype(Entity owner, int r, int g, int b) {
+        int rgb = Math.clamp(r, 0, 255) << 16 | Math.clamp(g, 0, 255) << 8 | Math.clamp(b, 0, 255);
+        GLINT_OWNERS.add(owner);
+        return GLINT_LAYERS.computeIfAbsent(rgb, value -> {
+            Identifier texture = glintId(value);
+            var image = new NativeImage(64, 64, false);
+            for (int y = 0; y < 64; y++) {
+                for (int x = 0; x < 64; x++) {
+                    float wave = 0.5f + 0.5f * (float) Math.cos((x + 2 * y) * Math.PI / 16);
+                    float strength = .16f + .84f * wave * wave * wave;
+                    image.setPixel(x, y, 0xff000000
+                        | Math.round(((value >> 16) & 255) * strength) << 16
+                        | Math.round(((value >> 8) & 255) * strength) << 8
+                        | Math.round((value & 255) * strength));
+                }
+            }
+            try (image) {
+                var resources = TextureResources.from2dImage(texture::toString, image);
+                Minecraft.getInstance().getTextureManager().registerProvider(texture, new ExternalTextureProvider(resources));
+                GLINT_TEXTURES.put(texture, resources);
+            }
+            return layer("colored_glint", textured(GLINT, texture).setTextureTransform(TextureTransform.ARMOR_ENTITY_GLINT_TEXTURING));
+        });
+    }
+
+    private static int channel(float component) {
+        return Math.round(Math.clamp(component, 0, 1) * 255);
+    }
+
+    private static Identifier glintId(int rgb) {
+        return id("generated/glint/" + Integer.toHexString(rgb));
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("epicfight", path);
+    }
+
+    private static RenderSetup.RenderSetupBuilder textured(RenderPipeline pipeline, Identifier texture) {
+        return RenderSetup.nonOitBuilder(pipeline).withTexture("Sampler0", texture);
+    }
+
+    private static RenderType layer(String name, RenderSetup.RenderSetupBuilder setup) {
+        return RenderTypeAccessor.epicfight$create("epicfight_" + name, setup.createRenderSetup());
+    }
+
+    private static final class LayerPipeline extends RenderPipeline {
+        LayerPipeline(String path, RenderPipeline source, PrimitiveTopology topology, DepthStencilState depth, ColorTargetState color) {
+            super(id("pipeline/" + path), source.getShaders(), source.getShaderDefines(), source.getBindGroupLayouts(),
+                color == null ? source.getColorTargetStates().toArray(ColorTargetState[]::new) : new ColorTargetState[] {color},
+                depth == null ? source.getDepthStencilState() : depth, source.getPolygonMode(), source.isCull(),
+                source.getVertexFormatBindings().toArray(VertexFormat[]::new), topology, source.pushConstantSize());
+        }
+    }
 }

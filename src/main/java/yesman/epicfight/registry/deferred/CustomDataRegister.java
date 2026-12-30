@@ -2,7 +2,7 @@ package yesman.epicfight.registry.deferred;
 
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import yesman.epicfight.registry.deferred_shim.DeferredRegisterShim;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.deferred.holders.DeferredCustomData;
@@ -30,7 +30,7 @@ public final class CustomDataRegister extends DeferredRegisterShim<CustomData<?>
     public <T> DeferredCustomData<CustomData<T>> registerCustomData(String name, Supplier<CustomData<T>> data) {
         ResourceKey<CustomData<?>> key = ResourceKey.create(
                 this.getRegistryKey(),
-                ResourceLocation.fromNamespaceAndPath(this.getNamespace(), name)
+                Identifier.fromNamespaceAndPath(this.getNamespace(), name)
         );
 
         DeferredCustomData<CustomData<T>> customData = new DeferredCustomData<>(key, data);

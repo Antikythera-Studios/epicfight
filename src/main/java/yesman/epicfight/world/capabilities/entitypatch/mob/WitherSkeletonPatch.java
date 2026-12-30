@@ -7,6 +7,7 @@ import com.google.common.collect.ImmutableMap;
 import com.mojang.datafixers.util.Pair;
 
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.PathfinderMob;
 
 import yesman.epicfight.api.animation.LivingMotions;
@@ -25,7 +26,7 @@ public class WitherSkeletonPatch<T extends PathfinderMob> extends SkeletonPatch<
 	}
 	
 	public static void initAttributes(EntityAttributeModificationEvent event) {
-		event.add(EntityType.WITHER_SKELETON, EpicFightAttributes.STUN_ARMOR, 6.0D);
+		event.add(EntityTypes.WITHER_SKELETON, EpicFightAttributes.STUN_ARMOR, 6.0D);
 	}
 	
 	@Override

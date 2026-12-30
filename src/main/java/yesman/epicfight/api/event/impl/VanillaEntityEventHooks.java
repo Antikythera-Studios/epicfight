@@ -12,7 +12,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -175,9 +175,9 @@ public final class VanillaEntityEventHooks {
     /// @see LivingEntity#hurt
     ///
     /// @return whether cancel the taken damage
-    public static boolean onDamageIncomes(LivingEntity entity, DamageSource damageSource, float amount) {
+    public static boolean onDamageIncomes(ServerLevel level, LivingEntity entity, DamageSource damageSource, float amount) {
         // Let the event passes in the cases we don't want to handle without canceling it to avoid potential issue with other mods
-        if (entity.level().isClientSide() || entity.isInvulnerableTo(damageSource) || entity.invulnerableTime > 10 && amount <= entity.lastHurt || entity.getHealth() <= 0.0F) return false;
+        if (entity.isInvulnerableTo(level, damageSource) || entity.getInvulnerableTime() > 10 && amount <= entity.lastHurt || entity.getHealth() <= 0.0F) return false;
 
         if (damageSource instanceof EpicFightDamageSource epicfightDamagesource && damageSource.getEntity() instanceof ServerPlayer serverplayer) {
             ServerPlayerPatch playerpatch = EpicFightCapabilities.getServerPlayerPatch(serverplayer);
@@ -209,7 +209,7 @@ public final class VanillaEntityEventHooks {
     /// @param amount           the amount of damage
     ///
     /// @see LivingEntity#actuallyHurt
-    public static void onCalculateDamagePre(LivingEntity hitEntity, DamageSource damageSource, float amount, Consumer<Float> modifiedDamageApplier) {
+    public static float onCalculateDamagePre(LivingEntity hitEntity, DamageSource damageSource, float amount) {
         @Nullable EpicFightDamageSource epicfightDamageSource = damageSource instanceof EpicFightDamageSource ? (EpicFightDamageSource)damageSource : null;
         @Nullable Entity causingEntity = damageSource.getEntity();
         @Nullable LivingEntityPatch<?> hitEntityPatch = EpicFightCapabilities.getEntityPatch(hitEntity, LivingEntityPatch.class);
@@ -256,7 +256,6 @@ public final class VanillaEntityEventHooks {
                 finalDamage = damageCalculator.getResult(finalDamage);
             }
 
-            modifiedDamageApplier.accept(finalDamage);
         }
 
         // Apply stun & knockback
@@ -281,8 +280,8 @@ public final class VanillaEntityEventHooks {
                     EpicFightEventHooks.Entity.ON_STUNNED.postWithListener(entityStunnedEvent, hitEntityPatch.getEventListener());
 
                     if (entityStunnedEvent.isCanceled()) {
-                        // Skip all stunnig jobs behind when canceled
-                        return;
+                        // The cancellation affects the stun, so preserve the damage.
+                        return finalDamage;
                     }
                 }
 
@@ -293,7 +292,7 @@ public final class VanillaEntityEventHooks {
                         // Solution by Cyber2049(github): Fix stun immunity
                         stunType = StunType.NONE;
 
-                        if (!hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY) && Float.compare(hitEntityPatchAsHurtable.getStunShield(), 0.0F) == 0) {
+                        if (!hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY.asHolder()) && Float.compare(hitEntityPatchAsHurtable.getStunShield(), 0.0F) == 0) {
                             float totalStunTime = (0.25F + impact * 0.1F) * (1.0F - hitEntityPatchAsHurtable.getStunReduction());
 
                             if (totalStunTime >= 0.075F) {
@@ -308,7 +307,7 @@ public final class VanillaEntityEventHooks {
                         }
                     }
                     case LONG -> {
-                        stunType = hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY) ? StunType.NONE : StunType.LONG;
+                        stunType = hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY.asHolder()) ? StunType.NONE : StunType.LONG;
                         knockBackAmount = Math.min(impact * 0.05F, 5.0F);
                         stunTime = 0.83F;
                     }
@@ -317,7 +316,7 @@ public final class VanillaEntityEventHooks {
                         stunTime = impact * 0.25F;
                     }
                     case KNOCKDOWN -> {
-                        stunType = hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY) ? StunType.NONE : StunType.KNOCKDOWN;
+                        stunType = hitEntity.hasEffect(EpicFightMobEffects.STUN_IMMUNITY.asHolder()) ? StunType.NONE : StunType.KNOCKDOWN;
                         knockBackAmount = Math.min(impact * 0.05F, 5.0F);
                         stunTime = 2.0F;
                     }
@@ -363,6 +362,20 @@ public final class VanillaEntityEventHooks {
                 }
             }
         }
+        return finalDamage;
+    }
+
+    public static void applyActualDamage(ServerLevel level, LivingEntity entity, DamageSource source,
+                                         float amount, Consumer<Float> vanilla) {
+        if (entity.isInvulnerableTo(level, source)) return;
+        float modified = onCalculateDamagePre(entity, source, amount);
+        if (!Float.isFinite(modified) || modified <= 0) return;
+        float health = entity.getHealth();
+        float absorption = entity.getAbsorptionAmount();
+        vanilla.accept(modified);
+        float applied = Math.max(0, health - entity.getHealth())
+            + Math.max(0, absorption - entity.getAbsorptionAmount());
+        if (applied > 0) onCalculateDamagePost(entity, source, applied);
     }
 
     /// Called after damage calculation is finished.
@@ -443,10 +456,10 @@ public final class VanillaEntityEventHooks {
                 }
 
                 // NeoForge uses PartEntity.getParent(); in vanilla, EnderDragonPart exposes the parent via the parentMob field
-                if (rayResult.getEntity() instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
+                if (rayResult.getEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart enderDragonPart) {
                     Entity parent = enderDragonPart.parentMob;
 
-                    if (projectile.getOwner().is(parent)) {
+                    if ((projectile.getOwner() == parent)) {
                         shouldCancel = true;
                     }
                 }
@@ -469,11 +482,16 @@ public final class VanillaEntityEventHooks {
     ///
     /// @see LivingEntity#collectEquipmentChanges
     public static void onEquipmentChanged(LivingEntity entity, ItemStack from, ItemStack to, EquipmentSlot slot) {
+        LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(entity, LivingEntityPatch.class);
+        if (entitypatch != null && entitypatch.isSettingTemporaryAttackItems() && slot.getType() == EquipmentSlot.Type.HAND) {
+            // The intermediate hands can briefly look like a dual-wield loadout and reset the innate charge.
+            return;
+        }
+
         EpicFightCapabilities.getUnparameterizedEntityPatch(entity, HurtableEntityPatch.class).ifPresent(hurtableEntitypatch -> {
             hurtableEntitypatch.setDefaultStunReduction(slot, from, to);
         });
 
-        LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(entity, LivingEntityPatch.class);
         CapabilityItem fromCap = EpicFightCapabilities.getItemStackCapability(from);
         CapabilityItem toCap = EpicFightCapabilities.getItemStackCapability(to);
 
@@ -567,10 +585,10 @@ public final class VanillaEntityEventHooks {
         });
     }
 
-    /// Called when EnderMan spawns, on the main island of Ender world
+    /// Called when Enderman spawns, on the main island of Ender world
     ///
     /// @return whether cancel the event
-    public static boolean onEnderManSapwns(EnderMan enderMan) {
+    public static boolean onEnderManSapwns(Enderman enderMan) {
         if (enderMan.level().dimension() == Level.END) {
             return EpicFightGameRules.NO_MOBS_IN_BOSSFIGHT.getRuleValue(enderMan.level()) && enderMan.position().horizontalDistanceSqr() < 40000;
         }
@@ -580,10 +598,10 @@ public final class VanillaEntityEventHooks {
 
     /// Called when Enderman tries to teleport
     ///
-    /// @see EnderMan#teleport
+    /// @see Enderman#teleport
     ///
     /// @return whether cancel the event
-    public static boolean onEndermanTeleports(EnderMan enderMan) {
+    public static boolean onEndermanTeleports(Enderman enderMan) {
         EndermanPatch endermanPatch = EpicFightCapabilities.getEntityPatch(enderMan, EndermanPatch.class);
 
         if (endermanPatch != null) {

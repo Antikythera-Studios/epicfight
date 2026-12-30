@@ -11,6 +11,6 @@ import java.util.function.Supplier;
 public final class DeferredConditional extends DeferredHolderShim<ProviderConditional.Builder, ProviderConditional.Builder> {
     @ApiStatus.Internal
     public DeferredConditional(ResourceKey<ProviderConditional.Builder> key, Supplier<ProviderConditional.Builder> supplier) {
-        super(EpicFightRegistries.Keys.PROVIDER_CONDITIONALS, key.location(), supplier);
+        super(EpicFightRegistries.Keys.PROVIDER_CONDITIONALS, key.identifier(), supplier);
     }
 }

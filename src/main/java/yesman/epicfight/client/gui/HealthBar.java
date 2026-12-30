@@ -11,9 +11,9 @@ import com.google.common.collect.Maps;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
@@ -31,8 +31,8 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import yesman.epicfight.world.effect.VisibleMobEffect;
 
 public class HealthBar extends EntityUI {
-    public static final ResourceLocation HEALTHBARS1 = EpicFight.identifier("textures/gui/healthbars1.png");
-    public static final ResourceLocation HEALTHBARS2 = EpicFight.identifier("textures/gui/healthbars2.png");
+    public static final Identifier HEALTHBARS1 = EpicFight.identifier("textures/gui/healthbars1.png");
+    public static final Identifier HEALTHBARS2 = EpicFight.identifier("textures/gui/healthbars2.png");
     public static final TagKey<EntityType<?>> BOSSES = TagKey.create(BuiltInRegistries.ENTITY_TYPE.key(), EpicFight.identifier("bosses"));
 	
 	private final Map<LivingEntity, EntityAttributeTracker> trackingEntities = Maps.newConcurrentMap();
@@ -44,7 +44,7 @@ public class HealthBar extends EntityUI {
 		
 		if (healthBarVisibility == HealthBarVisibility.NONE) {
 			return false;
-		} else if (entity.getType().is(BOSSES)) {
+		} else if (entity.getType().builtInRegistryHolder().is(BOSSES)) {
 			return false;
 		}
 		
@@ -77,13 +77,13 @@ public class HealthBar extends EntityUI {
 	}
 	
 	@Override
-	public void draw(LivingEntity entity, @Nullable LivingEntityPatch<?> entitypatch, LocalPlayerPatch playerpatch, PoseStack poseStack, MultiBufferSource buffers, float partialTicks) {
+	public void draw(LivingEntity entity, @Nullable LivingEntityPatch<?> entitypatch, LocalPlayerPatch playerpatch, PoseStack poseStack, SubmitNodeCollector buffers, float partialTicks) {
 		poseStack.pushPose();
 		
 		setupPoseStack(poseStack, entity, 0.0F, entity.getBbHeight() + 0.25F, 0.0F, true, partialTicks);
 		Collection<MobEffectInstance> activeEffects = entity.getActiveEffects(); 
 		
-		if (!activeEffects.isEmpty() && !entity.is(playerpatch.getOriginal())) {
+		if (!activeEffects.isEmpty() && (entity != playerpatch.getOriginal())) {
 			Iterator<MobEffectInstance> iter = activeEffects.iterator();
 			int acives = activeEffects.size();
 			int row = acives > 1 ? 1 : 0;
@@ -95,17 +95,17 @@ public class HealthBar extends EntityUI {
 				for (int j = 0; j <= row; j++) {
 					MobEffectInstance effectInstance = iter.next();
 					MobEffect effect = effectInstance.getEffect().value();
-					ResourceLocation rl;
+					Identifier rl;
 					
 					if (effect instanceof VisibleMobEffect visibleMobEffect) {
 						rl = visibleMobEffect.getIcon(effectInstance);
 					} else {
-						rl = ResourceLocation.fromNamespaceAndPath(BuiltInRegistries.MOB_EFFECT.getKey(effect).getNamespace(), "textures/mob_effect/" + BuiltInRegistries.MOB_EFFECT.getKey(effect).getPath() + ".png");
+						rl = Identifier.fromNamespaceAndPath(BuiltInRegistries.MOB_EFFECT.getKey(effect).getNamespace(), "textures/mob_effect/" + BuiltInRegistries.MOB_EFFECT.getKey(effect).getPath() + ".png");
 					}
 					
 					float x = startX + 0.3F * j;
 					float y = startY + -0.3F * i;
-					drawUIAsLevelModel(poseStack.last(), rl, buffers, x, y, x + 0.3F, y + 0.3F, 0, 0, 256, 256, 256);
+					drawUIAsLevelModel(poseStack, rl, buffers, x, y, x + 0.3F, y + 0.3F, 0, 0, 256, 256, 256);
 					
 					if (!iter.hasNext()) {
 						break;
@@ -115,7 +115,7 @@ public class HealthBar extends EntityUI {
 		}
 		
 		EntityAttributeTracker attributeTracker = this.trackingEntities.get(entity);
-		ResourceLocation healthBarTexture;
+		Identifier healthBarTexture;
 		int damageColor;
 		int textureIndex;
 		
@@ -139,21 +139,21 @@ public class HealthBar extends EntityUI {
 		float healthEnd;
 		
 		// Draw health bar background
-		drawUIAsLevelModel(poseStack.last(), healthBarTexture, buffers, -0.5F, -healthBarHeight, 0.5F, healthBarHeight, 0, (texV) / 64.0F, 1.0F, (texV + 5) / 64.0F);
+		drawUIAsLevelModel(poseStack, healthBarTexture, buffers, -0.5F, -healthBarHeight, 0.5F, healthBarHeight, 0, (texV) / 64.0F, 1.0F, (texV + 5) / 64.0F);
 		
 		if (partialAbsorption > 0.0F || attributeTracker.absorptionState.hasAnimation()) {
 			boolean isTotalOverMaxHealth = (partialHealth + partialAbsorption) > maxHealth;
-			float absorptionStart = isTotalOverMaxHealth ? Mth.clamp(partialHealth / (partialHealth + partialAbsorption), 0.0F, 1.0F) : partialHealth / maxHealth;
-			float absorptionEnd = isTotalOverMaxHealth ? Mth.clamp((partialHealth + partialAbsorption) / maxHealth, 0.0F, 1.0F) : (partialHealth + partialAbsorption) / maxHealth;
+			float absorptionStart = isTotalOverMaxHealth ? Math.clamp(partialHealth / (partialHealth + partialAbsorption), 0.0F, 1.0F) : partialHealth / maxHealth;
+			float absorptionEnd = isTotalOverMaxHealth ? Math.clamp((partialHealth + partialAbsorption) / maxHealth, 0.0F, 1.0F) : (partialHealth + partialAbsorption) / maxHealth;
 			
 			// Draw absorption amount
-			drawUIAsLevelModel(poseStack.last(), HEALTHBARS2, buffers, absorptionStart - 0.5F, -healthBarHeight, absorptionEnd - 0.5F, healthBarHeight, absorptionStart, 0.921875F, absorptionEnd, 1.0F);
+			drawUIAsLevelModel(poseStack, HEALTHBARS2, buffers, absorptionStart - 0.5F, -healthBarHeight, absorptionEnd - 0.5F, healthBarHeight, absorptionStart, 0.921875F, absorptionEnd, 1.0F);
 			
 			if (attributeTracker.absorptionState.hasAnimation()) {
-				float lostAbsorptionStart = Mth.clamp(entity.getAbsorptionAmount() / partialAbsorption, 0.0F, 1.0F);
+				float lostAbsorptionStart = Math.clamp(entity.getAbsorptionAmount() / partialAbsorption, 0.0F, 1.0F);
 				lostAbsorptionStart = absorptionStart + (absorptionEnd - absorptionStart) * lostAbsorptionStart;
 				// Draw lost absorption amount
-				drawColoredQuadAsLevelModel(poseStack.last(), buffers, lostAbsorptionStart - 0.5F, -innerHealthBarHeight, absorptionEnd - 0.5F, innerHealthBarHeight, 0x64FF1200);
+				drawColoredQuadAsLevelModel(poseStack, buffers, lostAbsorptionStart - 0.5F, -innerHealthBarHeight, absorptionEnd - 0.5F, innerHealthBarHeight, 0x64FF1200);
 			}
 			
 			healthEnd = isTotalOverMaxHealth ? absorptionStart : 1.0F;
@@ -161,36 +161,36 @@ public class HealthBar extends EntityUI {
 			healthEnd = 1.0F;
 		}
 		
-		float ratio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
+		float ratio = Math.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
 		float filledHealthEnd = Math.max(-0.5F + ratio * healthEnd, -0.46875F);
 		
 		// Draw health amount
-		drawUIAsLevelModel(poseStack.last(), healthBarTexture, buffers, -0.5F, -healthBarHeight, filledHealthEnd, healthBarHeight, 0.0F, (texV + 5) / 64.0F, ratio * healthEnd, (texV + 10) / 64.0F);
+		drawUIAsLevelModel(poseStack, healthBarTexture, buffers, -0.5F, -healthBarHeight, filledHealthEnd, healthBarHeight, 0.0F, (texV + 5) / 64.0F, ratio * healthEnd, (texV + 10) / 64.0F);
 		
 		if (attributeTracker.healthState.hasAnimation()) {
-			float animatedHealthRatio = Mth.clamp(partialHealth / maxHealth, 0.0F, 1.0F);
+			float animatedHealthRatio = Math.clamp(partialHealth / maxHealth, 0.0F, 1.0F);
 			float animatedHealthModelX = Math.min(-0.5F + animatedHealthRatio, 0.46875F);
 			
 			// Draw lost health amount
-			drawColoredQuadAsLevelModel(poseStack.last(), buffers, filledHealthEnd, -innerHealthBarHeight, animatedHealthModelX, innerHealthBarHeight, damageColor);
+			drawColoredQuadAsLevelModel(poseStack, buffers, filledHealthEnd, -innerHealthBarHeight, animatedHealthModelX, innerHealthBarHeight, damageColor);
 		}
 		
 		if (attributeTracker.stunShieldState != null) {
 			if (Float.compare(entitypatch.getStunShield(), 0.0F) != 0) {
 				// Draw stun shield background
-				drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.5F, -0.08F, 0.5F, -healthBarHeight, 1, 0, 63, 5, 256);
+				drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.5F, -0.08F, 0.5F, -healthBarHeight, 1, 0, 63, 5, 256);
 				
-				float stunShieldRatio = Mth.clamp(entitypatch.getStunShield() / entitypatch.getMaxStunShield(), 0.0F, 1.0F);
+				float stunShieldRatio = Math.clamp(entitypatch.getStunShield() / entitypatch.getMaxStunShield(), 0.0F, 1.0F);
 				float shieldRatio = -0.5F + stunShieldRatio;
 				int stunShieldTextureRatio = (int) (62 * stunShieldRatio);
 				
 				// Draw stun shield amount
-				drawUIAsLevelModel(poseStack.last(), BATTLE_ICON, buffers, -0.5F, -0.08F, shieldRatio, -healthBarHeight, 1, 5, stunShieldTextureRatio, 10, 256);
+				drawUIAsLevelModel(poseStack, BATTLE_ICON, buffers, -0.5F, -0.08F, shieldRatio, -healthBarHeight, 1, 5, stunShieldTextureRatio, 10, 256);
 				
-				float animatedStunShieldPosition = Mth.clamp(attributeTracker.stunShieldState.getAnimatedValue(entity.tickCount, partialTicks) / entitypatch.getMaxStunShield(), 0.0F, 1.0F);
+				float animatedStunShieldPosition = Math.clamp(attributeTracker.stunShieldState.getAnimatedValue(entity.tickCount, partialTicks) / entitypatch.getMaxStunShield(), 0.0F, 1.0F);
 				
 				// Draw lost stun shield amount
-				drawColoredQuadAsLevelModel(poseStack.last(), buffers, shieldRatio, -0.08F, animatedStunShieldPosition - 0.5F, -healthBarHeight, 0x88FF1200);
+				drawColoredQuadAsLevelModel(poseStack, buffers, shieldRatio, -0.08F, animatedStunShieldPosition - 0.5F, -healthBarHeight, 0x88FF1200);
 			}
 		}
 		

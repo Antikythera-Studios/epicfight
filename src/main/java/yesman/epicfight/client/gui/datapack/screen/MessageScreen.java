@@ -1,5 +1,4 @@
 package yesman.epicfight.client.gui.datapack.screen;
-import net.minecraft.client.Minecraft;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -7,10 +6,9 @@ import java.util.function.Consumer;
 import javax.annotation.Nullable;
 
 import io.netty.util.internal.StringUtil;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -29,7 +27,6 @@ public class MessageScreen<T> extends Screen {
 	protected Component okButtomTitle;
 	protected Component cancelButtomTitle;
 	
-	protected int layerFarPlane = 100;
 	
 	public MessageScreen(String title, String message, Screen parentScreen, Button.OnPress onOkPres, int width, int height) {
 		this(title, Component.literal(message), parentScreen, onOkPres, null, width, height);
@@ -54,7 +51,6 @@ public class MessageScreen<T> extends Screen {
 		this.messageBoxHeight = height;
 		this.onOkPressWithInput = null;
 		this.inputWidget = null;
-		this.minecraft = Minecraft.getInstance();
 	}
 	
 	public MessageScreen(String title, String message, Screen parentScreen, Consumer<T> onOkPressWithInput, @Nullable Button.OnPress onCancelPress, DataBindingComponent<T, ?> inputWidget, int width, int height) {
@@ -68,7 +64,6 @@ public class MessageScreen<T> extends Screen {
 		this.messageBoxHeight = height;
 		this.onOkPressWithInput = onOkPressWithInput;
 		this.inputWidget = inputWidget;
-		this.minecraft = Minecraft.getInstance();
 	}
 	
 	public MessageScreen<T> autoCalculateHeight() {
@@ -91,7 +86,7 @@ public class MessageScreen<T> extends Screen {
 	
 	@Override
 	protected void init() {
-		this.parentScreen.init(this.minecraft, this.width, this.height);
+		this.parentScreen.init(this.width, this.height);
 		int height = this.messageBoxHeight / 2;
 		
 		int stringWidthOk = this.minecraft.font.width(this.okButtomTitle != null ? this.okButtomTitle : CommonComponents.GUI_OK) + 10;
@@ -123,11 +118,18 @@ public class MessageScreen<T> extends Screen {
 	}
 	
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.parentScreen.render(guiGraphics, mouseX, mouseY, partialTick);
-		
-		guiGraphics.pose().pushPose();
-		guiGraphics.pose().translate(0, 0, this.layerFarPlane);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		graphics.extractWithoutMouse(() -> this.parentScreen.extractBackground(graphics));
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+	    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+	    float partialTick = guiGraphics.partialTicks();
+		guiGraphics.extractWithoutMouse(() -> this.parentScreen.extractRenderState(guiGraphics));
+		guiGraphics.nextStratum();
 		guiGraphics.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
 		
 		int width = this.messageBoxWidth / 2;
@@ -142,12 +144,12 @@ public class MessageScreen<T> extends Screen {
 		int y = this.height / 2 - height + 10;
 		
 		if (!StringUtil.isNullOrEmpty(this.title.getString())) {
-			guiGraphics.drawString(this.font, this.title, this.width / 2 - messageWidth / 2, y, 16777215);
+			guiGraphics.text(this.font, this.title, this.width / 2 - messageWidth / 2, y, 0xFFFFFFFF);
 			y += 20;
 		}
 		
 		for (FormattedCharSequence charSequence : messageLines) {
-			guiGraphics.drawString(this.font, charSequence, this.width / 2 - width + 8, y, 16777215);
+			guiGraphics.text(this.font, charSequence, this.width / 2 - width + 8, y, 0xFFFFFFFF);
 			y += 15;
 		}
 		
@@ -157,15 +159,6 @@ public class MessageScreen<T> extends Screen {
 			this.inputWidget._setY(y + 8);
 		}
 		
-		for (Renderable renderable : this.renderables) {
-            renderable.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-		
-		guiGraphics.pose().popPose();
-	}
-	
-	public MessageScreen<T> setLayerFarPlane(int i) {
-		this.layerFarPlane = i;
-		return this;
+		super.extractRenderState(guiGraphics);
 	}
 }

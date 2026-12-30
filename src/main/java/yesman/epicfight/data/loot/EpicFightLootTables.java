@@ -1,13 +1,14 @@
 package yesman.epicfight.data.loot;
-import net.minecraft.resources.ResourceLocation;
+
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
-import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import yesman.epicfight.api.event.types.registry.RegisterMobSkillBookLootTableEvent;
@@ -24,7 +25,7 @@ public class EpicFightLootTables {
 
 		LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
 			if (source.isBuiltin()) {
-				ResourceLocation name = key.location();
+				Identifier name = key.identifier();
 				modifyBuiltinLootTable(name, tableBuilder);
 				modifyEntityLootTable(name, tableBuilder);
 			}
@@ -33,7 +34,7 @@ public class EpicFightLootTables {
 
 	/// Injects skill book drops into entity loot tables.
 	/// Entity loot tables have keys like "minecraft:entities/zombie".
-	private static void modifyEntityLootTable(ResourceLocation name, LootTable.Builder tableBuilder) {
+	private static void modifyEntityLootTable(Identifier name, LootTable.Builder tableBuilder) {
 		if (!name.getNamespace().equals("minecraft") || !name.getPath().startsWith("entities/")) {
 			return;
 		}
@@ -42,7 +43,7 @@ public class EpicFightLootTables {
 		// Find the entity type that matches this loot table
 		for (var entry : OnSkillBookDroppedByEntity.getSkillLootPools().entrySet()) {
 			EntityType<?> entityType = entry.getKey();
-			ResourceLocation entityKey = EntityType.getKey(entityType);
+			Identifier entityKey = EntityType.getKey(entityType);
 			if (entityKey.getPath().equals(entityTypeName)) {
 				// Add all pool builders from the skill loot table to the entity's loot table
 				for (var poolBuilder : entry.getValue()) {
@@ -53,23 +54,23 @@ public class EpicFightLootTables {
 		}
 	}
 
-	private static void modifyBuiltinLootTable(ResourceLocation name, LootTable.Builder tableBuilder) {
+	private static void modifyBuiltinLootTable(Identifier name, LootTable.Builder tableBuilder) {
 		int modifier = CommonConfig.skillBookChestLootModifier;
 		int dropChance = 100 + modifier;
 		int antiDropChance = 100 - modifier;
 		float dropChanceModifier = dropChance / (float)(antiDropChance + dropChance);
 
-		if (name.equals(BuiltInLootTables.DESERT_PYRAMID.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 2.0F))
+		if (name.equals(BuiltInLootTables.DESERT_PYRAMID.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 2))
 				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-					EpicFightSkills.BERSERKER,
-					EpicFightSkills.STAMINA_PILLAGER,
-					EpicFightSkills.TECHNICIAN,
-					EpicFightSkills.SWORD_MASTER,
-					EpicFightSkills.GUARD,
-					EpicFightSkills.STEP,
-					EpicFightSkills.ROLL,
-					EpicFightSkills.PHANTOM_ASCENT
+					EpicFightSkills.BERSERKER.asHolder(),
+					EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+					EpicFightSkills.TECHNICIAN.asHolder(),
+					EpicFightSkills.SWORD_MASTER.asHolder(),
+					EpicFightSkills.GUARD.asHolder(),
+					EpicFightSkills.STEP.asHolder(),
+					EpicFightSkills.ROLL.asHolder(),
+					EpicFightSkills.PHANTOM_ASCENT.asHolder()
 				)).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier)))
 			);
 
@@ -78,17 +79,17 @@ public class EpicFightLootTables {
 			);
 		}
 
-		if (name.equals(BuiltInLootTables.JUNGLE_TEMPLE.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 2.0F))
+		if (name.equals(BuiltInLootTables.JUNGLE_TEMPLE.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 2))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL,
-				EpicFightSkills.PHANTOM_ASCENT
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder(),
+				EpicFightSkills.PHANTOM_ASCENT.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier))
         	);
 
@@ -97,124 +98,124 @@ public class EpicFightLootTables {
 			);
 		}
 
-		if (name.equals(BuiltInLootTables.SIMPLE_DUNGEON.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 3.0F))
+		if (name.equals(BuiltInLootTables.SIMPLE_DUNGEON.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 3))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
         	);
 		}
 
-		if (name.equals(BuiltInLootTables.ABANDONED_MINESHAFT.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 3.0F))
+		if (name.equals(BuiltInLootTables.ABANDONED_MINESHAFT.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 3))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
         	);
 		}
 
-		if (name.equals(BuiltInLootTables.PILLAGER_OUTPOST.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 3.0F))
+		if (name.equals(BuiltInLootTables.PILLAGER_OUTPOST.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 3))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
         	);
 		}
 
-		if (name.equals(BuiltInLootTables.UNDERWATER_RUIN_BIG.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 3.0F))
+		if (name.equals(BuiltInLootTables.UNDERWATER_RUIN_BIG.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 3))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL,
-				EpicFightSkills.PHANTOM_ASCENT
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder(),
+				EpicFightSkills.PHANTOM_ASCENT.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
         	);
 		}
 
-		if (name.equals(BuiltInLootTables.SHIPWRECK_MAP.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 2.0F))
+		if (name.equals(BuiltInLootTables.SHIPWRECK_MAP.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 2))
         		.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder()
         		))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
         	);
 		}
 
-		if (name.equals(BuiltInLootTables.STRONGHOLD_LIBRARY.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 5.0F))
+		if (name.equals(BuiltInLootTables.STRONGHOLD_LIBRARY.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 5))
 				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.HYPERVITALITY,
-				EpicFightSkills.FORBIDDEN_STRENGTH,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL,
-				EpicFightSkills.PHANTOM_ASCENT
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.HYPERVITALITY.asHolder(),
+				EpicFightSkills.FORBIDDEN_STRENGTH.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder(),
+				EpicFightSkills.PHANTOM_ASCENT.asHolder()
 				))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
 			);
 		}
 
-		if (name.equals(BuiltInLootTables.WOODLAND_MANSION.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 5.0F))
+		if (name.equals(BuiltInLootTables.WOODLAND_MANSION.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 5))
 				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.HYPERVITALITY,
-				EpicFightSkills.FORBIDDEN_STRENGTH,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL,
-				EpicFightSkills.PHANTOM_ASCENT
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.HYPERVITALITY.asHolder(),
+				EpicFightSkills.FORBIDDEN_STRENGTH.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder(),
+				EpicFightSkills.PHANTOM_ASCENT.asHolder()
 				))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
 			);
 		}
 
-		if (name.equals(BuiltInLootTables.BASTION_OTHER.location())) {
-			tableBuilder.withPool(LootPool.lootPool().setRolls(UniformGenerator.between(1.0F, 4.0F))
+		if (name.equals(BuiltInLootTables.BASTION_OTHER.identifier())) {
+			tableBuilder.withPool(LootPool.lootPool().setRolls(ContextIntProviders.between(1, 4))
 				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-				EpicFightSkills.BERSERKER,
-				EpicFightSkills.STAMINA_PILLAGER,
-				EpicFightSkills.TECHNICIAN,
-				EpicFightSkills.SWORD_MASTER,
-				EpicFightSkills.HYPERVITALITY,
-				EpicFightSkills.FORBIDDEN_STRENGTH,
-				EpicFightSkills.GUARD,
-				EpicFightSkills.STEP,
-				EpicFightSkills.ROLL,
-				EpicFightSkills.PHANTOM_ASCENT
+				EpicFightSkills.BERSERKER.asHolder(),
+				EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+				EpicFightSkills.TECHNICIAN.asHolder(),
+				EpicFightSkills.SWORD_MASTER.asHolder(),
+				EpicFightSkills.HYPERVITALITY.asHolder(),
+				EpicFightSkills.FORBIDDEN_STRENGTH.asHolder(),
+				EpicFightSkills.GUARD.asHolder(),
+				EpicFightSkills.STEP.asHolder(),
+				EpicFightSkills.ROLL.asHolder(),
+				EpicFightSkills.PHANTOM_ASCENT.asHolder()
 				))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
 			);
 		}
@@ -229,199 +230,199 @@ public class EpicFightLootTables {
         int antiDropChance = 100 - modifier;
         float dropChanceModifier = antiDropChance == 0 ? Float.MAX_VALUE : dropChance / (float) antiDropChance;
 
-        event.add(EntityType.ZOMBIE, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F))
+        event.add(EntityTypes.ZOMBIE, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1))
             .when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.BERSERKER,
-                1.0F, EpicFightSkills.STAMINA_PILLAGER,
-                1.0F, EpicFightSkills.ROLL,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.GUARD,
-                0.5F, EpicFightSkills.ENDURANCE
+                1.0F, EpicFightSkills.BERSERKER.asHolder(),
+                1.0F, EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                0.5F, EpicFightSkills.ENDURANCE.asHolder()
             )))
         );
 
-        event.add(EntityType.HUSK, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.HUSK, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.BERSERKER,
-                1.0F, EpicFightSkills.STAMINA_PILLAGER,
-                1.0F, EpicFightSkills.ROLL,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.GUARD,
-                0.5F, EpicFightSkills.ENDURANCE
+                1.0F, EpicFightSkills.BERSERKER.asHolder(),
+                1.0F, EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                0.5F, EpicFightSkills.ENDURANCE.asHolder()
             )))
         );
 
-        event.add(EntityType.DROWNED, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.DROWNED, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.BERSERKER,
-                1.0F, EpicFightSkills.STAMINA_PILLAGER,
-                1.0F, EpicFightSkills.ROLL,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.GUARD,
-                0.5F, EpicFightSkills.ENDURANCE
+                1.0F, EpicFightSkills.BERSERKER.asHolder(),
+                1.0F, EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                0.5F, EpicFightSkills.ENDURANCE.asHolder()
             )))
         );
 
-        event.add(EntityType.SKELETON, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.SKELETON, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.SWORD_MASTER,
-                1.0F, EpicFightSkills.TECHNICIAN,
-                1.0F, EpicFightSkills.ROLL,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.GUARD,
-                0.5F, EpicFightSkills.EMERGENCY_ESCAPE
+                1.0F, EpicFightSkills.SWORD_MASTER.asHolder(),
+                1.0F, EpicFightSkills.TECHNICIAN.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                0.5F, EpicFightSkills.EMERGENCY_ESCAPE.asHolder()
             )))
         );
 
-        event.add(EntityType.STRAY, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.STRAY, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.SWORD_MASTER,
-                1.0F, EpicFightSkills.TECHNICIAN,
-                1.0F, EpicFightSkills.ROLL,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.GUARD,
-                0.5F, EpicFightSkills.EMERGENCY_ESCAPE
+                1.0F, EpicFightSkills.SWORD_MASTER.asHolder(),
+                1.0F, EpicFightSkills.TECHNICIAN.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                0.5F, EpicFightSkills.EMERGENCY_ESCAPE.asHolder()
             )))
         );
 
-        event.add(EntityType.SPIDER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.SPIDER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.ROLL,
-                EpicFightSkills.STEP,
-                EpicFightSkills.GUARD
+                EpicFightSkills.ROLL.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.CAVE_SPIDER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.CAVE_SPIDER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.ROLL,
-                EpicFightSkills.STEP,
-                EpicFightSkills.GUARD
+                EpicFightSkills.ROLL.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.CREEPER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.CREEPER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.HYPERVITALITY,
-                EpicFightSkills.IMPACT_GUARD
+                EpicFightSkills.HYPERVITALITY.asHolder(),
+                EpicFightSkills.IMPACT_GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.ENDERMAN, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.ENDERMAN, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.HYPERVITALITY,
-                EpicFightSkills.FORBIDDEN_STRENGTH,
-                EpicFightSkills.ENDURANCE,
-                EpicFightSkills.EMERGENCY_ESCAPE,
-                EpicFightSkills.PARRYING,
-                EpicFightSkills.IMPACT_GUARD
+                EpicFightSkills.HYPERVITALITY.asHolder(),
+                EpicFightSkills.FORBIDDEN_STRENGTH.asHolder(),
+                EpicFightSkills.ENDURANCE.asHolder(),
+                EpicFightSkills.EMERGENCY_ESCAPE.asHolder(),
+                EpicFightSkills.PARRYING.asHolder(),
+                EpicFightSkills.IMPACT_GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.VINDICATOR, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.VINDICATOR, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.HYPERVITALITY,
-                EpicFightSkills.BERSERKER,
-                EpicFightSkills.GUARD,
-                EpicFightSkills.STEP,
-                EpicFightSkills.ROLL
+                EpicFightSkills.HYPERVITALITY.asHolder(),
+                EpicFightSkills.BERSERKER.asHolder(),
+                EpicFightSkills.GUARD.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.ROLL.asHolder()
             )))
         );
 
-        event.add(EntityType.PILLAGER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.PILLAGER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.HYPERVITALITY,
-                EpicFightSkills.STAMINA_PILLAGER,
-                EpicFightSkills.GUARD,
-                EpicFightSkills.STEP,
-                EpicFightSkills.ROLL
+                EpicFightSkills.HYPERVITALITY.asHolder(),
+                EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                EpicFightSkills.GUARD.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.ROLL.asHolder()
             )))
         );
 
-        event.add(EntityType.WITCH, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.WITCH, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.FORBIDDEN_STRENGTH,
-                EpicFightSkills.BERSERKER
+                EpicFightSkills.FORBIDDEN_STRENGTH.asHolder(),
+                EpicFightSkills.BERSERKER.asHolder()
             )))
         );
 
-        event.add(EntityType.EVOKER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.EVOKER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.PARRYING,
-                EpicFightSkills.IMPACT_GUARD
+                EpicFightSkills.PARRYING.asHolder(),
+                EpicFightSkills.IMPACT_GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.EVOKER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.1F * dropChanceModifier))
+        event.add(EntityTypes.EVOKER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.1F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.DEATH_HARVEST,
-                EpicFightSkills.EMERGENCY_ESCAPE
+                EpicFightSkills.DEATH_HARVEST.asHolder(),
+                EpicFightSkills.EMERGENCY_ESCAPE.asHolder()
             )))
         );
 
-        event.add(EntityType.PIGLIN, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.PIGLIN, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.SWORD_MASTER,
-                EpicFightSkills.STAMINA_PILLAGER,
-                EpicFightSkills.GUARD,
-                EpicFightSkills.STEP,
-                EpicFightSkills.ROLL
+                EpicFightSkills.SWORD_MASTER.asHolder(),
+                EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                EpicFightSkills.GUARD.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.ROLL.asHolder()
             )))
         );
 
-        event.add(EntityType.PIGLIN_BRUTE, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.PIGLIN_BRUTE, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.HYPERVITALITY,
-                EpicFightSkills.PARRYING,
-                EpicFightSkills.ENDURANCE,
-                EpicFightSkills.IMPACT_GUARD
+                EpicFightSkills.HYPERVITALITY.asHolder(),
+                EpicFightSkills.PARRYING.asHolder(),
+                EpicFightSkills.ENDURANCE.asHolder(),
+                EpicFightSkills.IMPACT_GUARD.asHolder()
             )))
         );
 
-        event.add(EntityType.ZOMBIFIED_PIGLIN, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.ZOMBIFIED_PIGLIN, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.BERSERKER,
-                EpicFightSkills.STAMINA_PILLAGER,
-                EpicFightSkills.GUARD,
-                EpicFightSkills.STEP,
-                EpicFightSkills.ROLL
+                EpicFightSkills.BERSERKER.asHolder(),
+                EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                EpicFightSkills.GUARD.asHolder(),
+                EpicFightSkills.STEP.asHolder(),
+                EpicFightSkills.ROLL.asHolder()
             )))
         );
 
-        event.add(EntityType.WITHER_SKELETON, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+        event.add(EntityTypes.WITHER_SKELETON, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                1.0F, EpicFightSkills.SWORD_MASTER,
-                1.0F, EpicFightSkills.STAMINA_PILLAGER,
-                1.0F, EpicFightSkills.GUARD,
-                1.0F, EpicFightSkills.STEP,
-                1.0F, EpicFightSkills.ROLL,
-                0.75F, EpicFightSkills.DEATH_HARVEST
+                1.0F, EpicFightSkills.SWORD_MASTER.asHolder(),
+                1.0F, EpicFightSkills.STAMINA_PILLAGER.asHolder(),
+                1.0F, EpicFightSkills.GUARD.asHolder(),
+                1.0F, EpicFightSkills.STEP.asHolder(),
+                1.0F, EpicFightSkills.ROLL.asHolder(),
+                0.75F, EpicFightSkills.DEATH_HARVEST.asHolder()
             )))
         );
 
-        event.add(EntityType.WITHER, LootPool.lootPool()
-            .setRolls(ConstantValue.exactly(1.0F))
+        event.add(EntityTypes.WITHER, LootPool.lootPool()
+            .setRolls(ContextIntProviders.exactly(1))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
-                EpicFightSkills.DEATH_HARVEST
+                EpicFightSkills.DEATH_HARVEST.asHolder()
             )))
         );
     }

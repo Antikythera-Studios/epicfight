@@ -1,7 +1,6 @@
 package yesman.epicfight.client.gui.screen;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,9 +28,6 @@ public class EmoteWheelScreen extends Screen {
     public EmoteWheelScreen(LocalPlayerPatch playerpatch) {
         super(Component.empty());
 
-        // Load minecraft instance preemptively
-        this.minecraft = Minecraft.getInstance();
-
         this.emoteWheelTab = new EmoteWheelTab(
             this.minecraft.font,
             playerpatch.getEmoteSlots(),
@@ -51,16 +47,16 @@ public class EmoteWheelScreen extends Screen {
         this.emoteWheelTab.playTabTransition(EmoteWheelTab.TransitionType.ZOOM_IN, ANIMATION_TIME);
 
         this.editEmoteButton =
-            AnchoredButton.buttonBuilder(Component.translatable(LangKeys.GUI_MESSAGE_EMOTE_EDIT), button -> Minecraft.getInstance().setScreen(new EmoteEditScreen(playerpatch)))
+            AnchoredButton.buttonBuilder(Component.translatable(LangKeys.GUI_MESSAGE_EMOTE_EDIT), button -> this.minecraft.gui.setScreen(new EmoteEditScreen(playerpatch)))
                 .horizontalAnchorType(AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH)
                 .verticalAnchorType(AnchoredWidget.VerticalAnchorType.TOP_HEIGHT)
                 .xParams(10, 80)
                 .yParams(20, 18)
                 .theme(AnchoredButton.BuiltInTheme.BLACK)
-                .highlihgtFontWhen(AbstractWidget::isHoveredOrFocused)
+                .highlihgtFontWhen(AbstractWidget::isHighlighted)
             .build();
 
-        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.SPYGLASS_USE, 1.0F, 5.0F));
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(SoundEvents.SPYGLASS_USE), 1.0F, 5.0F));
     }
 
     @Override
@@ -77,20 +73,24 @@ public class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
+        this.extractBackground(guiGraphics);
 
         for (Renderable renderable : this.renderables) {
             if (this.showUpAnimTime < ANIMATION_TIME && renderable != this.emoteWheelTab) {
                 continue;
             }
 
-            renderable.render(guiGraphics, mouseX, mouseY, partialTick);
+            renderable.extractRenderState(guiGraphics);
         }
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTick = guiGraphics.partialTicks();
         float animationScale = MathUtils.bezierCurve(Math.min(this.showUpAnimTime + partialTick, ANIMATION_TIME) / ANIMATION_TIME);
         guiGraphics.fillGradient(0, 0, this.width, (int)(animationScale * (this.height / 3)), 0xFF0A0A0A, 0x00000000);
         guiGraphics.fillGradient(0, (int)(this.height - animationScale * (this.height / 3)), this.width, this.height, 0x00000000, 0xFF0A0A0A);
@@ -104,11 +104,17 @@ public class EmoteWheelScreen extends Screen {
         if (this.shouldHoldToPresist && !InputManager.isActionPhysicallyActive(EpicFightInputAction.OPEN_EMOTE_WHEEL_SCREEN)) {
             if (this.emoteWheelTab.isHoveringValidEmoteButton()) {
                 this.emoteWheelTab.getHoveringWheel().onPress();
+                return;
             } else if (this.emoteWheelTab.getFocused() instanceof EmoteWheelTab.WheelPage wheelTab && wheelTab.getFocusedWheelButton() != null) {
-                wheelTab.getFocusedWheelButton().onPress();
+                var focused = wheelTab.getFocusedWheelButton();
+                if (focused.getEmote() != null) {
+                    focused.onPress();
+                    return;
+                }
             }
 
             this.onClose();
+            return;
         }
 
         ++this.showUpAnimTime;
@@ -122,8 +128,8 @@ public class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    public void onClose() {
-        super.onClose();
+    public void removed() {
+        super.removed();
         this.emoteWheelTab.destroyModelPreviewerBuffers();
     }
 

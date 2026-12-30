@@ -1,6 +1,8 @@
 package yesman.epicfight.client.gui.datapack.widgets;
 
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -12,24 +14,24 @@ import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
-import org.lwjgl.opengl.GL11;
-
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.PopupBox.PopupBoxProvider;
 import yesman.epicfight.client.gui.datapack.widgets.PopupBox.RegistryPopupBox;
@@ -65,7 +67,9 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		gb.columns.forEach(this.columns::put);
 		
 		this.resize(gb.parentScreenRectangleProvider.get());
-		this.setX(gb.x1);
+		if (this.horizontalSizingOption == null) {
+			this.setX(gb.x1);
+		}
 		
 		if (gb.rowEditButtons.add) {
 			this.rowEditButtons.add(ResizableButton.builder(Component.literal("+"), (button) -> gb.onAddPress.accept(this, button)).pos(0, 0).size(12, 12).build());
@@ -95,11 +99,24 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	}
 	
 	public int addRow(int rowposition, IntConsumer onAdd, Object... defaultValues) {
+		if (rowposition < 0 || rowposition > this.children().size()) {
+			throw new IndexOutOfBoundsException(rowposition);
+		}
 		this.editingColumn = null;
 		this.editingWidget = null;
 		
 		Row row = new Row();
-		this.children().add(rowposition, row);
+		int appended = this.addEntry(row);
+		if (rowposition != appended) {
+			var order = new IdentityHashMap<Row, Integer>();
+			for (int index = 0; index < appended; index++) {
+				order.put(this.children().get(index), index < rowposition ? index : index + 1);
+			}
+			order.put(row, rowposition);
+			this.sort(Comparator.comparingInt(order::get));
+		}
+		this.setScrollAmount(this.scrollAmount());
+		this.rowposition = this.children().indexOf(this.getSelected());
 		
 		if (onAdd != null) {
 			onAdd.accept(rowposition);
@@ -131,23 +148,16 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	}
 	
 	public int removeRow(int row, IntConsumer callback) {
-		if (row < 0) {
+		if (row < 0 || row >= this.children().size()) {
 			return -1;
 		}
 		
-		if (this.children().size() == 0) {
-			return -1;
-		}
+		this.editingColumn = null;
+		this.editingWidget = null;
 		
-		if (this.rowposition == row) {
-			this.editingColumn = null;
-			this.editingWidget = null;
-		}
-		
-		this.children().remove(row);
-		
-		double scrollAmount = this.getScrollAmount();
-		this.setScrollAmount(Math.min(scrollAmount, this.getMaxScroll()));
+		this.setFocused((GuiEventListener)null);
+		this.removeEntry(this.children().get(row));
+		this.setScrollAmount(this.scrollAmount());
 		
 		this.resizeColumnWidth();
 		
@@ -218,6 +228,9 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	}
 	
 	public void setGridFocus(int rowposition, String columnName) {
+		if (rowposition < 0 || rowposition >= this.children().size()) {
+			return;
+		}
 		if (this.owner.getFocused() != this) {
 			this.owner.setFocused(this);
 		}
@@ -228,7 +241,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		this.editingColumn = null;
 		
 		for (Map.Entry<String, Column<?, ?>> entry : this.columns.entrySet()) {
-			if (entry.getKey() == columnName) {
+			if (entry.getKey().equals(columnName)) {
 				this.editingColumn = entry.getValue();
 				break;
 			}
@@ -246,7 +259,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 						, Minecraft.getInstance().font
 						, this.getX() + startX + 2
 						, this.getRowTop(rowposition) + 2
-						, this.itemHeight - 3
+						, Math.max(0, this.defaultEntryHeight - 3)
 						, rowposition
 						, this.getSelected()
 						, columnName
@@ -293,62 +306,52 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	}
 	
 	protected void resizeColumnWidth() {
-		int remainWidth = this.width - (this.getMaxScroll() > 0 ? 7 : 1);
-		int idx = 0;
-		int size = this.columns.size();
-		
-		for (Column<?, ?> col : this.columns.values()) {
-			col.width = (int)((float)col.initialWidth * ((float)this.width / this.columnSizeSum));
-			remainWidth -= col.width;
-			idx++;
-			
-			if (idx == size && remainWidth != 0) {
-				col.width += remainWidth;
-			}
+		int width = this.getRowWidth();
+		int assigned = 0;
+		var iterator = this.columns.values().iterator();
+		while (iterator.hasNext()) {
+			var column = iterator.next();
+			column.width = iterator.hasNext() && this.columnSizeSum > 0
+				? (int)((long) column.initialWidth * width / this.columnSizeSum) : width - assigned;
+			assigned += column.width;
 		}
-		
+		this.setScrollAmount(this.scrollAmount());
+
 		if (this.editingWidget != null) {
-			int width = 0;
-			
-			for (Column<?, ?> column : this.columns.values()) {
+			int offset = 0;
+			for (var column : this.columns.values()) {
 				if (column == this.editingColumn) {
 					break;
 				}
-				
-				width += column.width + 1;
+				offset += column.width;
 			}
-			
-			this.editingWidget._setX(this._getX() + width + 1);
-			this.editingWidget._setWidth(this.editingColumn.width - 3);
+			this.editingWidget._setX(this.getRowLeft() + offset + 2);
+			this.editingWidget._setWidth(Math.max(0, this.editingColumn.width - 3));
 		}
 	}
 	
 	@Override
 	public void setX(int x) {
 		super.setX(x);
+		this.setScrollAmount(this.scrollAmount());
 		this.relocateButtons();
 	}
 
 	@Override
 	public int getRowLeft() {
-		return this.getX() + this.width / 2 - this.getRowWidth() / 2 + 2;
+		return this.getX();
 	}
-	
+
 	@Override
-	public int getRowRight() {
-		return this.getRowLeft() + this.getRowWidth();
+	public int getRowWidth() {
+		return Math.max(0, this.width - (this.maxScrollAmount() > 0 ? this.scrollbarWidth() : 0));
 	}
-	
+
 	@Override
-	protected int getRowTop(int p_93512_) {
-		return this.getY() - (int) this.getScrollAmount() + p_93512_ * this.itemHeight + this.headerHeight;
+	protected int scrollBarX() {
+		return this.getRight() - this.scrollbarWidth();
 	}
-	
-	@Override
-	protected int getRowBottom(int p_93486_) {
-		return this.getRowTop(p_93486_) + this.itemHeight;
-	}
-	
+
 	@Override
 	public void setFocused(boolean focused) {
 		if (!focused) {
@@ -356,217 +359,129 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 			this.editingWidget = null;
 		}
 	}
-	
+
 	@Override
 	public boolean isFocused() {
 		return this.owner.getFocused() == this;
 	}
-	
-	@Override
-	public int getMaxScroll() {
-		return Math.max(0, this.getMaxPosition() - (this.height - 1));
-	}
-	
-	@Override
-    protected void renderListBackground(GuiGraphics guiGraphics) {
-    }
 
-    @Override
-    protected void renderListSeparators(GuiGraphics guiGraphics) {
-    }
-	
-    @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		this.rowEditButtons.forEach((button) -> button.render(guiGraphics, mouseX, mouseY, partialTick));
-		
-		int color = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
-		GL11.glEnable(GL11.GL_STENCIL_TEST);
-		
-		RenderSystem.stencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
-		RenderSystem.stencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
-		RenderSystem.stencilMask(0xFF);
-		// Clear doesn't work if stencil mask is set to 0
-		RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, true);
-		
-		guiGraphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), color);
-		RenderSystem.stencilFunc(GL11.GL_EQUAL, 1, 0xFF);
-		RenderSystem.stencilMask(0x00);
-		
-		this.renderListItems(guiGraphics, mouseX, mouseY, partialTick);
-		
-		GL11.glDisable(GL11.GL_STENCIL_TEST);
-		
-		if (this.editingWidget != null) {
-			int rowTop = this.getRowTop(this.rowposition);
-			int rowBottom = this.getRowTop(this.rowposition) + this.itemHeight;
-			
-			if (rowBottom >= this.getY() && rowTop <= this.getBottom()) {
-				guiGraphics.pose().pushPose();
-				guiGraphics.pose().translate(0, 0, 1);
-				this.editingWidget._setY(this.getRowTop(this.rowposition) + 2);
-				this.editingWidget.asWidget().render(guiGraphics, mouseX, mouseY, partialTick);
-				guiGraphics.pose().popPose();
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {}
+
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {}
+
+	@Override
+	public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+	    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+	    float partialTick = graphics.partialTicks();
+		for (var button : this.rowEditButtons) {
+			button.extractRenderState(graphics);
+		}
+		int border = this.isFocused() ? -1 : this.isActive() ? 0xFFA0A0A0 : 0xFF404040;
+		graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), border);
+		graphics.fill(this.getX() + 1, this.getY() + 1, this.getRight() - 1, this.getBottom() - 1, 0xFF000000);
+		super.extractWidgetRenderState(graphics);
+
+		if (this.isEditingVisible()) {
+			this.editingWidget._setY(this.getRowTop(this.rowposition) + 2);
+			graphics.enableScissor(this.getX(), this.getY(), this.getRight(), this.getBottom());
+			try {
+				this.editingWidget._renderWidget(graphics, mouseX, mouseY, partialTick);
+			} finally {
+				graphics.disableScissor();
 			}
 		}
 	}
-	
-	@Override
-	protected void renderListItems(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		int rowLeft = this.getRowLeft() - 1;
-		int rowWidth = this.getRowWidth();
-		int itemHeight = this.itemHeight;
-		int itemCount = this.getItemCount();
-		int rowBottom = this.getY();
-		
-		for (int rowIndex = 0; rowIndex < itemCount; ++rowIndex) {
-			int rowTop = this.getRowTop(rowIndex);
-			rowBottom = this.getRowTop(rowIndex) + this.itemHeight;
-			
-			if (rowBottom >= this.getY() && rowTop <= this.getBottom()) {
-				this.renderItem(guiGraphics, mouseX, mouseY, partialTicks, rowIndex, rowLeft, rowTop, rowWidth, itemHeight);
-			}
-		}
-		
-		if (rowBottom + 1 < this.getBottom() - 1) {
-			guiGraphics.fill(rowLeft, rowBottom + 1, rowLeft + rowWidth - 2, this.getBottom() - 1, -16777216);
-		}
-		
-		guiGraphics.pose().pushPose();
-		guiGraphics.pose().translate(0, 0, 1);
-		
-		int i = this.getScrollbarPosition();
-		int j = i + 6;
-		int i2 = this.getMaxScroll();
-		
-		if (i2 > 0) {
-			int j2 = (int) ((float) (this.height * this.height) / (float) this.getMaxPosition());
-			j2 = Mth.clamp(j2, 32, this.height - 8);
-			int k1 = (int) this.getScrollAmount() * (this.height - j2) / i2 + this.getY();
-			
-			if (k1 < this.getY()) {
-				k1 = this.getY();
-			}
-			
-			guiGraphics.fill(i, this.getY(), j, this.getBottom(), -16777216);
-			guiGraphics.fill(i, k1, j, k1 + j2, -8355712);
-			guiGraphics.fill(i, k1, j - 1, k1 + j2 - 1, -4144960);
-		}
-		
-		guiGraphics.pose().popPose();
+
+	private boolean isEditingVisible() {
+		return this.editingWidget != null && this.rowposition >= 0 && this.rowposition < this.children().size()
+			&& this.getRowBottom(this.rowposition) > this.getY() && this.getRowTop(this.rowposition) < this.getBottom();
 	}
-	
+
 	@Override
-	protected void renderItem(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks, int rowPosition, int rowLeft, int rowTop, int rowRight, int itemHeight) {
-		Row row = this.getEntry(rowPosition);
-		
-		if (this.isSelectedItem(rowPosition)) {
-			guiGraphics.pose().pushPose();
-			guiGraphics.pose().translate(0, 0, 1);
-			this.renderSelection(guiGraphics, rowTop, rowRight, itemHeight, 0, 0); // color params are not used
-			row.render(guiGraphics, rowPosition, rowTop, rowLeft, rowRight, itemHeight, mouseX, mouseY, false, partialTicks);
-			guiGraphics.pose().popPose();
-		} else {
-			row.render(guiGraphics, rowPosition, rowTop, rowLeft, rowRight, itemHeight, mouseX, mouseY, false, partialTicks);
+	protected void extractSelection(GuiGraphicsExtractor graphics, Row row, int outerColor) {
+		if (this.isFocused()) {
+			super.extractSelection(graphics, row, outerColor);
 		}
 	}
-	
-	@Override
-	protected void renderSelection(GuiGraphics guiGraphics, int rowTop, int rowRight, int itemHeight, int color, int color2) {
-		guiGraphics.fill(this.getX(), rowTop, this.getRight(), rowTop + itemHeight + 1, -1);
-	}
-	
+
 	@Override
 	public boolean isMouseOver(double x, double y) {
-		double y0 = this.rowEditButtons.size() > 0 ? this.getY() - 12 : this.getY();
-		return (this.editingWidget != null && this.editingWidget.isMouseOver(x, y)) || y >= y0 && y <= (double)this.getBottom() && x >= (double)this.getX() && x <= (double)this.getRight();
+		if (!this.visible || !this.isActive()) {
+			return false;
+		}
+		double top = this.rowEditButtons.isEmpty() ? this.getY() : this.getY() - 12;
+		return this.isEditingVisible() && this.editingWidget.isMouseOver(x, y)
+			|| x >= this.getX() && x < this.getRight() && y >= top && y < this.getBottom();
 	}
-	
+
 	@Override
-	public boolean mouseClicked(double x, double y, int button) {
-		if (!this.isActive()) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!this.isMouseOver(event.x(), event.y())) {
 			return false;
 		}
-		
-		for (Button editButton : this.rowEditButtons) {
-			if (editButton.mouseClicked(x, y, button)) {
+		for (var button : this.rowEditButtons) {
+			if (button.mouseClicked(event, doubleClick)) {
 				return true;
 			}
 		}
-		
-		if (this.editingWidget != null) {
-			if (this.editingWidget.mouseClicked(x, y, button)) {
-				return true;
-			}
-		}
-		
-		if (!this.isMouseOver(x, y)) {
-			return false;
-		}
-		
-		if (super.mouseClicked(x, y, button)) {
+		if (this.isEditingVisible() && this.editingWidget.mouseClicked(event, doubleClick)) {
 			return true;
 		}
-		
-		return false;
+		return event.y() >= this.getY() && event.y() < this.getBottom() && super.mouseClicked(event, doubleClick);
 	}
-	
+
 	@Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (this.editingWidget != null) {
-			if (this.editingWidget.isMouseOver(mouseX, mouseY) && this.editingWidget.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
-				return true;
-			}
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		return this.isActive() && (this.isEditingVisible() && this.editingWidget.mouseDragged(event, dx, dy)
+			|| super.mouseDragged(event, dx, dy));
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		boolean handled = this.isEditingVisible() && this.editingWidget.mouseReleased(event);
+		return super.mouseReleased(event) || handled;
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+		if (!this.isActive()) {
+			return false;
 		}
-		
-		if (this.isFocused() && this.getMaxScroll() > 0) {
-			this.setScrollAmount(this.getScrollAmount() - scrollY * (double) this.itemHeight / 2.0D);
+		if (this.isEditingVisible() && this.editingWidget.isMouseOver(x, y)
+			&& this.editingWidget.mouseScrolled(x, y, horizontal, vertical)) {
 			return true;
 		}
-		
+		if (this.isFocused() && this.maxScrollAmount() > 0 && x >= this.getX() && x < this.getRight()
+			&& y >= this.getY() && y < this.getBottom()) {
+			this.setScrollAmount(this.scrollAmount() - vertical * this.defaultEntryHeight / 2.0);
+			return true;
+		}
 		return false;
-    }
-	
-	@Override
-	public boolean keyPressed(int keycode, int p_100876_, int p_100877_) {
-		if (!this.isActive()) {
-			return false;
-		}
-		
-		if (this.editingWidget != null) {
-			return this.editingWidget.keyPressed(keycode, p_100876_, p_100877_);
-		}
-		
-		return super.keyPressed(keycode, p_100876_, p_100877_);
 	}
-	
+
 	@Override
-	public boolean charTyped(char c, int i) {
+	public boolean keyPressed(KeyEvent event) {
 		if (!this.isActive()) {
 			return false;
 		}
-		
-		if (this.editingWidget != null) {
-			return this.editingWidget.charTyped(c, i);
+		return this.isEditingVisible() ? this.editingWidget.keyPressed(event) : super.keyPressed(event);
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (!this.isActive()) {
+			return false;
 		}
-		
-		return super.charTyped(c, i);
+		return this.isEditingVisible() ? this.editingWidget.charTyped(event) : super.charTyped(event);
 	}
 
 	@Override
 	public boolean isActive() {
 		return this.active;
 	}
-	
-	@Override
-	public int getRowWidth() {
-		return this.width;
-	}
-	
-	@Override
-	protected int getScrollbarPosition() {
-		return this.getRight() - 6;
-	}
-	
+
 	public class Row extends ObjectSelectionList.Entry<Grid.Row> {
 		private Map<String, Object> values = Maps.newLinkedHashMap();
 		
@@ -611,8 +526,12 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		}
 		
 		@Override
-		public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
-			int startX = Grid.this.getX();
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+		    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+		    float partialTick = guiGraphics.partialTicks();
+			int top = this.getY();
+			int height = this.getHeight();
+			int startX = Grid.this.getRowLeft();
 			int start = this.rowHighlight() ? 2 : 1;
 			int size = this.values.size();
 			int idx = 0;
@@ -625,8 +544,8 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 				guiGraphics.fill(startX + (first ? start : 1), top + start, startX + column.width - (last ? end : 0), top + height - end, -16777216);
 			
 				String displayText = column.toDisplayText(entry.getValue());
-				String correctedString = Grid.this.minecraft.font.plainSubstrByWidth(displayText, column.width - 1);
-				guiGraphics.drawString(Grid.this.minecraft.font, correctedString, startX + 3, top + Grid.this.itemHeight / 2 - 4, 16777215, false);
+				String correctedString = Grid.this.minecraft.font.plainSubstrByWidth(displayText, Math.max(0, column.width - 4));
+				guiGraphics.text(Grid.this.minecraft.font, correctedString, startX + 3, top + height / 2 - 4, 0xFFFFFFFF, false);
 				
 				startX += column.width;
 				idx++;
@@ -634,8 +553,9 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		}
 		
 		@Override
-		public boolean mouseClicked(double mouseX, double mouseY, int button) {
-			if (button == 0) {
+		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+			double mouseX = event.x();
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 				int rowposition = Grid.this.children().indexOf(this);
 				
 				if (Grid.this.getSelected() == this) {
@@ -658,7 +578,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		}
 		
 		public Column<?, ?> getColumn(double mouseX) {
-			double x = Grid.this.getX();
+			double x = Grid.this.getRowLeft();
 			
 			for (Column<?, ?> entry : Grid.this.columns.values()) {
 				x += entry.width;
@@ -672,7 +592,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		}
 		
 		public String getColumnName(double mouseX) {
-			double x = Grid.this.getX();
+			double x = Grid.this.getRowLeft();
 			
 			for (Map.Entry<String, Column<?, ?>> entry : Grid.this.columns.entrySet()) {
 				x += entry.getValue().width;
@@ -845,8 +765,8 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		public abstract ResizableComponent createEditWidget(Screen owner, Font font, int x, int y, int height, int rowposition, Row row, String colName, T value);
 	}
 	
-	private static class EditBoxColumn extends Column<String, EditBox> {
-		private EditBoxColumn(Function<String, String> toDisplayText, Consumer<ValueChangeEvent<String>> onValueChanged, Consumer<EditBox> onEditWidgetCreate, String defaultVal, boolean editable, int size) {
+	private static class EditBoxColumn extends Column<String, ResizableEditBox> {
+		private EditBoxColumn(Function<String, String> toDisplayText, Consumer<ValueChangeEvent<String>> onValueChanged, Consumer<ResizableEditBox> onEditWidgetCreate, String defaultVal, boolean editable, int size) {
 			super(toDisplayText, onValueChanged, onEditWidgetCreate, defaultVal, editable, size);
 		}
 		
@@ -1023,7 +943,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		protected abstract C create();
 	}
 	
-	public static class EditBoxColumnBuilder extends ColumnBuilder<String, EditBoxColumn, EditBox> {
+	public static class EditBoxColumnBuilder extends ColumnBuilder<String, EditBoxColumn, ResizableEditBox> {
 		protected EditBoxColumnBuilder(String name) {
 			super(name);
 		}
@@ -1180,9 +1100,7 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	
 	@Override
 	public Grid relocateY(ScreenRectangle screenrect, int y) {
-		this.setY(y);
-		this.relocateButtons();
-		
+		this._setY(y);
 		return this;
 	}
 	
@@ -1195,18 +1113,21 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	@Override
 	public void _setY(int y) {
 		this.setY(y);
+		this.setScrollAmount(this.scrollAmount());
 		this.relocateButtons();
 	}
 	
 	@Override
 	public void _setWidth(int width) {
-		this.width = width;
+		this.setWidth(Math.max(0, width));
+		this.resizeColumnWidth();
 		this.relocateButtons();
 	}
 	
 	@Override
 	public void _setHeight(int height) {
-		this.height = height;
+		this.setHeight(Math.max(0, height));
+		this.resizeColumnWidth();
 		this.relocateButtons();
 	}
 	
@@ -1294,14 +1215,10 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 	}
 	
 	@Override
-	public void _renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.render(guiGraphics, mouseX, mouseY, partialTicks);
-	}
-	
-	@Override
 	public void reset() {
 		this.rowposition = -1;
-		this.children().clear();
+		this.clearEntries();
+		this.setFocused((GuiEventListener)null);
 		this.setScrollAmount(0.0D);
 		this.setSelected(null);
 		this.editingColumn = null;

@@ -16,9 +16,10 @@ import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.animation.types.MainFrameAnimation;
 import yesman.epicfight.api.event.EntityEventListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
+import yesman.epicfight.api.combat.CombatAttackGate;
 import yesman.epicfight.api.event.types.player.ComboAttackEvent;
 import yesman.epicfight.api.event.types.player.ModifyComboCounter;
-import yesman.epicfight.api.event.types.player.SkillConsumeEvent;
+import yesman.epicfight.api.event.types.player.SkillCastEvent;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.common.AbstractAnimatorControl;
 import yesman.epicfight.network.server.SPAnimatorControl;
@@ -67,7 +68,8 @@ public class ComboAttacks extends Skill {
         EpicFightEventHooks.Player.MODIFY_COMBO_COUNTER.postWithListener(modifyComboCounterEvent, playerpatch.getEventListener());
 
         // Clamped combo counter value from 0 to last combo index
-        int comboCounterSafe = Mth.clamp(modifyComboCounterEvent.getNextValue(), 0, comboMotions == null ? 0 : comboMotions.size() - 3);
+        int lastComboIndex = comboMotions == null ? 0 : Math.max(0, comboMotions.size() - 3);
+        int comboCounterSafe = Math.clamp(modifyComboCounterEvent.getNextValue(), 0, lastComboIndex);
 
         container.getDataManager().setData(EpicFightSkillDataKeys.COMBO_COUNTER, comboCounterSafe);
     }
@@ -83,8 +85,8 @@ public class ComboAttacks extends Skill {
     @Override
     public void loadDatapackParameters(CompoundTag parameters) {
         super.loadDatapackParameters(parameters);
-        this.dashAttackConsumption = parameters.getFloat("dash_attack_consumption");
-        this.airAttackConsumption = parameters.getFloat("air_attack_consumption");
+        this.dashAttackConsumption = parameters.getFloatOr("dash_attack_consumption", 0);
+        this.airAttackConsumption = parameters.getFloatOr("air_attack_consumption", 0);
     }
 
     @Override
@@ -110,98 +112,90 @@ public class ComboAttacks extends Skill {
 		return !(player.isSpectator() || executor.isInAir() || !playerState.canBasicAttack());
 	}
 
+    @Override
+    public boolean resourcePredicate(PlayerPatch<?> executor, SkillCastEvent event) {
+        // The selected ground, dash, or air attack determines the cost.
+        return true;
+    }
+
 	@Override
 	public void executeOnServer(SkillContainer skillContainer, CompoundTag args) {
-		ServerPlayerPatch executor = skillContainer.getServerExecutor();
-		SkillConsumeEvent skillConsumeEvent = new SkillConsumeEvent(executor, this, this.resource, null);
-        EpicFightEventHooks.Player.CONSUME_SKILL.postWithListener(skillConsumeEvent, executor.getEventListener());
-
-		if (!skillConsumeEvent.isCanceled()) {
-			skillConsumeEvent.getResourceType().consumer.consume(skillContainer, executor, skillConsumeEvent.getAmount());
-		}
+        ServerPlayerPatch executor = skillContainer.getServerExecutor();
+        ServerPlayer player = executor.getOriginal();
+        if (!CombatAttackGate.allows(player)) return;
 
         ComboAttackEvent comboAttackEvent = new ComboAttackEvent(executor);
         EpicFightEventHooks.Player.COMBO_ATTACK.postWithListener(comboAttackEvent, executor.getEventListener());
+        if (comboAttackEvent.isCanceled()) {
+            return;
+        }
 
-		if (comboAttackEvent.isCanceled()) {
-			return;
-		}
-		
-		// Use the primary cap so an offhand-only weapon drives the combo. The visual mirror is
-		// applied once at the renderer level (ClientAnimator.getPose) and the collider matches
-		// it via a MirrorX matrix in Collider.updateAndSelectCollideEntity, so we just play the
-		// source attack accessor as-is here -- no wrapper swap required, the attack appears on
-		// the correct side automatically. Single-wield moveset selection (ONE_HAND vs TWO_HAND)
-		// is handled by WeaponCapability.getCurrentSet's offhand-mirror bypass.
-		CapabilityItem cap = executor.getPrimaryItemCapability();
+        // The primary capability handles offhand-only swings and two-handed movesets.
+        CapabilityItem cap = executor.getPrimaryItemCapability();
+        SkillDataManager dataManager = skillContainer.getDataManager();
+        int comboCounter = dataManager.getDataValue(EpicFightSkillDataKeys.COMBO_COUNTER);
+        boolean mounted = player.isPassenger();
+        boolean dashAttack = !mounted && player.isSprinting() && executor.getSprintTickCount() >= MIN_SPRINT_TICKS_FOR_DASH;
+        boolean airAttack = !mounted && !player.onGround() && !player.isInWater() && player.getDeltaMovement().y() > MIN_AIR_ATTACK_Y_VELOCITY;
 
-		AnimationAccessor<? extends AttackAnimation> attackMotion = null;
-		ServerPlayer player = executor.getOriginal();
-		SkillDataManager dataManager = skillContainer.getDataManager();
-		int comboCounter = dataManager.getDataValue(EpicFightSkillDataKeys.COMBO_COUNTER);
-        boolean dashAttack = player.isSprinting() && executor.getSprintTickCount() >= MIN_SPRINT_TICKS_FOR_DASH;
-        boolean airAttack = !skillContainer.getExecutor().getOriginal().onGround() && !skillContainer.getExecutor().getOriginal().isInWater() && skillContainer.getExecutor().getOriginal().getDeltaMovement().y() > MIN_AIR_ATTACK_Y_VELOCITY;
+        AnimationAccessor<? extends AttackAnimation> attackMotion;
+        if (mounted) {
+            Entity vehicle = player.getVehicle();
+            if (!(vehicle instanceof PlayerRideableJumping rideable) || !rideable.canJump() || !cap.availableOnHorse(executor)) {
+                return;
+            }
 
-        if (player.isPassenger()) {
-			Entity entity = player.getVehicle();
-
-			if ((entity instanceof PlayerRideableJumping rideable && rideable.canJump()) && cap.availableOnHorse(executor) && cap.getMountAttackMotion(executor) != null) {
-				comboCounter %= cap.getMountAttackMotion(executor).size();
-				attackMotion = cap.getMountAttackMotion(executor).get(comboCounter);
-				comboCounter++;
-			}
-		} else {
-            List<AnimationAccessor<? extends AttackAnimation>> combo = cap.getAutoAttackMotion(executor);
-
+            var mountedCombo = cap.getMountAttackMotion(executor);
+            if (mountedCombo == null || mountedCombo.isEmpty()) {
+                return;
+            }
+            int mountedIndex = Math.floorMod(comboCounter, mountedCombo.size());
+            attackMotion = mountedCombo.get(mountedIndex);
+            comboCounter = (mountedIndex + 1) % mountedCombo.size();
+        } else {
+            var combo = cap.getAutoAttackMotion(executor);
             if (combo == null || combo.isEmpty()) {
                 return;
             }
 
             int comboSize = combo.size();
-
-            //Improve array safety by doing a wrap and abs instead.
             if (airAttack) {
-                attackMotion = combo.get(Math.abs(comboSize - 1) % comboSize);
+                attackMotion = combo.get(comboSize - 1);
             } else if (dashAttack) {
-                attackMotion = combo.get(Math.abs(comboSize - 2) % comboSize);
+                attackMotion = combo.get(Math.max(0, comboSize - 2));
             } else {
-                attackMotion = combo.get(Math.abs(comboCounter) % comboSize);
-
-                // Grows the combo counter when doing combo attacks. A moveset with
-                // only dash+air entries (size <= 2) has no regular swings — keep
-                // the counter at 0 instead of dividing by zero.
-                comboCounter = comboSize > 2 ? (comboCounter + 1) % (comboSize - 2) : 0;
+                int regularComboSize = Math.max(1, comboSize - 2);
+                int comboIndex = Math.floorMod(comboCounter, regularComboSize);
+                attackMotion = combo.get(comboIndex);
+                comboCounter = (comboIndex + 1) % regularComboSize;
             }
-		}
+        }
 
-        if (!airAttack && !dashAttack) dataManager.setData(EpicFightSkillDataKeys.COMBO_COUNTER, comboCounter);
+        if (attackMotion == null || !this.checkConsumption(skillContainer, dashAttack, airAttack)) {
+            return;
+        }
+        if (!airAttack && !dashAttack) {
+            dataManager.setData(EpicFightSkillDataKeys.COMBO_COUNTER, comboCounter);
+        }
 
-        if (attackMotion != null && this.checkConsumption(skillContainer, dashAttack, airAttack)) {
-            // Remove an existing data
-			executor.getAnimator().playAnimation(attackMotion, 0.0F);
-            executor.getAnimator().getVariables().put(COMBO, attackMotion, true);
+        executor.getAnimator().playAnimation(attackMotion, 0.0F);
+        executor.getAnimator().getVariables().put(COMBO, attackMotion, true);
 
-			boolean stiffAttack = EpicFightGameRules.STIFF_COMBO_ATTACKS.getRuleValue(executor.getOriginal().level());
-			SPAnimatorControl animatorControlPacket;
+        boolean stiffAttack = EpicFightGameRules.STIFF_COMBO_ATTACKS.getRuleValue(player.level());
+        SPAnimatorControl animatorControlPacket;
+        if (stiffAttack) {
+            animatorControlPacket = new SPAnimatorControl(AbstractAnimatorControl.Action.PLAY, attackMotion, executor, 0.0F);
+        } else {
+            animatorControlPacket = new SPAnimatorControl(AbstractAnimatorControl.Action.PLAY_CLIENT, attackMotion, executor, 0.0F, AbstractAnimatorControl.Layer.COMPOSITE_LAYER, AbstractAnimatorControl.Priority.HIGHEST);
+        }
+        EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(animatorControlPacket, player);
 
-			if (stiffAttack) {
-				animatorControlPacket = new SPAnimatorControl(AbstractAnimatorControl.Action.PLAY, attackMotion, skillContainer.getExecutor(), 0.0F);
-			} else {
-				animatorControlPacket = new SPAnimatorControl(AbstractAnimatorControl.Action.PLAY_CLIENT, attackMotion, skillContainer.getExecutor(), 0.0F, AbstractAnimatorControl.Layer.COMPOSITE_LAYER, AbstractAnimatorControl.Priority.HIGHEST);
-			}
-
-			EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(animatorControlPacket, player);
-
-			// Drop the sprint state so the player has to re-enter sprint (Ctrl / double-W)
-			// before another dash attack can be queued. Movement input is untouched.
-			if (dashAttack) {
-				player.setSprinting(false);
-				executor.resetSprintTickCount();
-			}
-		}
-		
-		executor.updateEntityState();
-	}
+        if (dashAttack) {
+            player.setSprinting(false);
+            executor.resetSprintTickCount();
+        }
+        executor.updateEntityState();
+    }
 
 	@Override
 	public void updateContainer(SkillContainer container) {

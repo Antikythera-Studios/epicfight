@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -39,7 +39,7 @@ public class EpicFightTooltipProvider implements TooltipProvider
 {
     @Override
     public boolean supports(ItemStack itemStack) {
-        return itemStack != null && !itemStack.isEmpty() && (EpicFightCapabilities.getItemStackCapability(itemStack) instanceof WeaponCapability || EpicFightCapabilities.getItemStackCapability(itemStack) instanceof ArmorCapability || itemStack.is(EpicFightItems.SKILLBOOK));
+        return itemStack != null && !itemStack.isEmpty() && (EpicFightCapabilities.getItemStackCapability(itemStack) instanceof WeaponCapability || EpicFightCapabilities.getItemStackCapability(itemStack) instanceof ArmorCapability || itemStack.is(EpicFightItems.SKILLBOOK.asHolder()));
     }
 
     private List<String> extractString(Component s) {
@@ -150,7 +150,7 @@ public class EpicFightTooltipProvider implements TooltipProvider
         {
             handleWeapon(itemStack, weaponCapability, filteredLines, movesetData, bodyLines, extraLines, altDown, pastBlank);
         }
-        if (itemStack.is(EpicFightItems.SKILLBOOK))
+        if (itemStack.is(EpicFightItems.SKILLBOOK.asHolder()))
         {
             var skill = itemStack.get(EpicFightDataComponentTypes.SKILL.get());
             if (skill != null)
@@ -410,7 +410,7 @@ public class EpicFightTooltipProvider implements TooltipProvider
         }
     }
 
-    private static int modifierPriority(AttributeModifier modifier, ResourceLocation baseModifierId) {
+    private static int modifierPriority(AttributeModifier modifier, Identifier baseModifierId) {
         if (modifier.is(baseModifierId)) {
             return 3;
         } else {

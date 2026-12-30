@@ -1,16 +1,13 @@
 package yesman.epicfight.api.data.reloader;
 import yesman.epicfight.EpicFight;
 
-import com.google.common.collect.Lists;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.datafixers.util.Pair;
-import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -25,47 +22,43 @@ import yesman.epicfight.skill.SkillContainer;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-public class SkillReloadListener extends SimpleJsonResourceReloadListener {
-	private static final List<CompoundTag> SKILL_PARAMS = Lists.newArrayList();
-	private static final Gson GSON = (new GsonBuilder()).create();
+public class SkillReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
+	private static List<CompoundTag> skillParams = List.of();
+
 	
 	public static List<CompoundTag> getSkillParams() {
-		return Collections.unmodifiableList(SKILL_PARAMS);
+		return skillParams.stream().map(CompoundTag::copy).toList();
 	}
 	
 	public static Skill getSkill(String name) {
-		ResourceLocation rl;
+		Identifier rl;
 		
 		if (name.indexOf(':') >= 0) {
-			rl = ResourceLocation.parse(name);
+			rl = Identifier.parse(name);
 		} else {
             rl = EpicFight.identifier(name);
 		}
 		
-		if (EpicFightRegistries.SKILL.containsKey(rl)) {
-			return EpicFightRegistries.SKILL.get(rl);
-		} else {
-			return null;
-		}
-	}
-	
+        return EpicFightRegistries.SKILL.getValue(rl);
+    }
+
 	public static Collection<Skill> getSkills(Predicate<Skill> predicate) {
-		return EpicFightRegistries.SKILL.holders().map(Holder::value).filter(skill -> predicate.test(skill)).toList();
+		return EpicFightRegistries.SKILL.stream().filter(skill -> predicate.test(skill)).toList();
 	}
 	
-	public static Stream<ResourceLocation> getSkillNames(Predicate<Skill> predicate) {
-		return EpicFightRegistries.SKILL.holders().map(Holder::value).filter(skill -> predicate.test(skill)).map(skill -> skill.getRegistryName());
+	public static Stream<Identifier> getSkillNames(Predicate<Skill> predicate) {
+		return EpicFightRegistries.SKILL.stream().filter(skill -> predicate.test(skill)).map(skill -> skill.getRegistryName());
 	}
 	
 	public static void reloadAllSkillsAnimations() {
-		EpicFightRegistries.SKILL.holders().map(Holder::value).forEach((skill) -> {
+		EpicFightRegistries.SKILL.stream().forEach((skill) -> {
 			try {
 				skill.registerPropertiesToAnimation();
 			} catch (NullPointerException e) {
@@ -76,15 +69,15 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 	
     @ClientOnly
 	public static void processServerPacket(SPDatapackSync packet) {
-		for (CompoundTag tag : packet.tags()) {
-			if (!EpicFightRegistries.SKILL.containsKey(ResourceLocation.parse(tag.getString("id")))) {
-				EpicFight.LOGGER.warn("Failed to syncronize Datapack for skill: " + tag.getString("id"));
-				continue;
-			}
-			
-			EpicFightRegistries.SKILL.get(ResourceLocation.parse(tag.getString("id"))).loadDatapackParameters(tag);
-		}
-		
+        for (CompoundTag tag : packet.tags()) {
+            var skill = tag.getString("id").map(Identifier::tryParse).map(EpicFightRegistries.SKILL::getValue).orElse(null);
+            if (skill == null) {
+                EpicFight.LOGGER.warn("Could not synchronize skill parameters for {}", tag.getStringOr("id", "<missing>"));
+                continue;
+            }
+            skill.loadDatapackParameters(tag);
+        }
+
 		LocalPlayerPatch localplayerpatch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
 		
 		if (localplayerpatch != null) {
@@ -102,21 +95,6 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 		}
 	}
 	
-	private static Pair<ResourceLocation, CompoundTag> parseParameters(Map.Entry<ResourceLocation, JsonElement> entry) {
-		try {
-			CompoundTag tag = TagParser.parseTag(entry.getValue().toString());
-			tag.putString("id", entry.getKey().toString());
-			SKILL_PARAMS.add(tag);
-			
-			return Pair.of(entry.getKey(), tag);
-		} catch (CommandSyntaxException e) {
-			EpicFight.LOGGER.warn("Can't parse skill parameter for " + entry.getKey() + " because of " + e.getMessage());
-			e.printStackTrace();
-			
-			return Pair.of(entry.getKey(), new CompoundTag());
-		}
-	}
-	
 	private static final SkillReloadListener INSTANCE = new SkillReloadListener();
 	
 	public static SkillReloadListener getInstance() {
@@ -124,20 +102,28 @@ public class SkillReloadListener extends SimpleJsonResourceReloadListener {
 	}
 	
 	public SkillReloadListener() {
-		super(GSON, "skill_parameters");
+		super(ExtraCodecs.JSON, FileToIdConverter.json("skill_parameters"));
 	}
 	
 	@Override
-	protected void apply(Map<ResourceLocation, JsonElement> objectIn, ResourceManager resourceManager, ProfilerFiller profileFiller) {
-		SKILL_PARAMS.clear();
-		
-		objectIn.entrySet().stream().filter((entry) -> {
-			if (!EpicFightRegistries.SKILL.containsKey(entry.getKey())) {
-				EpicFight.LOGGER.warn("Skill " + entry.getKey() + " doesn't exist in the registry.");
-				return false;
-			}
-			
-			return true;
-		}).map(SkillReloadListener::parseParameters).forEach((pair) -> EpicFightRegistries.SKILL.get(pair.getFirst()).loadDatapackParameters(pair.getSecond()));
-	}
+	protected void apply(Map<Identifier, JsonElement> objectIn, ResourceManager resourceManager, ProfilerFiller profileFiller) {
+        var loaded = new ArrayList<CompoundTag>();
+        objectIn.forEach((id, data) -> {
+            var skill = EpicFightRegistries.SKILL.getValue(id);
+            if (skill == null) {
+                EpicFight.LOGGER.warn("Unknown skill {} in skill parameters", id);
+                return;
+            }
+
+            try {
+                CompoundTag tag = TagParser.parseCompoundFully(data.toString());
+                tag.putString("id", id.toString());
+                skill.loadDatapackParameters(tag);
+                loaded.add(tag);
+            } catch (CommandSyntaxException exception) {
+                EpicFight.LOGGER.warn("Invalid parameters for skill {}: {}", id, exception.getMessage());
+            }
+        });
+        skillParams = List.copyOf(loaded);
+    }
 }

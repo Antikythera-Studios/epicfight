@@ -2,9 +2,8 @@ package yesman.epicfight.epicskins.client.screen;
 
 import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonElement;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -12,10 +11,12 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import yesman.epicfight.api.animation.types.StaticAnimation;
@@ -75,8 +76,6 @@ public class AvatarEditScreen extends Screen {
 		super(Component.translatable("gui.epicskins.skin_config"));
 		
 		this.parentScreen = screen;
-		this.minecraft = screen == null ? Minecraft.getInstance() : Minecraft.getInstance();
-		this.font = this.minecraft.font;
 
 		this.saveButton = Button.builder(Component.translatable("gui.epicskins.button.save"), (button) -> {
 			this.popupResponseAwaiting();
@@ -102,7 +101,7 @@ public class AvatarEditScreen extends Screen {
 		
 		this.saveButton.active = AuthenticationHelperImpl.getInstance().status() == AuthenticationHelper.Status.AUTHENTICATED;
 		
-		this.quitButton = Button.builder(Component.translatable("gui.epicskins.button.quit"), (button) -> Minecraft.getInstance().setScreen(this.parentScreen)).size(80, 20).build();
+		this.quitButton = Button.builder(Component.translatable("gui.epicskins.button.quit"), (button) -> Minecraft.getInstance().gui.setScreen(this.parentScreen)).size(80, 20).build();
 		this.signOutButton = Button.builder(Component.translatable("gui.epicskins.button.delete_account"), (button) -> this.popupSignOutAsk()).size(90, 20).build();
 		this.backButton = Button.builder(Component.translatable("gui.epicskins.button.back"), (button) -> {
 			this.deferredWorks.add(() -> {
@@ -138,9 +137,9 @@ public class AvatarEditScreen extends Screen {
 		this.mainModelPreviewer.enableZoomingCamera(false);
 		this.mainModelPreviewer.enableCameraMove(false);
 		this.mainModelPreviewer.setCameraTransform(-3.0D, 28.0F, 160.0F, 0.0F, 0.0F);
-		this.mainModelPreviewer.setFigureTexture(AuthenticationHelperImpl.getInstance().playerInfo().getSkin().texture());
+		this.mainModelPreviewer.setFigureTexture(AuthenticationHelperImpl.getInstance().playerInfo().getSkin().body().texturePath());
 		
-		if (PlayerSkin.Model.SLIM.equals(AuthenticationHelperImpl.getInstance().playerInfo().getSkin().model())) {
+		if (PlayerModelType.SLIM.equals(AuthenticationHelperImpl.getInstance().playerInfo().getSkin().model())) {
 			this.mainModelPreviewer.setMesh(Meshes.ALEX);
 		} else {
 			this.mainModelPreviewer.setMesh(Meshes.BIPED);
@@ -223,7 +222,7 @@ public class AvatarEditScreen extends Screen {
 
 		Consumer<Boolean> responder = (val) -> {
 			if (this.capeList != null) {
-				this.mainModelPreviewer.setCloakTexture(val ? AuthenticationHelperImpl.getInstance().playerInfo().getSkin().capeTexture() : this.capePopupBox._getValue().textureLocation());
+				this.mainModelPreviewer.setCloakTexture(val ? vanillaCapeTexture() : this.capePopupBox._getValue().textureLocation());
 				this.mainModelPreviewer.setCloakColor(val || !this.capePopupBox._getValue().useIntParam1() ? 0xFFFFFFFF : this.brightnessSlider.getColor());
 			}
 		};
@@ -237,7 +236,7 @@ public class AvatarEditScreen extends Screen {
 				this.mainModelPreviewer.initCloakInfo(
 					  (SoftBodyTranslatable)mesh
 					, cosmetic.useBoolParam1() && epicskinsInfo.useVanillaTexture()
-						? AuthenticationHelperImpl.getInstance().playerInfo().getSkin().capeTexture() : cosmetic.textureLocation()
+						? vanillaCapeTexture() : cosmetic.textureLocation()
 					, ClothSimulator.ClothObjectBuilder.create()
 						.parentJoint(Armatures.BIPED.get().torso)
 						.putAll(ClothColliderPresets.BIPED)
@@ -282,7 +281,7 @@ public class AvatarEditScreen extends Screen {
 				this.capeOptions.addComponentCurrentRow(this.brightnessSlider.relocateX(this.getRectangle(), this.capeOptions.nextStart(96)));
 			}
 
-			if (selectedCosmetic.useBoolParam1() && AuthenticationHelperImpl.getInstance().playerInfo().getSkin().capeTexture() != null) {
+			if (selectedCosmetic.useBoolParam1() && vanillaCapeTexture() != null) {
 				this.capeOptions.newRow();
 				this.capeOptions.addComponentCurrentRow(new Static(this, this.capeOptions.nextStart(8), 80, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "gui.epicskins.avatar.vanilla_texture"));
 				this.capeOptions.addComponentCurrentRow(this.useVanillTextureCheckBox.relocateX(this.getRectangle(), this.capeOptions.nextStart(8)));
@@ -316,7 +315,7 @@ public class AvatarEditScreen extends Screen {
 
 		if (!this.initialized) {
 			if (this.capePopupBox._getValue() != null && this.capePopupBox._getValue().useBoolParam1() && this.useVanillTextureCheckBox._getValue()) {
-				this.mainModelPreviewer.setCloakTexture(AuthenticationHelperImpl.getInstance().playerInfo().getSkin().capeTexture());
+				this.mainModelPreviewer.setCloakTexture(vanillaCapeTexture());
 			}
 
 			this.initialized = true;
@@ -336,9 +335,9 @@ public class AvatarEditScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-		return this.getChildAt(mouseX, mouseY).filter((listener) -> {
-			return listener.mouseDragged(mouseX, mouseY, button, dx, dy);
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		return this.getChildAt(event.x(), event.y()).filter((listener) -> {
+			return listener.mouseDragged(event, dx, dy);
 		}).isPresent();
 	}
 
@@ -362,7 +361,7 @@ public class AvatarEditScreen extends Screen {
 	public void onSigninSuccess() {
 		this.deferredWorks.add(() -> {
 			this.saveButton.active = true;
-			this.minecraft.setScreen(this);
+			this.minecraft.gui.setScreen(this);
 			this.capeList.rearrangeCosmetics();
 
 			CapeProperties userskinInfo = AuthenticationHelperImpl.getInstance().capeProperties();
@@ -381,7 +380,7 @@ public class AvatarEditScreen extends Screen {
 
 	public void popupStartSigningIn() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Sign up/in first before setting up cosmetics", "", this, (button) -> {
+			this.minecraft.gui.setScreen(new MessageScreen<>("Sign up/in first before setting up cosmetics", "", this, (button) -> {
 				this.popupAuthCodeEnter();
 				AuthenticationHelperImpl.getInstance().openAuthenticateBrowser();
 			}, 240, 70).autoCalculateHeight());
@@ -393,7 +392,7 @@ public class AvatarEditScreen extends Screen {
 			ResizableEditBox verifyingBox = new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal(""), null, null);
 			verifyingBox.setMaxLength(6);
 
-			this.minecraft.setScreen(new MessageScreen<>("Enter the 6-characters verifying code", "", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("Enter the 6-characters verifying code", "", this,
 														(code) -> {
 															this.popupResponseAwaiting();
 
@@ -423,7 +422,7 @@ public class AvatarEditScreen extends Screen {
 																}
 															);
 														},
-														(button) -> this.minecraft.setScreen(this), verifyingBox, 300, 90));
+														(button) -> this.minecraft.gui.setScreen(this), verifyingBox, 300, 90));
 		});
 	}
 
@@ -432,7 +431,7 @@ public class AvatarEditScreen extends Screen {
 			ResizableEditBox verifyingBox = new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal(""), null, null);
 			verifyingBox.setMaxLength(6);
 
-			this.minecraft.setScreen(new MessageScreen<>("Invalid verifying code!", "Please try again", this,
+			this.minecraft.gui.setScreen(new MessageScreen<>("Invalid verifying code!", "Please try again", this,
 														(code) -> {
 															AuthenticationHelperImpl.getInstance().loginWithAuthCode(code, () -> this.onSigninSuccess(), (ex) -> {
 																if (ex instanceof HttpResponseException httpFailResponseException) {
@@ -452,76 +451,76 @@ public class AvatarEditScreen extends Screen {
 																}
 															});
 														},
-														(button) -> this.minecraft.setScreen(this), verifyingBox, 200, 100));
+														(button) -> this.minecraft.gui.setScreen(this), verifyingBox, 200, 100));
 		});
 	}
 
 	public void popupVerifyCodeExpired() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Verifying code expired!", "", this, (button2) -> this.minecraft.setScreen(this.parentScreen), 200, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Verifying code expired!", "", this, (button2) -> this.minecraft.gui.setScreen(this.parentScreen), 200, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupOfflineModeWarning() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Failed to verify your Minecraft account", "You may use cracked or unofficial launcher, please use official launcher to connect your Minecraft account.",
-					this, (button2) -> this.minecraft.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed to verify your Minecraft account", "You may use cracked or unofficial launcher, please use official launcher to connect your Minecraft account.",
+					this, (button2) -> this.minecraft.gui.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupConnectionFail(Throwable exception) {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Connection failed", ExceptionUtils.getRootCause(exception).getMessage() + "\n\nPlease try later"
+			this.minecraft.gui.setScreen(new MessageScreen<>("Connection failed", ExceptionUtils.getRootCause(exception).getMessage() + "\n\nPlease try later"
 						+ "\nIf the problem persists, please contact us by the links below:"
 						+ "\nOfficial Discord Server: https://discord.com/invite/NbAJwj8RHg"
 						+ "\nGithub Issue Trakcer: https://github.com/Yesssssman/epicfightmod/issues",
-						this, (button2) -> this.minecraft.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
+						this, (button2) -> this.minecraft.gui.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupException(Throwable exception) {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Connection failed", ExceptionUtils.getRootCause(exception) + ": " + ExceptionUtils.getRootCause(exception).getMessage()
+			this.minecraft.gui.setScreen(new MessageScreen<>("Connection failed", ExceptionUtils.getRootCause(exception) + ": " + ExceptionUtils.getRootCause(exception).getMessage()
 						+ "\n\nPlease report the issue to the link below"
 						+ "\nGithub Issue Trakcer: https://github.com/Yesssssman/epicfightmod/issues",
-						this, (button2) -> this.minecraft.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
+						this, (button2) -> this.minecraft.gui.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupHttpResponseException(int responseCode, String responseBody) {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>(String.valueOf(responseCode) + " Response", responseBody
+			this.minecraft.gui.setScreen(new MessageScreen<>(String.valueOf(responseCode) + " Response", responseBody
 						+ "\n\nPlease report the issue to the link below"
 						+ "\nGithub Issue Trakcer: https://github.com/Yesssssman/epicfightmod/issues",
-						this, (button2) -> this.minecraft.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
+						this, (button2) -> this.minecraft.gui.setScreen(this.parentScreen), 300, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupAccessDenied() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Failed in Discord authentication", "Access denied.", this, (button2) -> this.minecraft.setScreen(this), 250, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed in Discord authentication", "Access denied.", this, (button2) -> this.minecraft.gui.setScreen(this), 250, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupNoUserInfo() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Failed in Discord authentication", "Can't find your account in Epic Fight discord server. Please join our Discord server to identify your account."
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed in Discord authentication", "Can't find your account in Epic Fight discord server. Please join our Discord server to identify your account."
 						+ "\nOfficial Discord Server: https://discord.com/invite/NbAJwj8RHg",
-						this, (button2) -> this.minecraft.setScreen(this), 250, 70).autoCalculateHeight());
+						this, (button2) -> this.minecraft.gui.setScreen(this), 250, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupDuplicatedDiscordID(String errMsg) {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Failed in Discord authentication", errMsg + "\nPlease contact our developer team to get any supports."
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed in Discord authentication", errMsg + "\nPlease contact our developer team to get any supports."
 						+ "\nOfficial Discord Server: https://discord.com/invite/NbAJwj8RHg",
-						this, (button2) -> this.minecraft.setScreen(this), 330, 70).autoCalculateHeight());
+						this, (button2) -> this.minecraft.gui.setScreen(this), 330, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupSignOutAsk() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<> ("Do you want to sign out?", "", this, (ok) -> {
+			this.minecraft.gui.setScreen(new MessageScreen<> ("Do you want to sign out?", "", this, (ok) -> {
 				this.popupResponseAwaiting();
 
 				AuthenticationHelperImpl.getInstance().signOut(() -> {
@@ -537,44 +536,51 @@ public class AvatarEditScreen extends Screen {
 						this.popupException(ex);
 					}
 				});
-			}, (cancel) -> this.minecraft.setScreen(this), 200, 90).autoCalculateHeight());
+			}, (cancel) -> this.minecraft.gui.setScreen(this), 200, 90).autoCalculateHeight());
 		});
 	}
 
 	public void popupSavedSuccess() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Successfully saved!", "", this, (button2) -> this.minecraft.setScreen(this), 200, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Successfully saved!", "", this, (button2) -> this.minecraft.gui.setScreen(this), 200, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupSignOutSuccess() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Successfully signed out!", "", this, (button2) -> this.minecraft.setScreen(new TitleScreen()), 200, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Successfully signed out!", "", this, (button2) -> this.minecraft.gui.setScreen(new TitleScreen()), 200, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupTimeout() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new MessageScreen<>("Failed in Discord authentication", "Session timed out! Please try it later.", this, (button2) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+			this.minecraft.gui.setScreen(new MessageScreen<>("Failed in Discord authentication", "Session timed out! Please try it later.", this, (button2) -> this.minecraft.gui.setScreen(this), 300, 70).autoCalculateHeight());
 		});
 	}
 
 	public void popupResponseAwaiting() {
 		this.deferredWorks.add(() -> {
-			this.minecraft.setScreen(new AwaitIconMessageScreen("Awaiting for response...", "", this, 200, 90).withOkTitle(CommonComponents.GUI_CANCEL));
+			this.minecraft.gui.setScreen(new AwaitIconMessageScreen("Awaiting for response...", "", this, 200, 90).withOkTitle(CommonComponents.GUI_CANCEL));
 		});
 	}
 
 	@Override
-	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		super.render(guiGraphics, mouseX, mouseY, partialTicks);
-		guiGraphics.drawCenteredString(this.font, this.title, 56, 15, 16777215);
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+	    int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+	    float partialTicks = guiGraphics.partialTicks();
+		super.extractRenderState(guiGraphics);
+		guiGraphics.centeredText(this.font, this.title, 56, 15, 0xFFFFFFFF);
 	}
 
 	@Override
 	public void onClose() {
 		this.capeList.destroy();
-		this.minecraft.setScreen(this.parentScreen);
+		this.minecraft.gui.setScreen(this.parentScreen);
+	}
+
+	private static Identifier vanillaCapeTexture() {
+		var cape = AuthenticationHelperImpl.getInstance().playerInfo().getSkin().cape();
+		return cape == null ? null : cape.texturePath();
 	}
 
 	public class CapeList extends ContainerObjectSelectionList<CapeList.CosmeticsEntry> {
@@ -585,11 +591,11 @@ public class AvatarEditScreen extends Screen {
 		}
 
 		@Override
-	    protected void renderListBackground(GuiGraphics guiGraphics) {
+	    protected void extractListBackground(GuiGraphicsExtractor guiGraphics) {
 	    }
 
 	    @Override
-	    protected void renderListSeparators(GuiGraphics guiGraphics) {
+	    protected void extractListSeparators(GuiGraphicsExtractor guiGraphics) {
 	    }
 
 		public Cosmetic getSelectedCloak() {
@@ -600,7 +606,7 @@ public class AvatarEditScreen extends Screen {
 			int idx = this.children().indexOf(this.getFocused());
 
 			if (idx > -1) {
-				this.setScrollAmount(this.itemHeight * idx);
+				this.centerScrollOn(this.children().get(idx));
 			}
 		}
 
@@ -619,7 +625,6 @@ public class AvatarEditScreen extends Screen {
 				columns++;
 			}
 
-			this.itemHeight = blockLength;
 			this.clearEntries();
 
 			int count = 0;
@@ -643,7 +648,7 @@ public class AvatarEditScreen extends Screen {
 				count++;
 
 				if (count == columns) {
-					this.addEntry(new CosmeticsEntry(builder.build()));
+					this.addEntry(new CosmeticsEntry(builder.build(), blockLength));
 					builder = ImmutableList.builder();
 					count = 0;
 					row++;
@@ -653,12 +658,12 @@ public class AvatarEditScreen extends Screen {
 			List<CosmeticBlock> list = builder.build();
 
 			if (!list.isEmpty()) {
-				this.addEntry(new CosmeticsEntry(list));
+				this.addEntry(new CosmeticsEntry(list, blockLength));
 			}
 		}
 
 		@Override
-		protected int getScrollbarPosition() {
+		protected int scrollBarX() {
 			return this.getRight() - 6;
 		}
 
@@ -678,10 +683,10 @@ public class AvatarEditScreen extends Screen {
 		}
 
 		@Override
-		public boolean mouseClicked(double pMouseX, double pMouseY, int pButton) {
-			this.updateScrollingState(pMouseX, pMouseY, pButton);
+		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+			boolean clickedScrollbar = this.updateScrolling(event);
 
-			if (!this.isMouseOver(pMouseX, pMouseY)) {
+			if (!this.isMouseOver(event.x(), event.y())) {
 				return false;
 			} else {
 				for (int i1 = 0; i1 < this.getItemCount(); ++i1) {
@@ -692,7 +697,7 @@ public class AvatarEditScreen extends Screen {
 						CapeList.CosmeticsEntry entry = this.children().get(i1);
 
 						for (CapeList.CosmeticBlock b : entry.cosmeticsBlock) {
-							if (b.mouseClicked(pMouseX, pMouseY, pButton)) {
+							if (b.mouseClicked(event, doubleClick)) {
 								CosmeticsEntry oEntry = this.getFocused();
 
 								if (entry != oEntry && oEntry instanceof ContainerEventHandler) {
@@ -717,14 +722,15 @@ public class AvatarEditScreen extends Screen {
 					}
 				}
 
-				return this.scrolling;
+				return clickedScrollbar;
 			}
 		}
 
 		public class CosmeticsEntry extends ContainerObjectSelectionList.Entry<CapeList.CosmeticsEntry> {
 			private final List<CosmeticBlock> cosmeticsBlock;
 
-			public CosmeticsEntry(List<CosmeticBlock> cosmeticBlocks) {
+			public CosmeticsEntry(List<CosmeticBlock> cosmeticBlocks, int height) {
+				this.setHeight(height);
 				this.cosmeticsBlock = cosmeticBlocks;
 			}
 
@@ -739,10 +745,12 @@ public class AvatarEditScreen extends Screen {
 			}
 
 			@Override
-			public void render(GuiGraphics pGuiGraphics, int pIndex, int pTop, int pLeft, int pWidth, int pHeight, int pMouseX, int pMouseY, boolean pHovering, float pPartialTick) {
+			public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+			    int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+			    float partialTick = graphics.partialTicks();
 				for (CosmeticBlock cosmeticBlock : this.cosmeticsBlock) {
-					cosmeticBlock.setY(pTop);
-					cosmeticBlock.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
+					cosmeticBlock.setY(this.getY());
+					cosmeticBlock.extractRenderState(graphics);
 				}
 			}
 		}
@@ -758,7 +766,7 @@ public class AvatarEditScreen extends Screen {
 		}
 
 		public class CapeBlock extends CosmeticBlock {
-            private static final ResourceLocation LOCK_ICON = EpicFight.identifier("textures/gui/lock.png");
+            private static final Identifier LOCK_ICON = EpicFight.identifier("textures/gui/lock.png");
 			private final ModelPreviewer modelPreviewer;
 			private Cosmetic cosmetic;
 
@@ -784,24 +792,24 @@ public class AvatarEditScreen extends Screen {
 			}
 
 			@Override
-			protected void renderWidget(GuiGraphics guiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+			protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+			    int pMouseX = guiGraphics.mouseX(), pMouseY = guiGraphics.mouseY();
+			    float pPartialTick = guiGraphics.partialTicks();
 				if (this.isFocused()) {
 					this.modelPreviewer.setBackgroundClearColor(new Vec4f(0.5552F, 0.5552F, 0.5552F, 0.8F));
 				} else {
 					this.modelPreviewer.setBackgroundClearColor(new Vec4f(0.3552F, 0.3552F, 0.3552F, 0.3F));
 				}
-
-				RenderSystem.enableBlend();
-				this.modelPreviewer.render(guiGraphics, pMouseX, pMouseY, pPartialTick);
+				this.modelPreviewer.extractRenderState(guiGraphics);
 
 				if (!this.cosmetic.unlocked()) {
 					guiGraphics.fill(this.modelPreviewer.getX(), this.modelPreviewer.getY(), this.modelPreviewer.getX() + this.modelPreviewer.getWidth(), this.modelPreviewer.getY() + this.modelPreviewer.getHeight(), 0xBB111111);
-					guiGraphics.blit(LOCK_ICON, this.modelPreviewer.getX() + this.modelPreviewer.getWidth() / 2 - 8, this.modelPreviewer.getY() + this.modelPreviewer.getHeight() / 2 - 8, 16, 16, 0, 0, 16, 16, 16, 16);
+					int lockX = this.modelPreviewer.getX() + this.modelPreviewer.getWidth() / 2 - 8;
+					int lockY = this.modelPreviewer.getY() + this.modelPreviewer.getHeight() / 2 - 8;
+					guiGraphics.blit(GuiPipeline.TEXTURED, LOCK_ICON, lockX, lockY, 0, 0, 16, 16, 16, 16);
 				}
 
-				RenderSystem.disableBlend();
-
-				guiGraphics.drawCenteredString(CapeList.this.minecraft.font, this.cosmetic.title(), this.getX() + this.width / 2, this.getY() + this.height - 12, -1);
+				guiGraphics.centeredText(CapeList.this.minecraft.font, this.cosmetic.title(), this.getX() + this.width / 2, this.getY() + this.height - 12, -1);
 			}
 
 			@Override
@@ -820,7 +828,7 @@ public class AvatarEditScreen extends Screen {
 						
 						AvatarEditScreen.this.mainModelPreviewer.initCloakInfo(
 							  this.modelPreviewer.getCloakMesh()
-							, useVanillaTexture ? AuthenticationHelperImpl.getInstance().playerInfo().getSkin().capeTexture() : this.modelPreviewer.getCloakTexture()
+							, useVanillaTexture ? vanillaCapeTexture() : this.modelPreviewer.getCloakTexture()
 							, ClothSimulator.ClothObjectBuilder.create()
 								.parentJoint(Armatures.BIPED.get().torso)
 								.putAll(ClothColliderPresets.BIPED)

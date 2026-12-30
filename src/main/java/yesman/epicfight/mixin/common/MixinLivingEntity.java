@@ -56,25 +56,26 @@ public abstract class MixinLivingEntity {
 			});
 
 			if (!added.contains(Attributes.ATTACK_DAMAGE)) builder.add(Attributes.ATTACK_DAMAGE);
-            if (!added.contains(EpicFightAttributes.WEIGHT)) builder.add(EpicFightAttributes.WEIGHT);
-            if (!added.contains(EpicFightAttributes.IMPACT)) builder.add(EpicFightAttributes.IMPACT);
-            if (!added.contains(EpicFightAttributes.ARMOR_NEGATION)) builder.add(EpicFightAttributes.ARMOR_NEGATION);
-            if (!added.contains(EpicFightAttributes.MAX_STRIKES)) builder.add(EpicFightAttributes.MAX_STRIKES);
-            if (!added.contains(EpicFightAttributes.STUN_ARMOR)) builder.add(EpicFightAttributes.STUN_ARMOR);
-            if (!added.contains(EpicFightAttributes.ASSASSINATION_RESISTANCE)) builder.add(EpicFightAttributes.ASSASSINATION_RESISTANCE);
-            if (!added.contains(EpicFightAttributes.OFFHAND_ARMOR_NEGATION)) builder.add(EpicFightAttributes.OFFHAND_ARMOR_NEGATION);
-            if (!added.contains(EpicFightAttributes.OFFHAND_IMPACT)) builder.add(EpicFightAttributes.OFFHAND_IMPACT);
-            if (!added.contains(EpicFightAttributes.OFFHAND_MAX_STRIKES)) builder.add(EpicFightAttributes.OFFHAND_MAX_STRIKES);
-            if (!added.contains(EpicFightAttributes.OFFHAND_ATTACK_SPEED)) builder.add(EpicFightAttributes.OFFHAND_ATTACK_SPEED);
+            if (!added.contains(EpicFightAttributes.WEIGHT.asHolder())) builder.add(EpicFightAttributes.WEIGHT.asHolder());
+            if (!added.contains(EpicFightAttributes.IMPACT.asHolder())) builder.add(EpicFightAttributes.IMPACT.asHolder());
+            if (!added.contains(EpicFightAttributes.ARMOR_NEGATION.asHolder())) builder.add(EpicFightAttributes.ARMOR_NEGATION.asHolder());
+            if (!added.contains(EpicFightAttributes.MAX_STRIKES.asHolder())) builder.add(EpicFightAttributes.MAX_STRIKES.asHolder());
+            if (!added.contains(EpicFightAttributes.STUN_ARMOR.asHolder())) builder.add(EpicFightAttributes.STUN_ARMOR.asHolder());
+            if (!added.contains(EpicFightAttributes.ASSASSINATION_RESISTANCE.asHolder())) builder.add(EpicFightAttributes.ASSASSINATION_RESISTANCE.asHolder());
+            if (!added.contains(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder())) builder.add(EpicFightAttributes.OFFHAND_ARMOR_NEGATION.asHolder());
+            if (!added.contains(EpicFightAttributes.OFFHAND_IMPACT.asHolder())) builder.add(EpicFightAttributes.OFFHAND_IMPACT.asHolder());
+            if (!added.contains(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder())) builder.add(EpicFightAttributes.OFFHAND_MAX_STRIKES.asHolder());
+            if (!added.contains(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder())) builder.add(EpicFightAttributes.OFFHAND_ATTACK_SPEED.asHolder());
 
 			self.getAttributes().supplier = builder.build();
 		});
 	}
 	
-	@Inject(at = @At(value = "TAIL"), method = "blockUsingShield(Lnet/minecraft/world/entity/LivingEntity;)V", cancellable = true)
-	private void epicfight$blockUsingShield(LivingEntity p_21200_, CallbackInfo info) {
+	@Inject(at = @At(value = "TAIL"), method = "blockUsingItem")
+	private void epicfight$blockUsingItem(ServerLevel level, LivingEntity attacker, DamageSource source,
+			float blockedDamage, boolean disabled, CallbackInfo info) {
 		LivingEntity self = (LivingEntity)((Object)this);
-		LivingEntityPatch<?> opponentEntitypatch = EpicFightCapabilities.getEntityPatch(p_21200_, LivingEntityPatch.class);
+		LivingEntityPatch<?> opponentEntitypatch = EpicFightCapabilities.getEntityPatch(attacker, LivingEntityPatch.class);
 		LivingEntityPatch<?> selfEntitypatch = EpicFightCapabilities.getEntityPatch(self, LivingEntityPatch.class);
 
 		if (opponentEntitypatch != null) {
@@ -89,8 +90,8 @@ public abstract class MixinLivingEntity {
 		VanillaEntityEventHooks.onBlockAttacksWithShield(self);
 	}
 	
-	@Inject(at = @At(value = "RETURN"), method = "hurt", cancellable = true)
-	private void epicfight$hurt(DamageSource damagesource, float amount, CallbackInfoReturnable<Boolean> info) {
+	@Inject(at = @At(value = "RETURN"), method = "hurtServer")
+	private void epicfight$hurtServer(ServerLevel level, DamageSource damagesource, float amount, CallbackInfoReturnable<Boolean> info) {
 		LivingEntity self = (LivingEntity)((Object)this);
 		LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(damagesource.getEntity(), LivingEntityPatch.class);
 		
@@ -181,7 +182,7 @@ public abstract class MixinLivingEntity {
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"
         ),
-        method = "tickHeadTurn(FF)F"
+        method = "tickHeadTurn(F)V"
     )
     protected float epicfight$tickHeadTurn(LivingEntity livingEntity, Operation<Float> original) {
         // returns the basis y rotation as camera in TPS mode
@@ -201,23 +202,11 @@ public abstract class MixinLivingEntity {
         VanillaEntityEventHooks.onLivingDeath(self, damageSource);
     }
 
-    /// LivingDamageEvent.Pre — fires before damage is applied, allows modifying damage amount
-    @Inject(at = @At(value = "HEAD"), method = "actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V", cancellable = true)
-    private void epicfight$actuallyHurtPre(DamageSource damageSource, float amount, CallbackInfo info) {
+    @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "actuallyHurt")
+    private void epicfight$actualDamage(ServerLevel level, DamageSource source, float amount, Operation<Void> original) {
         LivingEntity self = (LivingEntity)(Object)this;
-        float[] modifiedAmount = {amount};
-        VanillaEntityEventHooks.onCalculateDamagePre(self, damageSource, amount, newAmount -> modifiedAmount[0] = newAmount);
-        // If the hook modified the damage to 0, cancel
-        if (modifiedAmount[0] <= 0 && amount > 0) {
-            info.cancel();
-        }
-    }
-
-    /// LivingDamageEvent.Post — fires after damage is applied
-    @Inject(at = @At(value = "TAIL"), method = "actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V")
-    private void epicfight$actuallyHurtPost(DamageSource damageSource, float amount, CallbackInfo info) {
-        LivingEntity self = (LivingEntity)(Object)this;
-        VanillaEntityEventHooks.onCalculateDamagePost(self, damageSource, amount);
+        VanillaEntityEventHooks.applyActualDamage(level, self, source, amount,
+            modified -> original.call(level, source, modified));
     }
 
     /// LivingEquipmentChangeEvent — fires when equipment changes
@@ -251,8 +240,9 @@ public abstract class MixinLivingEntity {
     }
 
     /// LivingKnockBackEvent — fires when an entity is knocked back, allows canceling
-    @Inject(at = @At(value = "HEAD"), method = "knockback(DDD)V", cancellable = true)
-    private void epicfight$knockback(double strength, double ratioX, double ratioZ, CallbackInfo info) {
+    @Inject(at = @At(value = "HEAD"), method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", cancellable = true)
+    private void epicfight$knockback(double strength, double ratioX, double ratioZ, DamageSource source, float damage,
+            boolean blocked, CallbackInfo info) {
         LivingEntity self = (LivingEntity)(Object)this;
         if (VanillaEntityEventHooks.onKnockedBack(self)) {
             info.cancel();
@@ -260,24 +250,24 @@ public abstract class MixinLivingEntity {
     }
 
     /// LivingIncomingDamageEvent — fires before damage is processed, allows canceling
-    @Inject(at = @At(value = "HEAD"), method = "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", cancellable = true)
-    private void epicfight$hurtIncoming(DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> info) {
+    @Inject(at = @At(value = "HEAD"), method = "hurtServer", cancellable = true)
+    private void epicfight$hurtIncoming(ServerLevel level, DamageSource damageSource, float amount, CallbackInfoReturnable<Boolean> info) {
         LivingEntity self = (LivingEntity)(Object)this;
-        if (VanillaEntityEventHooks.onDamageIncomes(self, damageSource, amount)) {
+        if (VanillaEntityEventHooks.onDamageIncomes(level, self, damageSource, amount)) {
             info.setReturnValue(false);
             info.cancel();
         }
     }
 
     /// MobEffectEvent.Expired — fires when a mob effect expires due to duration reaching 0.
-    /// We wrap the onEffectRemoved call within tickEffects to distinguish expiration from explicit removal.
+    /// We wrap the onEffectsRemoved call within tickEffects to distinguish expiration from explicit removal.
     @WrapOperation(
         method = "tickEffects()V",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;onEffectRemoved(Lnet/minecraft/world/effect/MobEffectInstance;)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;onEffectsRemoved(Ljava/util/Collection;)V")
     )
-    private void epicfight$onEffectExpired(LivingEntity instance, MobEffectInstance effect, Operation<Void> original) {
-        original.call(instance, effect);
-        VanillaEntityEventHooks.onMobEffectExpired(effect, instance);
+    private void epicfight$onEffectExpired(LivingEntity instance, java.util.Collection<MobEffectInstance> effects, Operation<Void> original) {
+        original.call(instance, effects);
+        effects.forEach(effect -> VanillaEntityEventHooks.onMobEffectExpired(effect, instance));
     }
 
     /// LivingDropsEvent — fires when a living entity drops items on death, allows canceling

@@ -8,6 +8,6 @@ import java.util.function.Supplier;
 
 public class DeferredCustomData<T extends CustomData<?>> extends DeferredHolderShim<CustomData<?>, T> {
     public DeferredCustomData(ResourceKey<CustomData<?>> key, Supplier<T> supplier) {
-        super(ResourceKey.createRegistryKey(key.registry()), key.location(), supplier);
+        super(ResourceKey.createRegistryKey(key.registry()), key.identifier(), supplier);
     }
 }

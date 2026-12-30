@@ -19,6 +19,9 @@
         "main": [
             "yesman.epicfight.EpicFightFabric"
         ],
+        "fabric-datagen": [
+            "yesman.epicfight.data.EpicFightDataGenerator"
+        ],
         "client": [
             "yesman.epicfight.EpicFightFabricClient"
         ]
@@ -31,12 +34,12 @@
         "epicfight-compat.skinlayers3d.mixins.json",
         "epicfight-compat.spatialgui.mixins.json"
     ],
-    "accessWidener": "epicfight.accesswidener",
+    "accessWidener": "${accessWidenerName}",
     "depends": {
-        "fabricloader": ">=0.19.3",
-        "minecraft": "~1.21.1",
-        "java": ">=21",
-        "fabric-api": "*"
+        "fabricloader": ">=${fabricLoaderVersion}",
+        "minecraft": "~${minecraftVersion}",
+        "java": ">=${javaVersion}",
+        "fabric-api": "${fabricApiVersion}"
     },
     "suggests": {
         "azurelib": "*",
@@ -48,7 +51,7 @@
         "geckolib": "*",
         "irisshaders": "*",
         "jei": "*",
-        "playeranimator": "*",
+        "player_animation_library": "*",
         "playerrevive": "*",
         "shoulder-surfing-reloaded": "*",
         "simply-tooltips": "*",

@@ -3,17 +3,15 @@
 	"damage_bonus": 0.3,
 	"attribute_modifiers": [
 		{
-			"attribute": "minecraft:generic.max_health",
-			"name": "vengeance_skill_stat",
-			"uuid": "bcb1f110-c987-412e-9e40-5831c62eba2e",
-			"operation": "addition",
+			"attribute": "minecraft:max_health",
+			"id": "epicfight:legacy/bcb1f110-c987-412e-9e40-5831c62eba2e",
+			"operation": "add_value",
 			"amount": 3.0
 		},
 		{
-			"attribute": "minecraft:generic.attack_damage",
-			"name": "vengeance_skill_stat",
-			"uuid": "bcb1f110-c987-412e-9e40-5831c62eba2e",
-			"operation": "multiply_total",
+			"attribute": "minecraft:attack_damage",
+			"id": "epicfight:legacy/bcb1f110-c987-412e-9e40-5831c62eba2e",
+			"operation": "add_multiplied_total",
 			"amount": 0.075
 		}
 	]

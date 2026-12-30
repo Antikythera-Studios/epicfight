@@ -1,304 +1,262 @@
 package yesman.epicfight.api.utils;
-import yesman.epicfight.platform.neoforged.client.ClientHooks;
 
-import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.datafixers.util.Pair;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-
-import org.apache.logging.log4j.Logger;
 import org.joml.Matrix4f;
-import yesman.epicfight.api.animation.Pose;
-import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.model.Mesh;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulator;
-import yesman.epicfight.api.client.physics.cloth.ClothSimulator.ClothObject;
+import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.physics.SimulationTypes;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import yesman.epicfight.api.utils.math.QuaternionUtils;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.events.engine.RenderEngine;
+import yesman.epicfight.client.renderer.EpicFightRenderTypes;
 import yesman.epicfight.client.renderer.patched.entity.PatchedEntityRenderer;
-import yesman.epicfight.client.renderer.patched.entity.PatchedLivingEntityRenderer;
-import yesman.epicfight.client.renderer.patched.layer.PatchedCapeLayer;
 import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
-import yesman.epicfight.main.EpicFightMod;
-import yesman.epicfight.mixin.client.MinecraftAccessor;
+import yesman.epicfight.gameasset.Armatures;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
-import java.util.List;
-import java.util.function.Function;
-
 public class EntitySnapshot<T extends LivingEntityPatch<?>> {
-	private static final InteractionHand[] HANDS = InteractionHand.values();
-	
-	public static EntitySnapshot<LivingEntityPatch<?>> captureLivingEntity(LivingEntityPatch<?> entitypatch) {
-		if (RenderEngine.getInstance().hasRendererFor(entitypatch.getOriginal())) {
-			return new EntitySnapshot<> (entitypatch);
-		}
-		
-		return null;
-	}
-	
-	public static PlayerSnapshot capturePlayer(AbstractClientPlayerPatch<?> playerpatch) {
-		if (RenderEngine.getInstance().hasRendererFor(playerpatch.getOriginal())) {
-			return new PlayerSnapshot(playerpatch);
-		}
-		
-		return null;
-	}
-	
-	protected final T entitypatch;
-	protected final RenderableFigure entityFigure;
-	protected final OpenMatrix4f[] poseMatrices;
-	protected final OpenMatrix4f modelMatrix;
-	protected final Vec3 position;
-	protected final List<RenderableFigure> armorMeshes;
-	protected final List<Pair<InteractionHand, ItemStack>> handItems;
-	protected final float yRot;
-	protected final float heightHalf;
-	
-	@SuppressWarnings({ "rawtypes", "unchecked" })
-	public EntitySnapshot(T entitypatch) {
-		LivingEntityRenderer<LivingEntity, EntityModel<LivingEntity>> vanillarenderer = (LivingEntityRenderer<LivingEntity, EntityModel<LivingEntity>>)Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entitypatch.getOriginal());
-		PatchedEntityRenderer patchedrenderer = (PatchedEntityRenderer)RenderEngine.getInstance().getEntityRenderer(entitypatch.getOriginal());
-		AssetAccessor<SkinnedMesh> meshAccessor = patchedrenderer.getMeshProvider(entitypatch);
-		
-		ResourceLocation textureLocation = vanillarenderer.getTextureLocation(entitypatch.getOriginal());
-		
-		if (textureLocation == null) {
-			EpicFightMod.logAndStacktraceIfDevSide(Logger::warn, "No texture for " + entitypatch.getOriginal(), NullPointerException::new, "No texture is provided by vanilla renderer " + vanillarenderer.getClass().getSimpleName());
-		}
-		
-		if (meshAccessor == null || meshAccessor.isEmpty()) {
-			EpicFightMod.logAndStacktraceIfDevSide(Logger::warn, "No mesh for " + entitypatch.getOriginal(), NullPointerException::new, "No mesh is provided by patched renderer " + patchedrenderer.getClass().getSimpleName());
-		}
-		
-		this.entityFigure = new RenderableFigure(meshAccessor.get(), textureLocation);
-		
-		Pose pose = entitypatch.getAnimator().getPose(1.0F);
-		patchedrenderer.setJointTransforms(entitypatch, entitypatch.getArmature(), pose, 1.0F);
-		this.poseMatrices = entitypatch.getArmature().getPoseAsTransformMatrix(pose, false);
-		this.modelMatrix = entitypatch.getModelMatrix(1.0F);
-		
-		ImmutableList.Builder<RenderableFigure> builder = ImmutableList.builder();
-		
-		entitypatch.getOriginal().getArmorSlots().forEach(itemstack -> {
-			if (!(itemstack.getItem() instanceof ArmorItem)) {
-				return;
-			}
-			
-			EquipmentSlot armorSlot = ((ArmorItem)itemstack.getItem()).getEquipmentSlot();
-			SkinnedMesh armor = WearableItemLayer.getCachedModel(itemstack.getItem());
-			ResourceLocation texture = WearableItemLayer.getArmorResource(entitypatch.getOriginal(), itemstack, armorSlot, null);
-			
-			if (armor != null) {
-				builder.add(new RenderableFigure(armor, texture));
-			}
-		});
-		
-		this.armorMeshes = builder.build();
-		
-		ImmutableList.Builder<Pair<InteractionHand, ItemStack>> builder$2 = ImmutableList.builder();
-		
-		for (InteractionHand hand : HANDS) {
-			ItemStack itemstack = entitypatch.getAdvancedHoldingItemStack(hand);
-			
-			if (!itemstack.isEmpty()) {
-				builder$2.add(Pair.of(hand, itemstack));
-			}
-		}
-		
-		this.handItems = builder$2.build();
-		this.position = entitypatch.getOriginal().position();
-		this.yRot = Mth.wrapDegrees(entitypatch.getYRot());
-		this.heightHalf = entitypatch.getOriginal().getBbHeight() * 0.5F;
-		this.entitypatch = entitypatch;
-	}
-	
-	public void render(PoseStack poseStack, MultiBufferSource buffers, RenderType rendertype, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a) {
-		if (this.entityFigure.mesh == null || this.entityFigure.texture == null) {
-			return;
-		}
-		
-		this.entityFigure.mesh.initialize();
-		this.entityFigure.mesh.draw(poseStack, buffers, rendertype, drawingFunction, packedLight, r, g, b, a, OverlayTexture.NO_OVERLAY, this.entitypatch.getArmature(), this.poseMatrices);
-		
-		for (RenderableFigure armorFigures : this.armorMeshes) {
-			armorFigures.mesh.initialize();
-			armorFigures.mesh.draw(poseStack, buffers, rendertype, drawingFunction, packedLight, r, g, b, a, OverlayTexture.NO_OVERLAY, this.entitypatch.getArmature(), this.poseMatrices);
-		}
-	}
-	
-	public void renderTextured(PoseStack poseStack, MultiBufferSource buffers, Function<ResourceLocation, RenderType> rendertypeFunction, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a) {
-		if (this.entityFigure.mesh == null || this.entityFigure.texture == null) {
-			return;
-		}
-		
-		this.entityFigure.mesh.initialize();
-		this.entityFigure.mesh.draw(poseStack, buffers, rendertypeFunction.apply(this.entityFigure.texture), drawingFunction, packedLight, r, g, b, a, OverlayTexture.NO_OVERLAY, this.entitypatch.getArmature(), this.poseMatrices);
-		
-		for (RenderableFigure armorFigures : this.armorMeshes) {
-			armorFigures.mesh.initialize();
-			armorFigures.mesh.draw(poseStack, buffers, rendertypeFunction.apply(armorFigures.texture), drawingFunction, packedLight, r, g, b, a, OverlayTexture.NO_OVERLAY, this.entitypatch.getArmature(), this.poseMatrices);
-		}
-	}
-	
-	public void renderItems(PoseStack poseStack, MultiBufferSource buffers, RenderType rendertype, Mesh.DrawingFunction drawingFunction, int packedLight, float alpha) {
-		for (Pair<InteractionHand, ItemStack> items : this.handItems) {
-			ItemStack itemstack = items.getSecond();
-			
-			if (RenderEngine.getInstance().getItemRenderer(itemstack).appearedInAfterimage()) {
-				poseStack.pushPose();
-				BakedModel bakedmodel = Minecraft.getInstance().getItemRenderer().getModel(itemstack, this.entitypatch.getOriginal().level(), this.entitypatch.getOriginal(), this.entitypatch.getOriginal().getId() + ItemDisplayContext.THIRD_PERSON_RIGHT_HAND.ordinal());
-				
-				if (!bakedmodel.isCustomRenderer()) {
-					MathUtils.mulStack(poseStack, RenderEngine.getInstance().getItemRenderer(itemstack).getCorrectionMatrix(this.entitypatch, items.getFirst(), this.poseMatrices));
-					bakedmodel = ClientHooks.handleCameraTransforms(poseStack, bakedmodel, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false);
-					poseStack.translate(-0.5F, -0.5F, -0.5F);
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
 
-					renderModelLists(bakedmodel, itemstack, packedLight, OverlayTexture.NO_OVERLAY, alpha, poseStack, buffers.getBuffer(rendertype), drawingFunction);
-				}
-				poseStack.popPose();
-			}
-		}
-	}
-	
-	public OpenMatrix4f[] poseMatrices() {
-		return this.poseMatrices;
-	}
-	
-	public OpenMatrix4f getModelMatrix() {
-		return this.modelMatrix;
-	}
-	
-	public float getYRot() {
-		return this.yRot;
-	}
-	
-	public float getHeightHalf() {
-		return this.heightHalf;
-	}
-	
-	public Vec3 getPosition() {
-		return this.position;
-	}
-	
-	/**
-	 * Code copy from {@link ItemRenderer#renderModelLists} but replaces putting bulk data to follow DrawingFunction
-	 */
-	@SuppressWarnings("deprecation")
-	public static void renderModelLists(BakedModel pModel, ItemStack pStack, int pCombinedLight, int pCombinedOverlay, float alpha, PoseStack pPoseStack, VertexConsumer pBuffer, Mesh.DrawingFunction drawingFunction) {
-		RandomSource randomsource = RandomSource.create();
-		
-		for (Direction direction : Direction.values()) {
-			randomsource.setSeed(42L);
-			renderQuadList(pPoseStack, pBuffer, pModel.getQuads((BlockState)null, direction, randomsource), pStack, pCombinedLight, pCombinedOverlay, alpha, drawingFunction);
-		}
+    public static EntitySnapshot<LivingEntityPatch<?>> captureLivingEntity(LivingEntityPatch<?> patch) {
+        return RenderEngine.getInstance().hasRendererFor(patch.getOriginal()) ? new EntitySnapshot<>(patch) : null;
+    }
 
-		randomsource.setSeed(42L);
-		renderQuadList(pPoseStack, pBuffer, pModel.getQuads((BlockState)null, (Direction)null, randomsource), pStack, pCombinedLight, pCombinedOverlay, alpha, drawingFunction);
-	}
-	
-	public static void renderQuadList(PoseStack pPoseStack, VertexConsumer pBuffer, List<BakedQuad> pQuads, ItemStack pItemStack, int pCombinedLight, int pCombinedOverlay, float alpha, Mesh.DrawingFunction drawingFunction) {
-		boolean flag = !pItemStack.isEmpty();
-		PoseStack.Pose posestack$pose = pPoseStack.last();
-		
-		for (BakedQuad bakedquad : pQuads) {
-			int i = -1;
-			
-			if (flag && bakedquad.isTinted()) {
-				i = ((MinecraftAccessor) Minecraft.getInstance()).epicfight$getItemColors().getColor(pItemStack, bakedquad.getTintIndex());
-			}
-			
-			float f = (float) (i >> 16 & 255) / 255.0F;
-			float f1 = (float) (i >> 8 & 255) / 255.0F;
-			float f2 = (float) (i & 255) / 255.0F;
-			
-			drawingFunction.putBulkData(posestack$pose, bakedquad, pBuffer, f, f1, f2, alpha, pCombinedLight, pCombinedOverlay, true);
-		}
-	}
-	
-	public record RenderableFigure(Mesh mesh, ResourceLocation texture) {
-	}
-	
-	public static class PlayerSnapshot extends EntitySnapshot<AbstractClientPlayerPatch<?>> {
-		protected final Matrix4f localMatrix;
-		protected final OpenMatrix4f[] unboundPoseMatrices;
-		protected RenderableFigure capeFigure;
-		
-		@SuppressWarnings({ "unchecked", "rawtypes" })
-		public PlayerSnapshot(AbstractClientPlayerPatch<?> entitypatch) {
-			super(entitypatch);
-			
-			PatchedLivingEntityRenderer patchedrenderer = (PatchedLivingEntityRenderer)RenderEngine.getInstance().getEntityRenderer(entitypatch.getOriginal());
-			PoseStack poseStack = new PoseStack();
-			patchedrenderer.mulPoseStack(poseStack, entitypatch.getArmature(), entitypatch.getOriginal(), entitypatch, 1.0F);
-			this.localMatrix = poseStack.last().pose();
-			this.unboundPoseMatrices = new OpenMatrix4f[entitypatch.getArmature().getPoseMatrices().length];
-			
-			for (int i = 0; i < entitypatch.getArmature().getPoseMatrices().length; i++) {
-				this.unboundPoseMatrices[i] = new OpenMatrix4f(entitypatch.getArmature().getPoseMatrices()[i]);
-			}
-			
-			if (entitypatch.getOriginal().isModelPartShown(PlayerModelPart.CAPE) && entitypatch.getOriginal().getSkin().capeTexture() != null) {
-				entitypatch.getSimulator(SimulationTypes.CLOTH).ifPresent(clohtSimulator -> {
-					clohtSimulator.getRunningObject(ClothSimulator.PLAYER_CLOAK).ifPresent(clothObj -> {
-						ClothObject capturedClothObj = clothObj.captureMyself();
-						Function<Float, OpenMatrix4f> partialColliderTransformProvider = (partialFrame) -> {
-							Vec3 pos = entitypatch.getOriginal().getPosition(partialFrame);
-							float yRotLerp = Mth.rotLerp(partialFrame, entitypatch.getYRotO(), entitypatch.getYRot());
-							
-							return OpenMatrix4f.createTranslation((float)pos.x, (float)pos.y, (float)pos.z).rotateDeg(180.0F - yRotLerp, Vec3f.Y_AXIS);
-				        };
-						
-						capturedClothObj.tick(entitypatch, partialColliderTransformProvider, 1.0F, entitypatch.getArmature(), this.unboundPoseMatrices);
-						this.capeFigure = new RenderableFigure(capturedClothObj, entitypatch.getOriginal().getSkin().capeTexture());
-					});
-				});
-			}
-		}
-		
-		@Override
-		public void render(PoseStack poseStack, MultiBufferSource buffers, RenderType rendertype, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a) {
-			if (this.capeFigure != null) {
-				PatchedCapeLayer.renderSimulatingCape(poseStack, buffers, rendertype, drawingFunction, (ClothObject)this.capeFigure.mesh, this.position.x, this.position.y, this.position.z, r, g, b, a, this.entitypatch, this.unboundPoseMatrices, packedLight, this.localMatrix, this.yRot);
-			}
-			
-			super.render(poseStack, buffers, rendertype, drawingFunction, packedLight, r, g, b, a);
-		}
-		
-		@Override
-		public void renderTextured(PoseStack poseStack, MultiBufferSource buffers, Function<ResourceLocation, RenderType> rendertypeFunction, Mesh.DrawingFunction drawingFunction, int packedLight, float r, float g, float b, float a) {
-			super.renderTextured(poseStack, buffers, rendertypeFunction, drawingFunction, packedLight, r, g, b, a);
-			
-			if (this.capeFigure != null) {
-				PatchedCapeLayer.renderSimulatingCape(poseStack, buffers, rendertypeFunction.apply(this.capeFigure.texture), drawingFunction, (ClothObject)this.capeFigure.mesh, this.position.x, this.position.y, this.position.z, r, g, b, a, this.entitypatch, this.unboundPoseMatrices, packedLight, this.localMatrix, this.yRot);
-			}
-		}
-	}
+    public static PlayerSnapshot capturePlayer(AbstractClientPlayerPatch<?> patch) {
+        return RenderEngine.getInstance().hasRendererFor(patch.getOriginal()) ? new PlayerSnapshot(patch) : null;
+    }
+
+    protected final Armature armature;
+    protected final OpenMatrix4f[] poseMatrices;
+    protected final OpenMatrix4f modelMatrix;
+    protected final Vec3 position;
+    protected final float yRot;
+    protected final float heightHalf;
+    private final List<RenderableFigure> figures;
+    private final List<ItemLayer> items;
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public EntitySnapshot(T patch) {
+        var entity = patch.getOriginal();
+        var minecraft = Minecraft.getInstance();
+        var engine = RenderEngine.getInstance();
+        PatchedEntityRenderer renderer = engine.getEntityRenderer(entity);
+        this.armature = patch.getArmature();
+        var pose = patch.getAnimator().getPose(1.0F);
+        renderer.setJointTransforms(patch, this.armature, pose, 1.0F);
+        this.poseMatrices = this.armature.getPoseAsTransformMatrix(pose, false);
+        this.modelMatrix = new OpenMatrix4f(patch.getModelMatrix(1.0F));
+        this.position = entity.position();
+        this.yRot = Mth.wrapDegrees(patch.getYRot());
+        this.heightHalf = entity.getBbHeight() * 0.5F;
+
+        List<RenderableFigure> figures = new ArrayList<>();
+        var provider = renderer.getMeshProvider(patch);
+        if (provider != null && provider.get() instanceof SkinnedMesh body
+                && minecraft.getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer vanilla) {
+            var texture = vanilla.getTextureLocation((LivingEntityRenderState) vanilla.createRenderState(entity, 1.0F));
+            if (texture != null) {
+                figures.add(new RenderableFigure(body, texture));
+            }
+        }
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            var stack = entity.getItemBySlot(slot);
+            var mesh = WearableItemLayer.getCachedModel(stack.getItem());
+            if (mesh != null) {
+                var texture = WearableItemLayer.getArmorResource(entity, stack, slot, null);
+                if (texture != null) {
+                    figures.add(new RenderableFigure(mesh, texture));
+                }
+            }
+        }
+        this.figures = List.copyOf(figures);
+
+        ItemCapture capture = new ItemCapture();
+        for (InteractionHand hand : InteractionHand.values()) {
+            var stack = patch.getAdvancedHoldingItemStack(hand);
+            if (!stack.isEmpty() && engine.getItemRenderer(stack).appearedInAfterimage()) {
+                var arm = hand == InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
+                var context = arm == HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                    : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+                var handPose = new PoseStack();
+                MathUtils.mulStack(handPose, engine.getItemRenderer(stack).getCorrectionMatrix(patch, hand, this.poseMatrices));
+                var itemState = new ItemStackRenderState();
+                minecraft.getItemModelResolver().updateForLiving(itemState, stack, context, entity);
+                itemState.submit(handPose, capture, 0, OverlayTexture.NO_OVERLAY, 0);
+            }
+        }
+        this.items = List.copyOf(capture.items);
+    }
+
+    public void submit(PoseStack pose, OrderedSubmitNodeCollector collector, boolean white, int light,
+                       float red, float green, float blue, float alpha) {
+        this.submitActors(pose, collector, EpicFightRenderTypes::entityAfterimageStencil,
+            Mesh.DrawingFunction.POSITION_TEX_WHITE, light, 1, 1, 1, 1);
+        this.submitItems(pose, collector, EpicFightRenderTypes::itemAfterimageStencil,
+            Mesh.DrawingFunction.POSITION_TEX_WHITE, light, 1);
+
+        Function<Identifier, RenderType> actorLayer = white ? unused -> EpicFightRenderTypes.entityAfterimageWhite()
+            : EpicFightRenderTypes::entityAfterimageTranslucent;
+        Function<Identifier, RenderType> itemLayer = white ? unused -> EpicFightRenderTypes.itemAfterimageWhite()
+            : EpicFightRenderTypes::itemAfterimageTranslucent;
+        var drawing = white ? Mesh.DrawingFunction.POSITION_TEX_COLOR_LIGHTMAP : Mesh.DrawingFunction.NEW_ENTITY;
+        this.submitActors(pose, collector, actorLayer, drawing, light, red, green, blue, alpha);
+        this.submitItems(pose, collector, itemLayer, drawing, light, alpha);
+    }
+
+    protected void submitActors(PoseStack pose, OrderedSubmitNodeCollector collector, Function<Identifier, RenderType> layers,
+                                Mesh.DrawingFunction draw, int light, float red, float green, float blue, float alpha) {
+        for (RenderableFigure figure : this.figures) {
+            figure.mesh().initialize();
+            figure.mesh().submit(pose, collector, layers.apply(figure.texture()), draw, light, red, green, blue, alpha,
+                OverlayTexture.NO_OVERLAY, this.armature, this.poseMatrices);
+        }
+    }
+
+    private void submitItems(PoseStack pose, OrderedSubmitNodeCollector collector, Function<Identifier, RenderType> layers,
+                             Mesh.DrawingFunction draw, int packedLight, float alpha) {
+        for (ItemLayer item : this.items) {
+            pose.pushPose();
+            pose.mulPose(item.transform());
+            collector.submitCustomGeometry(pose, layers.apply(item.atlas()), (frame, output) -> {
+                for (var quad : item.quads()) {
+                    int index = quad.materialInfo().tintIndex();
+                    int tint = index >= 0 && index < item.tints().length ? item.tints()[index] : -1;
+                    draw.putBulkData(frame, quad, output, ARGB.redFloat(tint), ARGB.greenFloat(tint),
+                        ARGB.blueFloat(tint), alpha, packedLight, OverlayTexture.NO_OVERLAY);
+                }
+            });
+            pose.popPose();
+        }
+    }
+
+    public OpenMatrix4f[] poseMatrices() { return this.poseMatrices; }
+    public OpenMatrix4f getModelMatrix() { return this.modelMatrix; }
+    public float getYRot() { return this.yRot; }
+    public float getHeightHalf() { return this.heightHalf; }
+    public Vec3 getPosition() { return this.position; }
+
+    private record RenderableFigure(SkinnedMesh mesh, Identifier texture) {}
+    private record ItemLayer(Matrix4f transform, Identifier atlas, List<BakedQuad> quads, int[] tints) {}
+
+    private static final class ItemCapture extends SubmitNodeStorage {
+        private final List<ItemLayer> items = new ArrayList<>();
+
+        @Override
+        public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outlineColor,
+                               int[] tints, ItemQuads quads, ItemStackRenderState.FoilType foil) {
+            if (quads.isEmpty()) {
+                return;
+            }
+            Map<Identifier, List<BakedQuad>> byAtlas = new LinkedHashMap<>();
+            for (var quad : quads.all()) {
+                byAtlas.computeIfAbsent(quad.materialInfo().sprite().atlasLocation(), ignored -> new ArrayList<>()).add(quad);
+            }
+            var transform = new Matrix4f(pose.last().pose());
+            int[] colors = tints.clone();
+            byAtlas.forEach((atlas, faces) -> this.items.add(new ItemLayer(transform, atlas, List.copyOf(faces), colors)));
+        }
+    }
+
+    public static class PlayerSnapshot extends EntitySnapshot<AbstractClientPlayerPatch<?>> {
+        private final Matrix4f capeLocalMatrix;
+        private final OpenMatrix4f[] capePose;
+        private final float playerScale;
+        private final boolean chestArmor;
+        private ClothSimulator.ClothObject cape;
+        private Identifier capeTexture;
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public PlayerSnapshot(AbstractClientPlayerPatch<?> patch) {
+            super(patch);
+            var player = patch.getOriginal();
+            PatchedEntityRenderer renderer = RenderEngine.getInstance().getEntityRenderer(player);
+            var capeTransform = new PoseStack();
+            renderer.mulPoseStack(capeTransform, this.armature, player, patch, 1.0F);
+            this.capeLocalMatrix = new Matrix4f(capeTransform.last().pose()).invert();
+            var currentPose = this.armature.getPoseMatrices();
+            this.capePose = new OpenMatrix4f[currentPose.length];
+            for (int index = 0; index < currentPose.length; index++) {
+                this.capePose[index] = new OpenMatrix4f(currentPose[index]);
+            }
+            this.playerScale = patch.getScale();
+            this.chestArmor = player.hasItemInSlot(EquipmentSlot.CHEST);
+
+            var asset = player.getSkin().cape();
+            if (asset != null && player.isModelPartShown(PlayerModelPart.CAPE)) {
+                patch.getSimulator(SimulationTypes.CLOTH).flatMap(sim -> sim.getRunningObject(ClothSimulator.PLAYER_CLOAK))
+                    .ifPresent(cloth -> {
+                        var snapshot = cloth.captureMyself();
+                        snapshot.tick(patch, partialTick -> {
+                            Vec3 pos = player.getPosition(partialTick);
+                            float yaw = Mth.rotLerp(partialTick, patch.getYRotO(), patch.getYRot());
+                            return OpenMatrix4f.createTranslation((float)pos.x, (float)pos.y, (float)pos.z)
+                                .rotateDeg(180.0F - yaw, Vec3f.Y_AXIS);
+                        }, 1.0F, this.armature, this.capePose);
+                        this.cape = snapshot;
+                        this.capeTexture = asset.texturePath();
+                    });
+            }
+        }
+
+        @Override
+        protected void submitActors(PoseStack pose, OrderedSubmitNodeCollector collector, Function<Identifier, RenderType> layers,
+                                    Mesh.DrawingFunction draw, int light, float red, float green, float blue, float alpha) {
+            super.submitActors(pose, collector, layers, draw, light, red, green, blue, alpha);
+            if (this.cape == null) {
+                return;
+            }
+            pose.pushPose();
+            pose.scale(this.playerScale, this.playerScale, this.playerScale);
+            if (this.chestArmor) {
+                var chest = this.capePose[Armatures.BIPED.get().chest.getId()];
+                pose.translate(chest.m30, chest.m31, chest.m32);
+                pose.scale(1.17F, 1.17F, 1.17F);
+                pose.translate(-chest.m30, -chest.m31, -chest.m32);
+            }
+            this.cape.scaleFromPose(pose, this.capePose);
+            pose.mulPose(this.capeLocalMatrix);
+            pose.translate(-this.capeLocalMatrix.m30() - this.position.x, -this.capeLocalMatrix.m31() - this.position.y,
+                -this.capeLocalMatrix.m32() - this.position.z);
+            pose.last().normal().rotate(QuaternionUtils.YP.rotationDegrees(this.yRot));
+            var layer = EpicFightRenderTypes.getTriangulated(layers.apply(this.capeTexture));
+            collector.submitCustomGeometry(pose, layer, (frame, output) -> {
+                var framePose = new PoseStack();
+                framePose.last().set(frame);
+                this.cape.drawPosed(framePose, output, draw, light, red, green, blue, alpha, OverlayTexture.NO_OVERLAY,
+                    this.armature, this.capePose);
+            });
+            pose.popPose();
+        }
+    }
 }

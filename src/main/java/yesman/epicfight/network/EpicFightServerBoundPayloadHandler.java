@@ -3,6 +3,7 @@ package yesman.epicfight.network;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import yesman.epicfight.network.EpicFightPayloadContext;
 import yesman.epicfight.api.animation.AnimationManager;
@@ -16,6 +17,7 @@ import yesman.epicfight.network.client.CPSetPlayerTarget;
 import yesman.epicfight.network.client.CPSetStamina;
 import yesman.epicfight.network.client.CPSkillRequest;
 import yesman.epicfight.network.client.CPUpdatePlayerInput;
+import yesman.epicfight.network.common.AnimationPositionSync;
 import yesman.epicfight.network.common.BiDirectionalAnimationVariable;
 import yesman.epicfight.network.common.BiDirectionalSyncAnimationPositionPacket;
 import yesman.epicfight.network.common.BiDirectionalSyncEmoteSlots;
@@ -96,9 +98,12 @@ public interface EpicFightServerBoundPayloadHandler {
 	
 	static void handleExecuteSkill(final CPSkillRequest data, final yesman.epicfight.network.EpicFightPayloadContext context) {
 		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
-			SkillContainer skillContainer = playerpatch.getSkill(data.skillSlot());
-			
-			switch (data.workType()) {
+            SkillContainer skillContainer = playerpatch.getSkill(data.skillSlot());
+            if (skillContainer == null) {
+                return;
+            }
+
+            switch (data.workType()) {
 				case CAST -> skillContainer.requestCasting(playerpatch, data.arguments());
 				case CANCEL -> skillContainer.requestCancel(playerpatch, data.arguments());
 				case HOLD_START -> skillContainer.requestHold(playerpatch, data.arguments());
@@ -150,21 +155,33 @@ public interface EpicFightServerBoundPayloadHandler {
 		});
 	}
 	
-	static void handleUpdatePlayerInput(final CPUpdatePlayerInput data, final yesman.epicfight.network.EpicFightPayloadContext context) {
-		EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), ServerPlayerPatch.class).ifPresent(playerpatch -> {
-			playerpatch.dx = data.strafe();
-			playerpatch.dz = data.forward();
-			EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPUpdatePlayerInput(data.entityId(), data.forward(), data.strafe()), playerpatch.getOriginal());
-		});
-	}
-	
-	static void handleSyncAnimationPosition(final BiDirectionalSyncAnimationPositionPacket data, final yesman.epicfight.network.EpicFightPayloadContext context) {
-		Entity entity = context.player().level().getEntity(data.entityId());
-		
-		if (entity instanceof Player player) {
-			EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new BiDirectionalSyncAnimationPositionPacket(entity.getId(), data.elapsedTime(), data.position(), data.lerpSteps()), player);
-		}
-	}
+    static void handleUpdatePlayerInput(CPUpdatePlayerInput data, EpicFightPayloadContext context) {
+        if (!Float.isFinite(data.forward()) || !Float.isFinite(data.strafe())) {
+            return;
+        }
+        EpicFightCapabilities.getUnparameterizedEntityPatch(context.player(), ServerPlayerPatch.class).ifPresent(patch -> {
+            var player = patch.getOriginal();
+            if (data.entityId() != player.getId()) {
+                return;
+            }
+            float strafe = Math.clamp(data.strafe(), -1.0F, 1.0F);
+            float forward = Math.clamp(data.forward(), -1.0F, 1.0F);
+            patch.dx = strafe;
+            patch.dz = forward;
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(
+                new SPUpdatePlayerInput(player.getId(), forward, strafe), player);
+        });
+    }
+
+    static void handleSyncAnimationPosition(BiDirectionalSyncAnimationPositionPacket data, EpicFightPayloadContext context) {
+        Player player = context.player();
+        if (data.entityId() != player.getId() || !AnimationPositionSync.isValid(data.position(), data.elapsedTime(), data.lerpSteps())) {
+            return;
+        }
+        var position = new BiDirectionalSyncAnimationPositionPacket(player.getId(), data.elapsedTime(),
+            data.position(), AnimationPositionSync.animationSteps(data.lerpSteps()));
+        EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(position, player);
+    }
 
     static void handleSyncEmoteSlot(final BiDirectionalSyncEmoteSlots data, final yesman.epicfight.network.EpicFightPayloadContext context) {
         EpicFightCapabilities.getPlayerPatchAsOptional(context.player().level().getEntity(data.playerId())).ifPresent(playerpatch -> {

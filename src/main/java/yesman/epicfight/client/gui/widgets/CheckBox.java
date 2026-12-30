@@ -1,10 +1,11 @@
 package yesman.epicfight.client.gui.widgets;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.CommonInputs;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.client.gui.widgets.common.DataBoundWidget;
@@ -46,39 +47,22 @@ public class CheckBox extends AbstractWidget implements AnchoredWidget, DataBoun
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        if (this.active && this.visible) {
-            if (this.isValidClickButton(button)) {
-                boolean flag = this.clicked(x, y);
-
-                if (flag) {
-                    // No play sound
-                    this.onPressed();
-                    return true;
-                }
-            }
-        }
-
-        return false;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!this.isValidClickButton(event.buttonInfo()) || !this.clicked(event.x(), event.y())) return false;
+        this.onPressed();
+        return true;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.active && this.visible) {
-            if (CommonInputs.selected(keyCode)) {
-                this.onPressed();
-                return true;
-            } else {
-                return false;
-            }
-        } else {
-            return false;
-        }
+    public boolean keyPressed(KeyEvent event) {
+        if (!this.active || !this.visible || !event.isSelection()) return false;
+        this.onPressed();
+        return true;
     }
 
-    @Override
-    protected boolean clicked(double x, double y) {
-        return this.active && this.visible && x >= (double)this.getX() && y >= (double) this.getY() && x < (double) (this.getX() + this.width) && y < (double) (this.getY() + this.height);
+    private boolean clicked(double x, double y) {
+        return this.active && this.visible && x >= this.getX() && y >= this.getY()
+            && x < this.getX() + this.width && y < this.getY() + this.height;
     }
 
     @Override
@@ -94,7 +78,9 @@ public class CheckBox extends AbstractWidget implements AnchoredWidget, DataBoun
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX(), mouseY = guiGraphics.mouseY();
+        float partialTicks = guiGraphics.partialTicks();
         int rectangleLength = Math.min(this.getWidth(), this.getHeight());
         int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
 
@@ -105,9 +91,9 @@ public class CheckBox extends AbstractWidget implements AnchoredWidget, DataBoun
             guiGraphics.fill(this.getX() + 2, this.getY() + 2, this.getX() + rectangleLength - 2, this.getY() + rectangleLength - 2, -1);
         }
 
-        int fontColor = this.isActive() ? 16777215 : 4210752;
+        int fontColor = this.isActive() ? 0xFFFFFFFF : 0xFF404040;
 
-        if (this.showMessage) guiGraphics.drawString(this.font, this.getMessage(), this.getX() + rectangleLength + 4, this.getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
+        if (this.showMessage) guiGraphics.text(this.font, this.getMessage(), this.getX() + rectangleLength + 4, this.getY() + this.height / 2 - this.font.lineHeight / 2 + 1, fontColor, false);
     }
 
     @Override

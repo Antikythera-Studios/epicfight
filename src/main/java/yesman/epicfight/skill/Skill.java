@@ -2,18 +2,15 @@ package yesman.epicfight.skill;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -93,7 +90,7 @@ public abstract class Skill implements IdentifierProvider {
 	public static final Skill EMPTY = new Skill() {};
 	
 	private final Map<Holder<Attribute>, AttributeModifier> attributes = new HashMap<> ();
-	protected final ResourceLocation registryName;
+	protected final Identifier registryName;
 	protected final SkillCategory category;
 	protected final CreativeModeTab creativeTab;
 	protected final ActivateType activateType;
@@ -128,15 +125,12 @@ public abstract class Skill implements IdentifierProvider {
 	/// Load parameters from datapack consists as [CompoundTag]
 	/// Old data must be cleared
 	public void loadDatapackParameters(CompoundTag parameters) {
-		this.consumption = parameters.getFloat("consumption");
-		this.maxDuration = parameters.getInt("max_duration");
-		this.maxStackSize = parameters.contains("max_stacks") ? parameters.getInt("max_stacks") : 1;
+		this.consumption = parameters.getFloatOr("consumption", 0);
+		this.maxDuration = parameters.getIntOr("max_duration", 0);
+		this.maxStackSize = parameters.getIntOr("max_stacks", 1);
 		this.attributes.clear();
-
-		if (parameters.contains("attribute_modifiers")) {
-			ListTag modifierListTag = parameters.getList("attribute_modifiers", Tag.TAG_COMPOUND);
-			ATTRIBUTE_ENTRY_CODEC.parse(NbtOps.INSTANCE, modifierListTag).result().ifPresent(modifiers -> modifiers.forEach(modifierEntry -> this.attributes.put(modifierEntry.attribute, modifierEntry.modifier)));
-		}
+		parameters.read("attribute_modifiers", ATTRIBUTE_ENTRY_CODEC).ifPresent(modifiers ->
+			modifiers.forEach(entry -> this.attributes.put(entry.attribute, entry.modifier)));
 	}
 
 	/// Checks if the player can execute the skill or not
@@ -178,6 +172,11 @@ public abstract class Skill implements IdentifierProvider {
 	@ClientOnly
 	public void gatherArguments(SkillContainer container, ControlEngine controlEngine, CompoundTag arguments) {
 	}
+
+    /** Validates action data before any resources are consumed on the server. */
+    public boolean acceptsCastArguments(@Nullable CompoundTag args) {
+        return true;
+    }
 
 	public void executeOnServer(SkillContainer container, CompoundTag args) {
 		SPSkillFeedback feedbackPacket = SPSkillFeedback.executed(container.getSlot());
@@ -286,7 +285,7 @@ public abstract class Skill implements IdentifierProvider {
 	}
 
 	public void setConsumption(SkillContainer container, float value) {
-		container.resource = Mth.clamp(value, 0, container.getMaxResource());
+		container.resource = Math.clamp(value, 0, container.getMaxResource());
 
 		if (value >= container.getMaxResource()) {
 			if (container.stack < this.maxStackSize) {
@@ -420,7 +419,7 @@ public abstract class Skill implements IdentifierProvider {
 		EpicFightNetworkManager.sendToPlayer(SPSetSkillContainerValue.maxResource(skillContainer.getSlot(), fVal, skillContainer.getExecutor().getOriginal().getId()), skillContainer.getServerExecutor().getOriginal());
 	}
 
-	public ResourceLocation getRegistryName() {
+	public Identifier getRegistryName() {
 		return this.registryName;
 	}
 
@@ -495,12 +494,12 @@ public abstract class Skill implements IdentifierProvider {
 	}
 
     @ClientOnly
-	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphics guiGraphics, float x, float y, float partialTick) {
+	public void drawOnGui(BattleModeGui gui, SkillContainer container, GuiGraphicsExtractor guiGraphics, float x, float y, float partialTick) {
 	}
 
     @ClientOnly
-	public ResourceLocation getSkillTexture() {
-		return ResourceLocation.fromNamespaceAndPath(this.getRegistryName().getNamespace(), String.format("textures/gui/skills/%s/%s.png", this.category.toString().toLowerCase(Locale.ROOT), this.getRegistryName().getPath()));
+	public Identifier getSkillTexture() {
+		return Identifier.fromNamespaceAndPath(this.getRegistryName().getNamespace(), String.format("textures/gui/skills/%s/%s.png", this.category.toString().toLowerCase(Locale.ROOT), this.getRegistryName().getPath()));
 	}
 
     @ClientOnly
@@ -514,7 +513,7 @@ public abstract class Skill implements IdentifierProvider {
 	}
 
     @Override
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return this.getRegistryName();
     }
 
@@ -545,7 +544,7 @@ public abstract class Skill implements IdentifierProvider {
 	
 	public Holder<Skill> holder() {
 		if (this.holder == null && this.registryName != null) {
-			this.holder = EpicFightRegistries.SKILL.getHolder(
+			this.holder = EpicFightRegistries.SKILL.get(
 				net.minecraft.resources.ResourceKey.create(EpicFightRegistries.Keys.SKILL, this.registryName)
 			).orElse(null);
 		}
