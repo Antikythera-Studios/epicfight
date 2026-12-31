@@ -4,28 +4,29 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
+import org.joml.Matrix4f;
+
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 
+/// Collects the render types a layer requests without emitting geometry or interrupting the layer.
 public final class TypeProbe implements MultiBufferSource {
 	private final List<RenderType> asked = Lists.newArrayList();
-	private final int wanted;
 
-	private TypeProbe(int wanted) {
-		this.wanted = wanted;
+	private TypeProbe() {
 	}
 
 	@Nullable
 	public static List<RenderType> askedFor(int wanted, LayerAttachment.AtRest render) {
-		TypeProbe probe = new TypeProbe(Math.max(1, wanted));
+		TypeProbe probe = new TypeProbe();
 
 		try (OffscreenCapture.Scope scope = OffscreenCapture.begin(probe)) {
 			render.render(new PoseStack(), probe);
-		} catch (Enough enough) {
 		} catch (Throwable t) {
 			return null;
 		}
@@ -35,37 +36,40 @@ public final class TypeProbe implements MultiBufferSource {
 
 	@Override
 	public VertexConsumer getBuffer(RenderType renderType) {
-		if (!this.asked.contains(renderType)) {
+		if (renderType != null && !this.asked.contains(renderType)) {
 			this.asked.add(renderType);
 		}
 
-		if (this.asked.size() >= this.wanted) {
-			throw ENOUGH;
-		}
-
-		return Discard.INSTANCE;
+		return new Discard();
 	}
-
-	private static final class Enough extends RuntimeException {
-		private static final long serialVersionUID = 1L;
-
-		Enough() {
-			super(null, null, false, false);
-		}
-	}
-
-	private static final Enough ENOUGH = new Enough();
 
 	private static final class Discard implements VertexConsumer {
-		static final Discard INSTANCE = new Discard();
-
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			return this;
 		}
 
 		@Override
+		public void addVertex(float x, float y, float z, int color, float u, float v, int packedOverlay, int packedLight, float normalX, float normalY, float normalZ) {
+		}
+
+		@Override
+		public VertexConsumer addVertex(PoseStack.Pose pose, float x, float y, float z) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer addVertex(Matrix4f pose, float x, float y, float z) {
+			return this;
+		}
+
+		@Override
 		public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+			return this;
+		}
+
+		@Override
+		public VertexConsumer setColor(int color) {
 			return this;
 		}
 
@@ -87,6 +91,19 @@ public final class TypeProbe implements MultiBufferSource {
 		@Override
 		public VertexConsumer setNormal(float x, float y, float z) {
 			return this;
+		}
+
+		@Override
+		public VertexConsumer setNormal(PoseStack.Pose pose, float x, float y, float z) {
+			return this;
+		}
+
+		@Override
+		public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float red, float green, float blue, float alpha, int packedLight, int packedOverlay) {
+		}
+
+		@Override
+		public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float[] brightness, float red, float green, float blue, float alpha, int[] lightmap, int packedOverlay, boolean readAlpha) {
 		}
 	}
 }
