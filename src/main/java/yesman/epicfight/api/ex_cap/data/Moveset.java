@@ -21,6 +21,7 @@ import yesman.epicfight.api.animation.AnimationManager;
 import yesman.epicfight.api.animation.LivingMotion;
 import yesman.epicfight.api.animation.types.AttackAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
+import yesman.epicfight.api.data.reloader.SkillReloadListener;
 import yesman.epicfight.registry.EpicFightRegistries;
 import yesman.epicfight.registry.deferred.holders.DeferredCustomData;
 import yesman.epicfight.registry.deferred.holders.DeferredMoveset;
@@ -525,7 +526,7 @@ public class Moveset
                     }
                     if (json.has("innate_skill"))
                     {
-                        result.addInnateSkill((itemStack, playerPatch) -> EpicFightRegistries.SKILL.get(ResourceLocation.parse(json.get("innate_skill").getAsString())));
+                        result.addInnateSkill((itemStack, playerPatch) -> SkillReloadListener.getSkill(json.get("innate_skill").getAsString()));
                     }
                     if (json.has("living_animations"))
                     {

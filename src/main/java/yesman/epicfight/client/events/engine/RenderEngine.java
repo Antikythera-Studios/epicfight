@@ -18,6 +18,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -45,9 +46,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
-
-
-
 import net.sweenus.simplytooltips.client.TooltipNavigationConfig;
 import net.sweenus.simplytooltips.client.render.ItemThemeRegistry;
 import org.jetbrains.annotations.Nullable;
@@ -66,6 +64,10 @@ import yesman.epicfight.api.client.input.InputManager;
 import yesman.epicfight.api.client.input.action.EpicFightInputAction;
 import yesman.epicfight.api.client.model.Meshes;
 import yesman.epicfight.api.client.model.SoftBodyTranslatable;
+import yesman.epicfight.api.client.model.rebake.BodyDeformation;
+import yesman.epicfight.api.client.model.rebake.LayerAttachment;
+import yesman.epicfight.api.client.model.rebake.ModelRebaker;
+import yesman.epicfight.api.client.model.rebake.WornRebaker;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulatable;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -126,7 +128,9 @@ public class RenderEngine implements IEventBasedEngine {
     private FirstPersonRenderer firstPersonRenderer;
     private PHumanoidRenderer<?, ?, ?, ?, ?> basicHumanoidRenderer;
     private int modelInitTimer;
-    private boolean renderersInitialized;
+    // Identity of the renderer-creation context the layers/caches were last built with;
+    // a new instance means renderers are being recreated (startup or resource reload)
+    private EntityRendererProvider.Context rendererContext;
 
     private RenderEngine() {
         this.minecraft = Minecraft.getInstance();
@@ -329,7 +333,17 @@ public class RenderEngine implements IEventBasedEngine {
 
     public static boolean isLocalPlayerInFirstPerson(Entity entity) {
         Minecraft minecraft = Minecraft.getInstance();
-        return entity.is(minecraft.player) && minecraft.screen == null && minecraft.options.getCameraType().isFirstPerson();
+        // The shader shadow pass is rendered from the sun, so the player must look the same as in third person (with a head).
+        return entity.is(minecraft.player) && minecraft.screen == null && minecraft.options.getCameraType().isFirstPerson() && !IrisShadowPass.isActive();
+    }
+
+    /// Holder class so Iris classes are only loaded when Iris is installed.
+    private static final class IrisShadowPass {
+        private static final boolean IRIS_LOADED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris");
+
+        static boolean isActive() {
+            return IRIS_LOADED && net.irisshaders.iris.api.v0.IrisApi.getInstance().isRenderingShadowPass();
+        }
     }
 
     public void addBossEventOwner(UUID uuid, BossPatch bosspatch) {
@@ -420,7 +434,7 @@ public class RenderEngine implements IEventBasedEngine {
             return;
         }
 
-        if (this.hasRendererFor(livingentity)) {
+        if (this.hasRendererFor(livingentity) && this.getEntityRenderer(livingentity).canReplace(event.getRenderer())) {
             LivingEntityPatch<?> entitypatch = EpicFightCapabilities.getEntityPatch(livingentity, LivingEntityPatch.class);
             float originalYRot = 0.0F;
 
@@ -445,6 +459,12 @@ public class RenderEngine implements IEventBasedEngine {
             }
 
             if (entitypatch != null && entitypatch.overrideRender()) {
+                boolean isDrawnInGui = RenderSystem.getProjectionMatrix().m33() == 1.0F;
+
+                if (!isDrawnInGui) {
+                    event.getPoseStack().last().pose().getScale(entitypatch.getDrawnScale()).mul(livingentity.getScale());
+                }
+
                 this.renderEntityArmatureModel(livingentity, entitypatch, event.getRenderer(), event.getBufferSource(), event.getPoseStack(), event.getPackedLight(), event.getPartialTick());
 
                 if (this.shouldRenderVanillaModel()) {
@@ -559,7 +579,12 @@ public class RenderEngine implements IEventBasedEngine {
             this.overlayManager.renderTick(window.getGuiScaledWidth(), window.getGuiScaledHeight());
 
             // Battle mode HUD — registered via RegisterGuiLayersEvent.registerAboveAll in NeoForge
-            // On Fabric, HudRenderCallback fires at the equivalent point
+            // On Fabric, HudRenderCallback fires at the equivalent point, but also while the GUI is hidden (F1);
+            // NeoForge skips mod layers then, so skip them here too
+            if (Minecraft.getInstance().options.hideGui) {
+                return;
+            }
+
             this.battleModeHUD.renderStaminaBar(guiGraphics, deltaTracker);
             this.battleModeHUD.renderNormalSkills(guiGraphics, deltaTracker);
             this.battleModeHUD.renderWeaponInnateSkill(guiGraphics, deltaTracker);
@@ -749,7 +774,9 @@ public class RenderEngine implements IEventBasedEngine {
     public void gameEventBus(Object gameEventBus) {
         // Register Epic Fight custom events
         EpicFightClientEventHooks.Render.RENDER_ENDER_DRAGON.registerEvent(this::epicfight$renderEnderDragon);
-        EpicFightClientEventHooks.Render.RENDER_LIVING_PRE.registerEvent(this::epicfight$renderLivingPre);
+        // Negative priority like NeoForge's EventPriority.LOWEST: addon listeners changing the
+        // model run first so the armature render below picks up their changes
+        EpicFightClientEventHooks.Render.RENDER_LIVING_PRE.registerEvent(this::epicfight$renderLivingPre, -1000);
         EpicFightClientEventHooks.Render.RENDER_HAND.registerEvent(this::epicfight$renderHand);
 
         // Client tick events (combat tick loop + camera + HUD tick)
@@ -778,9 +805,16 @@ public class RenderEngine implements IEventBasedEngine {
     @Override
     public void modEventBus(Object modEventBus) {
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
-            if (!this.renderersInitialized) {
-                this.renderersInitialized = true;
+            // NeoForge fires AddLayers on every renderer (re)creation; EntityRenderDispatcher hands
+            // one shared context instance to every registration of the same pass, so identity
+            // comparison runs this once per (re)load exactly like upstream
+            if (this.rendererContext != context) {
+                this.rendererContext = context;
                 WearableItemLayer.clearModels();
+                ModelRebaker.clear();
+                LayerAttachment.clear();
+                WornRebaker.clear();
+                BodyDeformation.invalidateRest();
                 SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS.removeIf(ClothSimulatable::invalid);
                 for (ClothSimulatable simOwner : SoftBodyTranslatable.TRACKING_SIMULATION_SUBJECTS) {
                     simOwner.getClothSimulator().getAllRunningObjects().forEach((entry) -> {

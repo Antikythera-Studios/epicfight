@@ -34,8 +34,10 @@ public class FakeLevel extends ClientLevel {
 	private static FakeLevel instance;
 	private static final Map<GameProfile, FakeClientPlayer> FAKE_PLAYERS = new HashMap<> ();
 	
+	/// The simulated copy of a level, created on first use because other mods react to new client levels by creating their own.
 	public static FakeLevel getFakeLevel(ClientLevel refLevel) {
-		if (instance == null || instance.registryAccess() != refLevel) {
+		if (instance == null || instance.refLevel != refLevel) {
+			unloadFakeLevel();
 			instance = new FakeLevel(refLevel, Minecraft.getInstance());
 		}
 		
@@ -44,13 +46,15 @@ public class FakeLevel extends ClientLevel {
 	
 	public static void unloadFakeLevel() {
 		instance = null;
+		FAKE_PLAYERS.clear();
 	}
 	
 	public static FakeClientPlayer getFakePlayer(GameProfile playerprofile) {
-		return FAKE_PLAYERS.computeIfAbsent(playerprofile, key -> new FakeClientPlayer(instance, key));
+		return FAKE_PLAYERS.computeIfAbsent(playerprofile, key -> new FakeClientPlayer(getFakeLevel(Minecraft.getInstance().level), key));
 	}
 	
 	private final ClientLevel refLevel;
+	private final Map<BlockPos, BlockState> simulatedBlockStates = new HashMap<>();
 	
 	public FakeLevel(ClientLevel refLevel, Minecraft minecraft) {
 		super(
@@ -154,7 +158,13 @@ public class FakeLevel extends ClientLevel {
 	
 	@Override
 	public BlockState getBlockState(BlockPos bPos) {
-		return this.refLevel.getBlockState(bPos);
+		BlockState simulatedBlockState = this.simulatedBlockStates.get(bPos);
+		return simulatedBlockState != null ? simulatedBlockState : this.refLevel.getBlockState(bPos);
+	}
+	
+	/// Discards the block changes kept by the previous simulation.
+	public void clearSimulatedBlockStates() {
+		this.simulatedBlockStates.clear();
 	}
 	
 	@Override
@@ -177,12 +187,11 @@ public class FakeLevel extends ClientLevel {
 		return this.refLevel.players();
 	}
 
-	/**
-	 * Writer methods does nothing in general
-	 */
+	/// Keeps the change in this level only, so a block reads back its own change without touching the real level.
 	@Override
 	public boolean setBlock(BlockPos pPos, BlockState pState, int pFlags, int pRecursionLeft) {
-		return false;
+		this.simulatedBlockStates.put(pPos.immutable(), pState);
+		return true;
 	}
 	
 	@Override

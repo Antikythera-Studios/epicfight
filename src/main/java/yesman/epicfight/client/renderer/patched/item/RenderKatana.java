@@ -7,11 +7,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
 import yesman.epicfight.api.ex_cap.data.Moveset;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -49,6 +51,7 @@ public class RenderKatana extends RenderItemBase {
         // visual flip; switching the display context on top would double-mirror and offset the
         // model from the hand.
         InteractionHand sheathHand = (hand == InteractionHand.MAIN_HAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        this.copyCustomModelData(stack);
 
         OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
 		poseStack.pushPose();
@@ -64,5 +67,16 @@ public class RenderKatana extends RenderItemBase {
             poseStack.popPose();
         }
 
+    }
+
+    /// Lets resource packs give the sheath a model that matches a retextured katana
+    private void copyCustomModelData(ItemStack katana) {
+        CustomModelData customModelData = katana.get(DataComponents.CUSTOM_MODEL_DATA);
+
+        if (customModelData != null) {
+            this.sheathStack.set(DataComponents.CUSTOM_MODEL_DATA, customModelData);
+        } else {
+            this.sheathStack.remove(DataComponents.CUSTOM_MODEL_DATA);
+        }
     }
 }

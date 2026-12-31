@@ -17,14 +17,14 @@ import net.minecraft.util.StringRepresentable;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import yesman.epicfight.api.client.model.transformer.HumanoidModelBaker;
+import yesman.epicfight.api.client.model.rebake.ArmorRebaker;
 import yesman.epicfight.client.gui.datapack.screen.MessageScreen;
 import yesman.epicfight.client.gui.screen.SideBarScreen;
 import yesman.epicfight.client.gui.widgets.*;
 import yesman.epicfight.client.gui.widgets.common.AnchoredWidget;
 import yesman.epicfight.config.ClientConfig;
+import yesman.epicfight.skill.weaponinnate.WeaponInnateSkill;
 import yesman.epicfight.config.ClientConfig.HealthBarVisibility;
-import yesman.epicfight.main.EpicFightMod;
 
 import java.io.File;
 import java.io.IOException;
@@ -48,7 +48,7 @@ public class EpicFightSettingScreen extends Screen {
     public EpicFightSettingScreen(@Nullable final Object mod, @Nullable Screen parentScreen) {
         super(Component.translatable(GUI_TITLE_SETTINGS));
 
-        this.minecraft = parentScreen == null ? Minecraft.getInstance() : Minecraft.getInstance();
+        this.minecraft = Minecraft.getInstance();
         this.font = this.minecraft.font;
         this.parentScreen = parentScreen;
 
@@ -606,6 +606,73 @@ public class EpicFightSettingScreen extends Screen {
                         Component.translatable(GUI_TOOLTIP_SETTINGS_GRAPHICS_GROUND_SLAMS),
                         false
                     )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_GRAPHICS_CUSTOM_CHARGED_SKILL_COLOR,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new CheckBox(
+                        minecraft.font,
+                        9,
+                        12,
+                        0,
+                        12,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.customChargedSkillColor,
+                        value -> ClientConfig.customChargedSkillColor = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_GRAPHICS_CUSTOM_CHARGED_SKILL_COLOR),
+                        false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_GRAPHICS_CHARGED_SKILL_COLOR,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new ColorDeterminator(
+                        minecraft.font,
+                        this.widgetTable.nextX(10),
+                        12,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.chargedSkillColor,
+                        value -> ClientConfig.chargedSkillColor = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_GRAPHICS_CHARGED_SKILL_COLOR),
+                        ColorDeterminator.Theme.SIMPLE,
+                        2.0D / 3.0D,
+                        WeaponInnateSkill.CHARGED_ICON_COLORS
+                    )
                 );
 
             this.widgetTable.initialize(false);
@@ -774,11 +841,11 @@ public class EpicFightSettingScreen extends Screen {
                 .addWidget(
                     AnchoredButton
                         .buttonBuilder(
-                            Component.translatable(GUI_WIDGET_SETTINGS_MODEL_EXPORT_ARMOR_MODELS),
+                            Component.translatable("datapack_edit.export"),
                             button -> {
                                 File resourcePackDirectory = Minecraft.getInstance().getResourcePackDirectory().toFile();
                                 try {
-                                    HumanoidModelBaker.exportModels(resourcePackDirectory);
+                                    ArmorRebaker.exportModels(resourcePackDirectory);
                                     Util.getPlatform().openFile(resourcePackDirectory);
                                 } catch (IOException e) {
                                     EpicFight.LOGGER.info("Failed to export custom armor models.", e);
@@ -872,6 +939,38 @@ public class EpicFightSettingScreen extends Screen {
                         () -> ClientConfig.autoPerspectiveSwithing,
                         value -> ClientConfig.autoPerspectiveSwithing = value,
                         Component.translatable(GUI_WIDGET_SETTINGS_CONTROLS_AUTO_PERSPECTIVE_SWITHING),
+                        false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_CONTROLS_DODGE_BACKWARD_BY_DEFAULT,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new CheckBox(
+                        minecraft.font,
+                        9,
+                        12,
+                        0,
+                        12,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.dodgeBackwardByDefault,
+                        value -> ClientConfig.dodgeBackwardByDefault = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_CONTROLS_DODGE_BACKWARD_BY_DEFAULT),
                         false
                     )
                 )
@@ -1092,6 +1191,35 @@ public class EpicFightSettingScreen extends Screen {
                         15,
                         AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
                         AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_CAMERA_CAMERA_OFFSET_ITEMS,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new SubscreenButton(
+                        8,
+                        15,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        button -> {},
+                        () -> new CameraOffsetItemsScreen(EpicFightSettingScreen.this)
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
                         GUI_WIDGET_SETTINGS_CAMERA_LOCK_ON_SNAPPING,
                         this.textBox::setMessage,
                         this::getHoveringSettingTitle,
@@ -1111,6 +1239,38 @@ public class EpicFightSettingScreen extends Screen {
                         () -> ClientConfig.lockOnSnapping,
                         value -> ClientConfig.lockOnSnapping = value,
                         Component.translatable(GUI_WIDGET_SETTINGS_CAMERA_LOCK_ON_SNAPPING),
+                        false
+                    )
+                )
+                .newRow()
+                .addWidget(
+                    new SettingTitle(
+                        minecraft.font,
+                        this.widgetTable.nextX(4),
+                        125,
+                        0,
+                        15,
+                        AnchoredWidget.HorizontalAnchorType.LEFT_RIGHT,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        GUI_WIDGET_SETTINGS_CAMERA_LOCK_ON_RIDER,
+                        this.textBox::setMessage,
+                        this::getHoveringSettingTitle,
+                        this::setHoveringSettingTitle,
+                        EpicFightSettingScreen.this::getFocusedWidgetFromTable
+                    )
+                )
+                .addWidget(
+                    new CheckBox(
+                        minecraft.font,
+                        9,
+                        12,
+                        0,
+                        12,
+                        AnchoredWidget.HorizontalAnchorType.RIGHT_WIDTH,
+                        AnchoredWidget.VerticalAnchorType.TOP_HEIGHT,
+                        () -> ClientConfig.lockOnRider,
+                        value -> ClientConfig.lockOnRider = value,
+                        Component.translatable(GUI_WIDGET_SETTINGS_CAMERA_LOCK_ON_RIDER),
                         false
                     )
                 )

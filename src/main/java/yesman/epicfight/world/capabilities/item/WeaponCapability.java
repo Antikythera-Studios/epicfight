@@ -445,7 +445,6 @@ public class WeaponCapability extends CapabilityItem {
             copy.passiveSkill = this.passiveSkill;
             copy.offHandAlone = this.offHandAlone;
             copy.collider = this.collider;
-            copy.attributeMap.putAll(this.attributeMap);
 
             copy.swingSound = this.swingSound;
             copy.hitSound = this.hitSound;
@@ -457,6 +456,10 @@ public class WeaponCapability extends CapabilityItem {
             copy.canBePlacedOffhand = this.canBePlacedOffhand;
             copy.zoomInType = this.zoomInType;
             copy.reach = this.reach;
+            copy.baseAP = this.baseAP;
+            copy.aPScaling = this.aPScaling;
+            copy.impactBase = this.impactBase;
+            copy.impactScaling = this.impactScaling;
 
             if (this.moveSets != null) {
                 copy.moveSets = Maps.newHashMap();
@@ -900,7 +903,7 @@ public class WeaponCapability extends CapabilityItem {
 
     public static void applyWeapon(Builder result, CapabilityItem.Builder<?> builder) {
         if (builder.attributeMap != null) {
-            result.attributeMap.putAll(builder.attributeMap);
+            result.attributeMap.putAll(CapabilityItem.Builder.copyAttributes(builder.attributeMap));
         }
         if (builder.category != null) {
             result.category = builder.category;

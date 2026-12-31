@@ -42,18 +42,10 @@ public class AnimationSubFileReader {
 	public static final SubFileType<PovSettings> SUBFILE_POV_ANIMATION = new PovAnimationType();
 	
 	public static void readAndApply(StaticAnimation animation, Resource iresource, SubFileType<?> subFileType) {
-		InputStream inputstream = null;
-		
-		try {
-			inputstream = iresource.open();
+		try (InputStream inputstream = iresource.open()) {
+			subFileType.apply(inputstream, animation);
 		} catch (IOException e) {
 			e.printStackTrace();
-		}
-		
-		assert inputstream != null : "Input stream is null";
-		
-		try {
-			subFileType.apply(inputstream, animation);
 		} catch (JsonParseException e) {
 			EpicFight.LOGGER.warn("Can't read sub file " + subFileType.directory + " for " + animation);
 			e.printStackTrace();

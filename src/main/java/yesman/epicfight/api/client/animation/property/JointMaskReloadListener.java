@@ -27,6 +27,7 @@ public class JointMaskReloadListener extends SimpleJsonResourceReloadListener {
 	
 	static {
 		BIND_MODIFIERS.put("keep_child_locrot", JointMask.KEEP_CHILD_LOCROT);
+		BIND_MODIFIERS.put("adapt_legs", JointMask.ADAPT_LEGS);
 	}
 	
 	public static JointMaskSet getJointMaskEntry(String type) {

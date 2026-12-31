@@ -12,11 +12,9 @@ import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
-import org.lwjgl.opengl.GL11;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -29,7 +27,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import yesman.epicfight.api.utils.ParseUtil;
 import yesman.epicfight.client.gui.datapack.widgets.PopupBox.PopupBoxProvider;
 import yesman.epicfight.client.gui.datapack.widgets.PopupBox.RegistryPopupBox;
@@ -379,22 +376,11 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
     public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 		this.rowEditButtons.forEach((button) -> button.render(guiGraphics, mouseX, mouseY, partialTick));
 		
-		int color = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
-		GL11.glEnable(GL11.GL_STENCIL_TEST);
-		
-		RenderSystem.stencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
-		RenderSystem.stencilFunc(GL11.GL_ALWAYS, 1, 0xFF);
-		RenderSystem.stencilMask(0xFF);
-		// Clear doesn't work if stencil mask is set to 0
-		RenderSystem.clear(GL11.GL_STENCIL_BUFFER_BIT, true);
-		
-		guiGraphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), color);
-		RenderSystem.stencilFunc(GL11.GL_EQUAL, 1, 0xFF);
-		RenderSystem.stencilMask(0x00);
-		
+		EditorTextures.field(guiGraphics, this.getX(), this.getY(), this.width, this.height, this.isActive(), this.isFocused());
+		// Scissor instead of the stencil buffer: Fabric's main render target has no stencil attachment (NeoForge's enableStencil() patch)
+		guiGraphics.enableScissor(this.getX(), this.getY(), this.getRight(), this.getBottom());
 		this.renderListItems(guiGraphics, mouseX, mouseY, partialTick);
-		
-		GL11.glDisable(GL11.GL_STENCIL_TEST);
+		guiGraphics.disableScissor();
 		
 		if (this.editingWidget != null) {
 			int rowTop = this.getRowTop(this.rowposition);
@@ -416,42 +402,19 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		int rowWidth = this.getRowWidth();
 		int itemHeight = this.itemHeight;
 		int itemCount = this.getItemCount();
-		int rowBottom = this.getY();
 		
 		for (int rowIndex = 0; rowIndex < itemCount; ++rowIndex) {
 			int rowTop = this.getRowTop(rowIndex);
-			rowBottom = this.getRowTop(rowIndex) + this.itemHeight;
 			
-			if (rowBottom >= this.getY() && rowTop <= this.getBottom()) {
+			if (rowTop + itemHeight >= this.getY() && rowTop <= this.getBottom()) {
 				this.renderItem(guiGraphics, mouseX, mouseY, partialTicks, rowIndex, rowLeft, rowTop, rowWidth, itemHeight);
 			}
-		}
-		
-		if (rowBottom + 1 < this.getBottom() - 1) {
-			guiGraphics.fill(rowLeft, rowBottom + 1, rowLeft + rowWidth - 2, this.getBottom() - 1, -16777216);
 		}
 		
 		guiGraphics.pose().pushPose();
 		guiGraphics.pose().translate(0, 0, 1);
 		
-		int i = this.getScrollbarPosition();
-		int j = i + 6;
-		int i2 = this.getMaxScroll();
-		
-		if (i2 > 0) {
-			int j2 = (int) ((float) (this.height * this.height) / (float) this.getMaxPosition());
-			j2 = Mth.clamp(j2, 32, this.height - 8);
-			int k1 = (int) this.getScrollAmount() * (this.height - j2) / i2 + this.getY();
-			
-			if (k1 < this.getY()) {
-				k1 = this.getY();
-			}
-			
-			guiGraphics.fill(i, this.getY(), j, this.getBottom(), -16777216);
-			guiGraphics.fill(i, k1, j, k1 + j2, -8355712);
-			guiGraphics.fill(i, k1, j - 1, k1 + j2 - 1, -4144960);
-		}
-		
+		EditorTextures.scrollBar(guiGraphics, this.getScrollbarPosition(), this.getY(), this.getBottom(), this.getScrollAmount(), this.getMaxScroll());
 		guiGraphics.pose().popPose();
 	}
 	
@@ -462,17 +425,11 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 		if (this.isSelectedItem(rowPosition)) {
 			guiGraphics.pose().pushPose();
 			guiGraphics.pose().translate(0, 0, 1);
-			this.renderSelection(guiGraphics, rowTop, rowRight, itemHeight, 0, 0); // color params are not used
 			row.render(guiGraphics, rowPosition, rowTop, rowLeft, rowRight, itemHeight, mouseX, mouseY, false, partialTicks);
 			guiGraphics.pose().popPose();
 		} else {
 			row.render(guiGraphics, rowPosition, rowTop, rowLeft, rowRight, itemHeight, mouseX, mouseY, false, partialTicks);
 		}
-	}
-	
-	@Override
-	protected void renderSelection(GuiGraphics guiGraphics, int rowTop, int rowRight, int itemHeight, int color, int color2) {
-		guiGraphics.fill(this.getX(), rowTop, this.getRight(), rowTop + itemHeight + 1, -1);
 	}
 	
 	@Override
@@ -606,24 +563,19 @@ public class Grid extends ObjectSelectionList<Grid.Row> implements DataBindingCo
 			return Component.translatable("narrator.select");
 		}
 		
-		private boolean rowHighlight() {
-			return Grid.this.isFocused() && Grid.this.getSelected() == this;
-		}
-		
 		@Override
 		public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
 			int startX = Grid.this.getX();
-			int start = this.rowHighlight() ? 2 : 1;
+			int right = Grid.this.getRight() - (Grid.this.getMaxScroll() > 0 ? 6 : 0);
+			int state = Grid.this.getSelected() == this ? EditorTextures.ROW_SELECTED : mouseX >= startX && mouseX < right && mouseY >= top && mouseY < top + height ? EditorTextures.ROW_HOVERED : EditorTextures.ROW_NORMAL;
 			int size = this.values.size();
 			int idx = 0;
 			
 			for (Map.Entry<String, Object> entry : this.values.entrySet()) {
 				Column<?, ?> column = Grid.this.columns.get(entry.getKey());
-				boolean first = idx == 0;
-				boolean last = idx == (size - 1);
-				int end = this.rowHighlight() ? 1 : 0;
-				guiGraphics.fill(startX + (first ? start : 1), top + start, startX + column.width - (last ? end : 0), top + height - end, -16777216);
-			
+				int cellWidth = idx == size - 1 ? right - startX : column.width;
+				EditorTextures.row(guiGraphics, startX, top, cellWidth, height, state);
+				
 				String displayText = column.toDisplayText(entry.getValue());
 				String correctedString = Grid.this.minecraft.font.plainSubstrByWidth(displayText, column.width - 1);
 				guiGraphics.drawString(Grid.this.minecraft.font, correctedString, startX + 3, top + Grid.this.itemHeight / 2 - 4, 16777215, false);

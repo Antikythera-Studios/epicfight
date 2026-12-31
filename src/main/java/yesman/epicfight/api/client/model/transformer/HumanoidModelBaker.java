@@ -30,7 +30,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.client.mesh.HumanoidMesh;
-import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.platform.neoforged.client.ClientHooks;
 
 public class HumanoidModelBaker {
 	static final Map<ResourceLocation, SkinnedMesh> BAKED_MODELS = new HashMap<> ();
@@ -86,7 +86,11 @@ public class HumanoidModelBaker {
 				return entityMesh.getHumanoidArmorModel(slot).get();
 			}
 
-			for (HumanoidModelTransformer modelTransformer : MODEL_TRANSFORMERS) {
+			// Transformers look up the model of the item, so they can't be used for something else that is drawn on it
+			List<HumanoidModelTransformer> transformers = forgeModel == originalModel || isModelOf(humanoidModel, entityLiving, itemstack, slot, entityModel)
+				? MODEL_TRANSFORMERS : List.of();
+
+			for (HumanoidModelTransformer modelTransformer : transformers) {
 				try {
 					skinnedArmorModel = modelTransformer.transformArmorModel(humanoidModel, entityLiving, itemstack, slot);
 				} catch (Exception e) {
@@ -111,5 +115,10 @@ public class HumanoidModelBaker {
 		BAKED_MODELS.put(BuiltInRegistries.ITEM.getKey(armorItem), skinnedArmorModel);
 		
 		return skinnedArmorModel;
+	}
+	
+	/// Whether an armor item draws itself with this kind of model.
+	private static boolean isModelOf(HumanoidModel<?> model, LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> entityModel) {
+		return ClientHooks.getArmorModel(entity, stack, slot, entityModel).getClass() == model.getClass();
 	}
 }

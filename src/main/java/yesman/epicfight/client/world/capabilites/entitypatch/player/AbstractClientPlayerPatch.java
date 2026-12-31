@@ -23,6 +23,7 @@ import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.animation.ClientAnimator;
 import yesman.epicfight.api.client.animation.Layer;
+import yesman.epicfight.api.client.camera.EpicFightCameraAPI;
 import yesman.epicfight.api.client.event.EpicFightClientEventHooks;
 import yesman.epicfight.api.client.event.types.entity.ModifyPlayerLivingMotionEvent;
 import yesman.epicfight.api.client.event.types.render.ValidatePlayerModelEvent;
@@ -62,8 +63,12 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     public void onJoinWorld(T entity, Level level, boolean worldgenSpawn) {
         super.onJoinWorld(entity, level, worldgenSpawn);
 
-        this.prevHeldItem = Items.AIR;
-        this.prevHeldItemOffHand = Items.AIR;
+        // Other players enter tracking range with their items already in hand. Null makes the first
+        // tick take those items over, instead of playing the equip animation from an empty hand,
+        // which shrinks the tool joint to nothing until it ends.
+        Item initialItem = entity.isLocalPlayer() ? Items.AIR : null;
+        this.prevHeldItem = initialItem;
+        this.prevHeldItemOffHand = initialItem;
 
         EpicSkins.initEpicSkins(this);
     }
@@ -78,7 +83,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             if (original.isFallFlying() || original.isAutoSpinAttack()) {
                 currentLivingMotion = LivingMotions.FLY;
             } else if (original.getVehicle() != null) {
-                if (original.getVehicle() instanceof PlayerRideableJumping)
+                if (original.getVehicle() instanceof PlayerRideableJumping || this.isOnDriveableMount())
                     currentLivingMotion = LivingMotions.MOUNT;
                 else
                     currentLivingMotion = LivingMotions.SIT;
@@ -182,6 +187,12 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
         Item currentMain = this.original.getInventory().getSelected().getItem();
         Item currentOff = this.original.getInventory().offhand.getFirst().getItem();
+
+        if (this.prevHeldItem == null) {
+            this.prevHeldItem = currentMain;
+            this.prevHeldItemOffHand = currentOff;
+        }
+
         boolean isMainHandChanged = this.prevHeldItem != currentMain;
         boolean isOffHandChanged = this.prevHeldItemOffHand != currentOff;
 
@@ -251,7 +262,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     }
 
     public void updateHeldItem(CapabilityItem mainHandCap, CapabilityItem offHandCap) {
-        this.cancelItemUse();
+        if (!this.original.isUsingItem() || this.original.getItemInHand(this.original.getUsedItemHand()) != this.original.getUseItem()) {
+            this.cancelItemUse();
+        }
 
         this.getClientAnimator().iterAllLayers((layer) -> {
             if (layer.isOff()) {
@@ -322,16 +335,40 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
     public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
         if (pose.hasTransform("Head") && this.armature.hasJoint("Head")) {
             if (animation.doesHeadRotFollowEntityHead()) {
-                float headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
+                float headRelativeRot;
+
+                if (this.original.isLocalPlayer() && this.getEntityState().inaction()) {
+                    // yHeadRot/yHeadRotO only update once per tick (tickHeadTurn), so while
+                    // turning the head basis snaps in tick-sized steps against the locked
+                    // model yaw. During inaction the head basis is the live view rotation
+                    // (entity yaw, or the camera yaw in TPS mode) — use the frame-rate basis
+                    // from getYRotForHead so the head tracks turning smoothly.
+                    float headBasisYRot = EpicFightCameraAPI.getInstance().getYRotForHead(this.original);
+                    headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - headBasisYRot));
+                } else {
+                    headRelativeRot = Mth.rotLerp(partialTick, Mth.wrapDegrees(this.modelYRotO - this.original.yHeadRotO), Mth.wrapDegrees(this.modelYRot - this.original.yHeadRot));
+                }
+
+                float headXRot = Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot());
+
+                if (this.original.isFallFlying() && !this.original.isAutoSpinAttack()) {
+                    headXRot *= 1.0F - this.getGlidingProgress(partialTick);
+                }
 
                 OpenMatrix4f headTransform = this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"));
                 OpenMatrix4f toOriginalRotation = headTransform.removeScale().removeTranslation().invert();
                 Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);
                 Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, null);
-                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot()), xAxis);
+                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-headXRot, xAxis);
                 pose.orElseEmpty("Head").frontResult(JointTransform.fromMatrix(headRotation), OpenMatrix4f::mul);
             }
         }
+    }
+
+    /// How far the body has turned to the view direction since the start of gliding, from 0 to 1.
+    private float getGlidingProgress(float partialTick) {
+        float glidingTicks = this.original.getFallFlyingTicks() + partialTick;
+        return Mth.clamp(glidingTicks * glidingTicks / 100.0F, 0.0F, 1.0F);
     }
 
     @Override
@@ -349,10 +386,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             return mat;
         } else if (this.original.isFallFlying()) {
             OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
-            float f1 = (float)this.original.getFallFlyingTicks() + partialTick;
-            float f2 = Mth.clamp(f1 * f1 / 100.0F, 0.0F, 1.0F);
-
-            mat.rotateDeg(-Mth.rotLerp(partialTick, this.original.yBodyRotO, this.original.yBodyRot), Vec3f.Y_AXIS).rotateDeg(f2 * (-this.original.getXRot()), Vec3f.X_AXIS);
+            mat.rotateDeg(-Mth.rotLerp(partialTick, this.original.yBodyRotO, this.original.yBodyRot), Vec3f.Y_AXIS).rotateDeg(this.getGlidingProgress(partialTick) * (-this.original.getXRot()), Vec3f.X_AXIS);
 
             Vec3 vec3d = this.original.getViewVector(partialTick);
             Vec3 vec3d1 = this.original.getDeltaMovementLerped(partialTick);

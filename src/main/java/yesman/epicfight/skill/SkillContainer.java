@@ -19,6 +19,7 @@ import yesman.epicfight.skill.modules.ChargeableSkill;
 import yesman.epicfight.skill.modules.HoldableSkill;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
+import yesman.epicfight.world.capabilities.skill.PlayerSkills;
 import yesman.epicfight.world.gamerule.EpicFightGameRules;
 
 import com.mojang.logging.LogUtils;
@@ -120,6 +121,42 @@ public class SkillContainer {
         }
 
         return true;
+    }
+
+    /// True for the passive slots of Epic Fight, false for the ones addons add
+    public boolean isCorePassive() {
+        return this.slot instanceof SkillSlots && this.slot.category() == SkillCategories.PASSIVE;
+    }
+
+    /// Checks [Skill#canEquip] for this slot, as if the skill it holds was already taken out.
+    public boolean canEquip(Skill skill) {
+        Skill current = this.skill;
+
+        if (skill == current) {
+            return skill.canEquip(this.executor);
+        }
+
+        PlayerSkills playerSkills = this.executor.getPlayerSkills();
+
+        if (current == null && this.isCorePassive() && !playerSkills.hasRoomForPassive()) {
+            return false;
+        }
+
+        this.skill = null;
+
+        if (current != null) {
+            playerSkills.removeSkillFromContainer(current);
+        }
+
+        try {
+            return skill.canEquip(this.executor);
+        } finally {
+            this.skill = current;
+
+            if (current != null) {
+                playerSkills.setSkillToContainer(current, this);
+            }
+        }
     }
 
     @ClientOnly

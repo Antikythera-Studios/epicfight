@@ -36,6 +36,8 @@ import yesman.epicfight.client.gui.datapack.widgets.Grid.GridBuilder.RowEditButt
 import yesman.epicfight.client.gui.datapack.widgets.ResizableComponent.HorizontalSizing;
 import yesman.epicfight.gameasset.ColliderPreset;
 
+import com.google.common.collect.Maps;
+import com.mojang.datafixers.util.Pair;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -44,7 +46,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public class ImportAnimationsScreen extends Screen {
 	private final SelectAnimationScreen parentScreen;
@@ -75,63 +80,24 @@ public class ImportAnimationsScreen extends Screen {
 									.xy1(8, screenRect.top() + 14)
 									.xy2(split - 10, screenRect.height() - 21)
 									.rowHeight(26)
-									.rowEditable(RowEditButton.NONE)
-									.rowpositionChanged((rowposition, values) -> {
-										this.inputComponentsList.importTag(this.fakeAnimations.get(rowposition));
-										this.modelPreviewer.setTrailInfo();
-										
-										EditorAnimation.AnimationType animationType = this.fakeAnimations.get(rowposition).getAnimationClass();
-										
-										if (animationType == EditorAnimation.AnimationType.ATTACK || animationType == EditorAnimation.AnimationType.BASIC_ATTACK || animationType == EditorAnimation.AnimationType.DASH_ATTACK || animationType == EditorAnimation.AnimationType.AIR_SLASH) {
-											this.inputComponentsList.getComponent(7, 1)._setActive(false);
-											this.inputComponentsList.getComponent(8, 1)._setActive(false);
-											this.inputComponentsList.getComponent(9, 1)._setActive(false);
-											this.inputComponentsList.getComponent(10, 1)._setActive(false);
-											this.inputComponentsList.getComponent(11, 1)._setActive(false);
-											this.inputComponentsList.getComponent(12, 1)._setActive(false);
-											this.inputComponentsList.getComponent(13, 1)._setActive(false);
-											this.inputComponentsList.getComponent(14, 2)._setActive(false);
-											this.inputComponentsList.getComponent(14, 4)._setActive(false);
-											this.inputComponentsList.getComponent(14, 6)._setActive(false);
-											this.inputComponentsList.getComponent(15, 2)._setActive(false);
-											this.inputComponentsList.getComponent(15, 4)._setActive(false);
-											this.inputComponentsList.getComponent(15, 6)._setActive(false);
-											this.inputComponentsList.getComponent(16, 1)._setActive(false);
-											
-											if (this.fakeAnimations.get(rowposition).getPropertiesJson().has("trail_effects")) {
-												JsonArray trailArr = this.fakeAnimations.get(rowposition).getPropertiesJson().getAsJsonArray("trail_effects");
-												TrailInfo[] trailInfos = new TrailInfo[trailArr.size()];
-												
-												int i = 0;
-												
-												for (JsonElement element : trailArr) {
-													JsonObject trailObj = element.getAsJsonObject();
-													TrailInfo.Builder builder = TrailInfo.builder()
-														.time(trailObj.get("start_time").getAsFloat(), trailObj.get("end_time").getAsFloat())
-														.joint(trailObj.get("joint").getAsString())
-														.itemSkinHand(InteractionHand.valueOf(trailObj.get("item_skin_hand").getAsString().toUpperCase(Locale.ROOT)));
-					
-													if (trailObj.has("lifetime")) {
-														builder.lifetime(trailObj.get("lifetime").getAsInt());
-													}
-													
-													if (trailObj.has("interpolations")) {
-														builder.interpolations(trailObj.get("interpolations").getAsInt());
-													}
-													
-													trailInfos[i] = TrailInfo.PREVIEWER_DEFAULT_TRAIL.overwrite(builder.create());
-													i++;
-												}
-												
-												this.modelPreviewer.setTrailInfo(trailInfos);
-											}
-										}
-									})
+									.rowEditable(RowEditButton.REMOVE)
+									.rowpositionChanged((rowposition, values) -> this.selectAnimation(rowposition))
 									.addColumn(Grid.editbox("animation_name")
 													.editWidgetCreated((editbox) -> editbox.setFilter(rl -> ResourceLocation.isValidNamespace(rl) && ResourceLocation.isValidPath(rl)))
 													.editable(true)
 													.valueChanged((event) -> this.fakeAnimations.get(event.rowposition).setParameter("path", event.postValue))
 													.width(180))
+									.pressRemove((grid, button) -> {
+										grid.removeRow(removedRow -> this.fakeAnimations.remove(removedRow));
+										
+										if (this.fakeAnimations.isEmpty()) {
+											this.modelPreviewer.clearAnimations();
+											this.modelPreviewer.setTrailInfo();
+											this.inputComponentsList.clearComponents();
+											this.showDropGuide();
+											this.layoutInputComponents();
+										}
+									})
 									.build();
 		
 		this.inputComponentsList = new InputComponentList<>(this, 0, 0, 0, 30) {
@@ -198,7 +164,9 @@ public class ImportAnimationsScreen extends Screen {
 						colliderTag.contains("size") ? ParseUtil.nullParam(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(0), Tag::getAsString)) : "",
 						colliderTag.contains("size") ? ParseUtil.nullParam(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(1), Tag::getAsString)) : "",
 						colliderTag.contains("size") ? ParseUtil.nullParam(ParseUtil.nullOrToString(colliderTag.getList("size", Tag.TAG_DOUBLE).get(2), Tag::getAsString)) : "",
-						fakeAnim.getParameter("colliderJoint")
+						fakeAnim.getParameter("colliderJoint"),
+						serializedNumber(fakeAnim, EditorAnimation.BASIS_ATTACK_SPEED),
+						serializedNumber(fakeAnim, EditorAnimation.ATTACK_SPEED_FACTOR)
 					});
 					
 					ImportAnimationsScreen.this.animationType._setResponder(ImportAnimationsScreen.this.responder);
@@ -245,8 +213,7 @@ public class ImportAnimationsScreen extends Screen {
 		};
 		
 		if (this.fakeAnimations.isEmpty()) {
-			this.inputComponentsList.newRow();
-			this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 5, 60, 15, HorizontalSizing.LEFT_RIGHT, null, "datapack_edit.import_animation.place_tooltip"));
+			this.showDropGuide();
 		}
 		
 		this.responder = (clz) -> {
@@ -257,12 +224,99 @@ public class ImportAnimationsScreen extends Screen {
 			}
 		};
 		
-		this.animationType = new ComboBox<>(this, this.font, 0, 124, 100, 15, HorizontalSizing.LEFT_WIDTH, null, 8, Component.translatable("datapack_edit.import_animation.type"),
+		this.animationType = new ComboBox<>(this, this.font, 0, 134, 100, 15, HorizontalSizing.LEFT_WIDTH, null, 8, Component.translatable("datapack_edit.import_animation.type"),
 											List.of(EditorAnimation.AnimationType.values()), (type) -> type.toString(), this.responder);
 		
 		for (PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>> entry : this.userAnimations.values()) {
 			this.animationGrid.addRowWithDefaultValues("animation_name", entry.getKey().getParameter("path"));
 		}
+	}
+	
+	private void selectAnimation(int rowposition) {
+		this.inputComponentsList.importTag(this.fakeAnimations.get(rowposition));
+		this.modelPreviewer.setTrailInfo();
+		
+		EditorAnimation.AnimationType animationType = this.fakeAnimations.get(rowposition).getAnimationClass();
+		
+		if (animationType == EditorAnimation.AnimationType.ATTACK || animationType == EditorAnimation.AnimationType.BASIC_ATTACK || animationType == EditorAnimation.AnimationType.DASH_ATTACK || animationType == EditorAnimation.AnimationType.AIR_SLASH) {
+			this.inputComponentsList.getComponent(7, 1)._setActive(false);
+			this.inputComponentsList.getComponent(8, 1)._setActive(false);
+			this.inputComponentsList.getComponent(9, 1)._setActive(false);
+			this.inputComponentsList.getComponent(10, 1)._setActive(false);
+			this.inputComponentsList.getComponent(11, 1)._setActive(false);
+			this.inputComponentsList.getComponent(12, 1)._setActive(false);
+			this.inputComponentsList.getComponent(13, 1)._setActive(false);
+			this.inputComponentsList.getComponent(14, 2)._setActive(false);
+			this.inputComponentsList.getComponent(14, 4)._setActive(false);
+			this.inputComponentsList.getComponent(14, 6)._setActive(false);
+			this.inputComponentsList.getComponent(15, 2)._setActive(false);
+			this.inputComponentsList.getComponent(15, 4)._setActive(false);
+			this.inputComponentsList.getComponent(15, 6)._setActive(false);
+			this.inputComponentsList.getComponent(16, 1)._setActive(false);
+			
+			if (this.fakeAnimations.get(rowposition).getPropertiesJson().has("trail_effects")) {
+				JsonArray trailArr = this.fakeAnimations.get(rowposition).getPropertiesJson().getAsJsonArray("trail_effects");
+				TrailInfo[] trailInfos = new TrailInfo[trailArr.size()];
+				
+				int i = 0;
+				
+				for (JsonElement element : trailArr) {
+					JsonObject trailObj = element.getAsJsonObject();
+					TrailInfo.Builder builder = TrailInfo.builder()
+						.time(trailObj.get("start_time").getAsFloat(), trailObj.get("end_time").getAsFloat())
+						.joint(trailObj.get("joint").getAsString())
+						.itemSkinHand(InteractionHand.valueOf(trailObj.get("item_skin_hand").getAsString().toUpperCase(Locale.ROOT)));
+					
+					if (trailObj.has("lifetime")) {
+						builder.lifetime(trailObj.get("lifetime").getAsInt());
+					}
+					
+					if (trailObj.has("interpolations")) {
+						builder.interpolations(trailObj.get("interpolations").getAsInt());
+					}
+					
+					trailInfos[i] = TrailInfo.PREVIEWER_DEFAULT_TRAIL.overwrite(builder.create());
+					i++;
+				}
+				
+				this.modelPreviewer.setTrailInfo(trailInfos);
+			}
+		}
+	}
+	
+	private void showDropGuide() {
+		this.inputComponentsList.newRow();
+		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 5, 60, 15, HorizontalSizing.LEFT_RIGHT, null, "datapack_edit.import_animation.place_tooltip"));
+	}
+	
+	private void layoutInputComponents() {
+		ScreenRectangle screenRect = this.getRectangle();
+		int split = screenRect.width() / 2 - 60;
+		
+		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
+		this.inputComponentsList.setX(split + 2);
+	}
+	
+	private static String serializedNumber(EditorAnimation animation, String property) {
+		return animation.getSerializedProperties().has(property) ? animation.getSerializedProperties().get(property).getAsString() : "";
+	}
+	
+	/// Creates an input that writes a number to the "properties" of the selected animation, or removes it when it's left empty.
+	private ResizableEditBox createPropertyInput(String property, Component title, Predicate<Float> validator) {
+		ResizableEditBox editBox = new ResizableEditBox(this.font, 0, 35, 0, 15, title, HorizontalSizing.LEFT_WIDTH, null);
+		
+		editBox.setFilter((context) -> StringUtil.isNullOrEmpty(context) || ParseUtil.isParsable(context, Float::parseFloat));
+		editBox.setResponder((input) -> {
+			JsonObject properties = this.fakeAnimations.get(this.animationGrid.getRowposition()).getSerializedProperties();
+			
+			if (!StringUtil.isNullOrEmpty(input) && Float.isFinite(Float.parseFloat(input)) && validator.test(Float.parseFloat(input))) {
+				properties.addProperty(property, Float.parseFloat(input));
+			} else {
+				properties.remove(property);
+			}
+		});
+		
+		return editBox;
 	}
 	
 	public void rearrangeComponents(EditorAnimation.AnimationType animationClass) {
@@ -352,6 +406,9 @@ public class ImportAnimationsScreen extends Screen {
 			final ResizableEditBox colliderSizeX = new ResizableEditBox(this.font, 0, 35, 0, 15, Component.translatable("datapack_edit.collider.size.x"), HorizontalSizing.LEFT_WIDTH, null);
 			final ResizableEditBox colliderSizeY = new ResizableEditBox(this.font, 0, 35, 0, 15, Component.translatable("datapack_edit.collider.size.y"), HorizontalSizing.LEFT_WIDTH, null);
 			final ResizableEditBox colliderSizeZ = new ResizableEditBox(this.font, 0, 35, 0, 15, Component.translatable("datapack_edit.collider.size.z"), HorizontalSizing.LEFT_WIDTH, null);
+			
+			final ResizableEditBox basisAttackSpeed = this.createPropertyInput(EditorAnimation.BASIS_ATTACK_SPEED, Component.translatable("datapack_edit.import_animation.basis_attack_speed"), (value) -> value > 0.0F);
+			final ResizableEditBox attackSpeedFactor = this.createPropertyInput(EditorAnimation.ATTACK_SPEED_FACTOR, Component.translatable("datapack_edit.import_animation.attack_speed_factor"), (value) -> value >= 0.0F);
 			
 			final ComboBox<Joint> colliderJoint = new ComboBox<>(this, this.font, 0, 124, 100, 15, HorizontalSizing.LEFT_WIDTH, null, 8, Component.translatable("datapack_edit.import_animation.joint"),
 																	this.modelPreviewer.getArmature().get().rootJoint.getAllJoints(), Joint::getName, null);
@@ -743,6 +800,14 @@ public class ImportAnimationsScreen extends Screen {
 			this.inputComponentsList.addComponentCurrentRow(colliderJoint.relocateX(screenRect, this.inputComponentsList.nextStart(5)));
 			
 			this.inputComponentsList.newRow();
+			this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 85, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.import_animation.basis_attack_speed"));
+			this.inputComponentsList.addComponentCurrentRow(basisAttackSpeed.relocateX(screenRect, this.inputComponentsList.nextStart(5)));
+			
+			this.inputComponentsList.newRow();
+			this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 85, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.import_animation.attack_speed_factor"));
+			this.inputComponentsList.addComponentCurrentRow(attackSpeedFactor.relocateX(screenRect, this.inputComponentsList.nextStart(5)));
+			
+			this.inputComponentsList.newRow();
 			this.inputComponentsList.addComponentCurrentRow(new RowSpliter(this.inputComponentsList.nextStart(5), 10, 60, 15, HorizontalSizing.LEFT_RIGHT, null));
 			
 			this.inputComponentsList.newRow();
@@ -756,19 +821,28 @@ public class ImportAnimationsScreen extends Screen {
 		}
 		
 		this.inputComponentsList.newRow();
+		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 85, 60, 15, HorizontalSizing.LEFT_WIDTH, null, "datapack_edit.import_animation.trim"));
+		this.inputComponentsList.addComponentCurrentRow(SubScreenOpenButton.builder().subScreen(() -> {
+			int rowposition = this.animationGrid.getRowposition();
+			EditorAnimation animation = this.fakeAnimations.get(rowposition);
+			
+			return new TrimAnimationScreen(this, animation, this.modelPreviewer.getMesh(), (start, end) -> {
+				animation.trim(start, end);
+				this.selectAnimation(rowposition);
+			});
+		}).bounds(this.inputComponentsList.nextStart(4), 0, 15, 15).build());
+		
+		this.inputComponentsList.newRow();
 		this.inputComponentsList.addComponentCurrentRow(new Static(this, this.inputComponentsList.nextStart(4), 60, 60, 15, HorizontalSizing.LEFT_WIDTH, null, Component.translatable("datapack_edit.import_animation.preview")));
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.newRow();
 		
-		int split = screenRect.width() / 2 - 60;
-		
 		this.inputComponentsList.addComponentCurrentRow(this.modelPreviewer);
 		this.inputComponentsList.newRow();
 		this.inputComponentsList.newRow();
 		
-		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
-		this.inputComponentsList.setX(split + 2);
+		this.layoutInputComponents();
 	}
 	
 	@Override
@@ -776,33 +850,35 @@ public class ImportAnimationsScreen extends Screen {
 		ScreenRectangle screenRect = this.getRectangle();
 		int split = screenRect.width() / 2 - 60;
 		
-		this.animationGrid.updateSizeAndPosition(split - 10, screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
+		this.animationGrid.updateSizeAndPosition(split - 10, screenRect.bottom() - screenRect.top() - 53 - FileDropZone.HEIGHT, screenRect.top() + 14);
 		this.animationGrid.setX(8);
 		this.animationGrid.resize(screenRect);
-		this.inputComponentsList.updateSizeAndPosition(screenRect.width() - (split + 8), screenRect.bottom() - screenRect.top() - 50, screenRect.top() + 14);
-		this.inputComponentsList.setX(split + 2);
+		this.layoutInputComponents();
 		
 		this.addRenderableWidget(this.animationGrid);
 		this.addRenderableWidget(this.inputComponentsList);
+		this.addRenderableWidget(new FileDropZone(8, screenRect.bottom() - 35 - FileDropZone.HEIGHT, split - 10, "datapack_edit.import_animation.drop_files"));
 		
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_OK, (button) -> {
-			String errorMessage = this.createRealAnimations(this.fakeAnimations);
+		this.addRenderableWidget(new EditorButton(Button.builder(CommonComponents.GUI_OK, (button) -> {
+			String usedAnimations = this.listRemovedButUsed();
 			
-			if (errorMessage != null) {
-				this.minecraft.setScreen(new MessageScreen<>("Failed to import the animations", errorMessage, this, (button2) -> this.minecraft.setScreen(this), 300, 70).autoCalculateHeight());
+			if (usedAnimations.isEmpty()) {
+				this.apply();
 			} else {
-				this.onClose();
+				this.minecraft.setScreen(new MessageScreen<>(Component.translatable("datapack_edit.import_animation.still_used").getString(), Component.translatable("datapack_edit.import_animation.still_used.message", usedAnimations), this,
+					(button2) -> this.apply(), (button2) -> this.minecraft.setScreen(this), 290, 70)
+						.withOkTitle(Component.translatable("datapack_edit.import_animation.remove_anyway")).autoCalculateHeight());
 			}
-		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 - 162, this.height - 28).size(160, 21)));
 		
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
+		this.addRenderableWidget(new EditorButton(Button.builder(CommonComponents.GUI_CANCEL, (button) -> {
 			this.minecraft.setScreen(new MessageScreen<>("", "Do you want to quit without saving changes?", this,
 				(button2) -> {
 					this.onClose();
 				}, (button2) -> {
 					this.minecraft.setScreen(this);
 				}, 180, 70));
-		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21).build());
+		}).pos(this.width / 2 + 2, this.height - 28).size(160, 21)));
 	}
 	
 	@Override
@@ -819,16 +895,15 @@ public class ImportAnimationsScreen extends Screen {
 	
 	@Override
 	public void onFilesDrop(List<Path> paths) {
-		this.minecraft.setScreen(new MessageScreen<>("", "Enter the mod id", this,
+		this.minecraft.setScreen(new MessageScreen<>("", Component.translatable("datapack_edit.enter_mod_id").getString(), this,
 			(modid) -> {
+				List<EditorException> problems = Lists.newArrayList();
 				this.animationGrid.setValueChangeEnabled(false);
 				
 				for (Path path : paths) {
-					InputStream stream = null;
+					File file = path.toFile();
 					
-					try {
-						File file = path.toFile();
-						stream = new FileInputStream(file);
+					try (InputStream stream = new FileInputStream(file)) {
 						JsonAssetLoader jsonLoader = new JsonAssetLoader(stream, ResourceLocation.fromNamespaceAndPath(modid, file.getName()));
 						String armatureName = this.modelPreviewer.getArmature().get().toString();
 						armatureName = armatureName.substring(armatureName.indexOf(":") + 1);
@@ -845,20 +920,16 @@ public class ImportAnimationsScreen extends Screen {
 						this.fakeAnimations.add(animation);
 						this.animationGrid.addRowWithDefaultValues("animation_name", animationPath);
 					} catch (Exception e) {
+						problems.add(EditorException.from(e).at(file.getName()));
 						e.printStackTrace();
-					} finally {
-						try {
-							stream.close();
-						} catch (IOException e) {
-						}
 					}
 				}
 				
 				this.animationGrid.setValueChangeEnabled(true);
-				this.minecraft.setScreen(this);
+				this.minecraft.setScreen(problems.isEmpty() ? this : MessageScreen.error("datapack_edit.error.import_failed", EditorException.toComponent(problems, problems.size() < paths.size() ? "datapack_edit.error.drop_note" : null), this, (button) -> this.minecraft.setScreen(this)));
 			},
 			(button) -> this.minecraft.setScreen(this),
-			new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.import_animation.input"), null, null), 120, 80));
+			new ResizableEditBox(this.minecraft.font, 0, 0, 0, 16, Component.literal("datapack_edit.import_animation.input"), null, null), 220, 80).autoCalculateHeight());
 	}
 	
 	@Override
@@ -876,37 +947,57 @@ public class ImportAnimationsScreen extends Screen {
 	
 	@Override
 	public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		this.renderBackground(guiGraphics, mouseX, mouseY, partialTicks);
+		EditorTextures.background(guiGraphics, 0, 0, this.width, this.height);
+		EditorTextures.panel(guiGraphics, 2, 8, this.width - 4, this.height - 39);
 		super.render(guiGraphics, mouseX, mouseY, partialTicks);
 	}
 	
-	private String createRealAnimations(List<EditorAnimation> fakeAnimations) {
-		this.userAnimations.clear();
+	/// Left empty because [#render] draws the editor background
+	@Override
+	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+	}
+	
+	/// Describes the animations that are gone from the list while entries of the pack still use them.
+	private String listRemovedButUsed() {
+		Set<ResourceLocation> remaining = this.fakeAnimations.stream().map(EditorAnimation::getRegistryName).collect(Collectors.toSet());
 		
-		StringBuilder sb = new StringBuilder();
-		boolean hasException = false;
-		List<Object> uniquepaths = fakeAnimations.stream().map((fakeAnim) -> fakeAnim.getParameter("path")).distinct().toList();
+		return this.userAnimations.keySet().stream()
+				.filter(animation -> !remaining.contains(animation))
+				.map(animation -> Pair.of(animation, DatapackEditScreen.getCurrentScreen().findAnimationUsers(animation)))
+				.filter(pair -> !pair.getSecond().isEmpty())
+				.map(pair -> pair.getFirst() + " (" + String.join(", ", pair.getSecond()) + ")")
+				.collect(Collectors.joining("\n"));
+	}
+	
+	private void apply() {
+		EditorException problem = this.createRealAnimations(this.fakeAnimations);
 		
-		if (uniquepaths.size() != fakeAnimations.size()) {
-			hasException = true;
-			sb.append("Duplicated animation path.");
+		if (problem != null) {
+			this.minecraft.setScreen(MessageScreen.error("datapack_edit.error.import_failed", problem, this, (button) -> this.minecraft.setScreen(this)));
 		} else {
-			for (EditorAnimation fakeAnimation : fakeAnimations) {
-				try {
-					DatapackAnimation<? extends StaticAnimation> result = fakeAnimation.createAnimation();
-					this.userAnimations.put(fakeAnimation.getRegistryName(), PackEntry.ofValue(fakeAnimation, result));
-				} catch (Throwable e) {
-					hasException = true;
-					sb.append(String.format("%s : %s\n", fakeAnimation.getParameter("path"), e.getMessage()));
-					e.printStackTrace();
+			this.onClose();
+		}
+	}
+	
+	private EditorException createRealAnimations(List<EditorAnimation> fakeAnimations) {
+		Map<ResourceLocation, PackEntry<EditorAnimation, DatapackAnimation<? extends StaticAnimation>>> createdAnimations = Maps.newLinkedHashMap();
+		
+		for (EditorAnimation fakeAnimation : fakeAnimations) {
+			try {
+				if (createdAnimations.containsKey(fakeAnimation.getRegistryName())) {
+					return EditorException.of("animation_duplicated").at(fakeAnimation.getRegistryName());
 				}
+				
+				createdAnimations.put(fakeAnimation.getRegistryName(), PackEntry.ofValue(fakeAnimation, fakeAnimation.createAnimation()));
+			} catch (Throwable e) {
+				e.printStackTrace();
+				return EditorException.from(e).at(fakeAnimation.<String>getParameter("path"));
 			}
 		}
 		
-		if (hasException) {
-			return sb.toString();
-		} else {
-			return null;
-		}
+		this.userAnimations.clear();
+		this.userAnimations.putAll(createdAnimations);
+		
+		return null;
 	}
 }

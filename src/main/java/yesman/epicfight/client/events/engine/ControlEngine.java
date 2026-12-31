@@ -129,13 +129,14 @@ public class ControlEngine implements IEventBasedEngine {
 		}
 	}
 
-	public void reloadPlayerPatch(LocalPlayerPatch playerpatch) {
+	/// Sets the controlled player, `null` when leaving a world.
+	public void reloadPlayerPatch(@Nullable LocalPlayerPatch playerpatch) {
 		this.weaponInnatePressCounter = 0;
 		this.weaponInnatePressToggle = false;
 		this.sneakPressCounter = 0;
 		this.sneakPressToggle = false;
 		this.attackLightPressToggle = false;
-		this.player = playerpatch.getOriginal();
+		this.player = playerpatch == null ? null : playerpatch.getOriginal();
 		this.playerpatch = playerpatch;
 	}
 
@@ -461,7 +462,7 @@ public class ControlEngine implements IEventBasedEngine {
         if (this.playerpatch.isHoldingAny()) {
             shouldCancelGuard = true;
         } else if (ShieldItem.class.isAssignableFrom(this.player.getMainHandItem().getItem().getClass())
-                || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass())
+                || ShieldItem.class.isAssignableFrom(this.player.getOffhandItem().getItem().getClass()) && this.playerpatch.getHoldingItemCapability(InteractionHand.MAIN_HAND).canUseOffhand(this.playerpatch)
                 || this.player.getMainHandItem().getItem() instanceof SkillBookItem
                 || this.player.getOffhandItem().getItem() instanceof SkillBookItem) {
             shouldCancelGuard = true;
@@ -607,6 +608,11 @@ public class ControlEngine implements IEventBasedEngine {
     @SuppressWarnings("DeprecatedIsStillUsed")
     @Deprecated(forRemoval = true)
 	private void reserveKey(SkillSlot slot, KeyMapping keyMapping) {
+		// The held skill would lose track of its key and never get released
+		if (this.currentHoldingKey != null) {
+			return;
+		}
+		
 		this.reservedKey = keyMapping;
 		this.reservedOrHoldingSkillSlot = slot;
 		this.reserveCounter = 8;
@@ -646,24 +652,19 @@ public class ControlEngine implements IEventBasedEngine {
 		this.packetsToSend.add(packet);
 	}
 
-    /**
-     * <b>DEPRECATED:</b> Use {@link InputManager#isActionActive} instead for controller support,
-     * though it only handles Epic Fight supported actions. For checking a custom mod keybind,
-     * use the vanilla {@link KeyMapping#isDown}.
-     * <p>
-     * Please note that there is a difference between vanilla {@link KeyMapping#isDown} and this method,
-     * {@link KeyMapping#isDown} may be <code>false</code> in some cases even if the physical key
-     * is actually down, for example, if a screen is open.
-     * <p>
-     * Even though this is a private method, it is retained in case an Epic Fight addon
-     * accesses it by bypassing Java private access modifier restriction.
-     */
-	@SuppressWarnings({"JavadocReference", "DeprecatedIsStillUsed"})
+    /// Checks whether the key is down, also reading the physical key so it stays `true` while a screen is open.
+    ///
+    /// @deprecated Use [InputManager#isActionActive] for Epic Fight actions, which also supports controllers,
+    /// or [KeyMapping#isDown] for keybinds of other mods.
+	@SuppressWarnings("DeprecatedIsStillUsed")
     @Deprecated(forRemoval = true)
     public static boolean isKeyDown(KeyMapping key) {
         if (!RenderSystem.isOnRenderThread()) {
             return key.isDown();
         }
+		if (key.isUnbound()) {
+			return key.isDown();
+		}
 		InputConstants.Key inputKey = InputUtils.getKey(key);
 		if (inputKey.getType() == InputConstants.Type.KEYSYM) {
 			return key.isDown() || (inputKey.getValue() != GLFW.GLFW_KEY_UNKNOWN && GLFW.glfwGetKey(Minecraft.getInstance().getWindow().getWindow(), inputKey.getValue()) > 0);
@@ -881,6 +882,7 @@ public class ControlEngine implements IEventBasedEngine {
                     BlockState blockstate = mc.level.getBlockState(blockpos);
                     FakeLevel fakeLevel = FakeLevel.getFakeLevel(mc.level);
                     FakeLevel.FakeClientPlayer fakePlayer = FakeLevel.getFakePlayer(mc.player.getGameProfile());
+                    fakeLevel.clearSimulatedBlockStates();
                     InteractionResult useItemResult = blockstate.useItemOn(mc.player.getItemInHand(InteractionHand.MAIN_HAND), fakeLevel, fakePlayer, InteractionHand.MAIN_HAND, blockHitResult).result();
                     if (useItemResult != InteractionResult.PASS) {
                         interactionResult = useItemResult;
@@ -942,6 +944,11 @@ public class ControlEngine implements IEventBasedEngine {
     public static boolean shouldCancelVanillaAttackOnBlock() {
         final LocalPlayerPatch playerpatch = EpicFightCapabilities.ClientModule.getCachedLocalPlayerPatch();
         if (playerpatch == null) {
+            return false;
+        }
+
+        // In vanilla mode weapons dig like any other item (#2062)
+        if (!playerpatch.isEpicFightMode()) {
             return false;
         }
 

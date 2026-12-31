@@ -1,5 +1,11 @@
 package yesman.epicfight.api.event.impl;
 
+import com.google.common.collect.Multimap;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import yesman.epicfight.registry.entries.EpicFightAttributes;
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerLevel;
@@ -230,6 +236,7 @@ public final class VanillaEntityEventHooks {
                 if (epicfightDamageSource != null) {
                     DealDamageEvent.Pre dealDamagePre = new DealDamageEvent.Pre(causingEntityPatch, hitEntity, epicfightDamageSource, finalDamage);
                     EpicFightEventHooks.Entity.DELIVER_DAMAGE_PRE.postWithListener(dealDamagePre, causingEntityPatch.getEventListener());
+                    finalDamage = dealDamagePre.getModifiedDamage();
                 }
             }
         }
@@ -480,11 +487,19 @@ public final class VanillaEntityEventHooks {
         if (slot != EquipmentSlot.OFFHAND) {
             if (!fromCap.isEmpty()) {
                 entity.getAttributes().removeAttributeModifiers(fromCap.getAttributeModifiers(entitypatch));
+
+                if (slot == EquipmentSlot.MAINHAND) {
+                    entity.getAttributes().removeAttributeModifiers(fromCap.getAllAttributeModifiers());
+                }
             }
 
             if (!toCap.isEmpty()) {
                 entity.getAttributes().addTransientAttributeModifiers(toCap.getAttributeModifiers(entitypatch));
             }
+        } else if (entitypatch != null) {
+            CapabilityItem mainHandCap = EpicFightCapabilities.getItemStackCapability(entity.getMainHandItem());
+            entity.getAttributes().removeAttributeModifiers(mainHandCap.getAllAttributeModifiers());
+            entity.getAttributes().addTransientAttributeModifiers(mainHandCap.getAttributeModifiers(entitypatch));
         }
 
         if (entitypatch != null) {
@@ -497,6 +512,14 @@ public final class VanillaEntityEventHooks {
 
                 if (isFromItemArmor || isToItemArmor) {
                     entitypatch.updateArmor(isFromItemArmor ? (ArmorCapability)fromCap : null, isToItemArmor ? (ArmorCapability)toCap : null, slot);
+                }
+
+                if (isToItemArmor && entity.getAttributes().hasAttribute(EpicFightAttributes.STUN_ARMOR)) {
+                    Multimap<Holder<Attribute>, AttributeModifier> enchanted = EpicFightEnchantments.scaleArmorModifiers(to, ((ArmorCapability)toCap).getAttributeModifiersForArmor());
+
+                    if (enchanted != null) {
+                        entity.getAttributes().addTransientAttributeModifiers(enchanted);
+                    }
                 }
             }
         }
@@ -516,7 +539,7 @@ public final class VanillaEntityEventHooks {
     /// @see LivingEntity#addEffect
     public static void onMobEffectAdded(MobEffectInstance mobEffectInstance, LivingEntity entity) {
         if (!entity.level().isClientSide()) {
-            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPMobEffectControl(SPMobEffectControl.Action.ACTIVATE, mobEffectInstance.getEffect(), entity.getId()), entity);
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(new SPMobEffectControl(SPMobEffectControl.Action.ACTIVATE, mobEffectInstance, entity.getId()), entity);
         }
     }
 

@@ -10,9 +10,12 @@ import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
+import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 
 import java.util.List;
 import java.util.function.BiFunction;
+
+import javax.annotation.Nullable;
 
 public class HitEntityList {
 	private final List<Entity> hitEntites;
@@ -53,6 +56,11 @@ public class HitEntityList {
 				hitEntites.add(index, entity);
 				distanceToAttacker.add(index, distance);
 			}
+			
+			if (attacker instanceof PlayerPatch) {
+				moveBeforeVehicle(attacker.getTarget(), hitEntites);
+			}
+			
 			return hitEntites;
 		}),
 		
@@ -123,6 +131,21 @@ public class HitEntityList {
 		
 		Priority(BiFunction<LivingEntityPatch<?>, List<Entity>, List<Entity>> sortingFunction) {
 			this.sortingFunction = sortingFunction;
+		}
+		
+		/// Lets an attack on a rider reach the rider before the mount under it
+		private static void moveBeforeVehicle(@Nullable Entity rider, List<Entity> entities) {
+			if (rider == null || !rider.isPassenger() || !entities.contains(rider)) {
+				return;
+			}
+			
+			for (int i = 0; i < entities.size() && entities.get(i) != rider; i++) {
+				if (entities.get(i).hasIndirectPassenger(rider)) {
+					entities.remove(rider);
+					entities.add(i, rider);
+					return;
+				}
+			}
 		}
 		
 		public List<Entity> sort(LivingEntityPatch<?> attacker, List<Entity> entities) {

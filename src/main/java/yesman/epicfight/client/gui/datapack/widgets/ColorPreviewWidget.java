@@ -25,9 +25,8 @@ public class ColorPreviewWidget extends AbstractWidget implements ResizableCompo
 	
 	@Override
 	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-		guiGraphics.fill(this._getX(), this._getY(), this._getX() + this._getWidth(), this._getY() + this._getHeight(), -1);
-		guiGraphics.fill(this._getX() + 1, this._getY() + 1, this._getX() + this._getWidth() - 1, this._getY() + this._getHeight() - 1, -16777216);
-		guiGraphics.fill(this._getX() + 2, this._getY() + 2, this._getX() + this._getWidth() - 2, this._getY() + this._getHeight() - 2, this.packedColor);
+		EditorTextures.field(guiGraphics, this._getX() + 1, this._getY() + 1, this._getWidth() - 2, this._getHeight() - 2, true, false);
+		guiGraphics.fill(this._getX() + 1, this._getY() + 1, this._getX() + this._getWidth() - 1, this._getY() + this._getHeight() - 1, this.packedColor);
 	}
 	
 	@Override

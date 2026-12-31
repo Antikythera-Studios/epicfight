@@ -200,6 +200,13 @@ public class EpicFightLootTables {
 				EpicFightSkills.PHANTOM_ASCENT
 				))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
 			);
+
+			tableBuilder.withPool(LootPool.lootPool().when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.2F))
+				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+				EpicFightSkills.ADRENALINE_FIEND,
+				EpicFightSkills.CATHARSIS
+				)))
+			);
 		}
 
 		if (name.equals(BuiltInLootTables.BASTION_OTHER.location())) {
@@ -216,6 +223,13 @@ public class EpicFightLootTables {
 				EpicFightSkills.ROLL,
 				EpicFightSkills.PHANTOM_ASCENT
 				))).when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.3F))
+			);
+
+			tableBuilder.withPool(LootPool.lootPool().when(LootItemRandomChanceCondition.randomChance(dropChanceModifier * 0.2F))
+				.add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+				EpicFightSkills.VENGEANCE,
+				EpicFightSkills.BONEBREAKER
+				)))
 			);
 		}
 	}
@@ -367,6 +381,14 @@ public class EpicFightLootTables {
         );
 
         event.add(EntityType.EVOKER, LootPool.lootPool()
+            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+            .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+                EpicFightSkills.ADRENALINE_FIEND,
+                EpicFightSkills.CATHARSIS
+            )))
+        );
+
+        event.add(EntityType.EVOKER, LootPool.lootPool()
             .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.1F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
                 EpicFightSkills.DEATH_HARVEST,
@@ -395,6 +417,14 @@ public class EpicFightLootTables {
             )))
         );
 
+        event.add(EntityType.PIGLIN_BRUTE, LootPool.lootPool()
+            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
+            .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+                EpicFightSkills.VENGEANCE,
+                EpicFightSkills.BONEBREAKER
+            )))
+        );
+
         event.add(EntityType.ZOMBIFIED_PIGLIN, LootPool.lootPool()
             .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.025F * dropChanceModifier))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
@@ -418,10 +448,24 @@ public class EpicFightLootTables {
             )))
         );
 
+        event.add(EntityType.ELDER_GUARDIAN, LootPool.lootPool()
+            .setRolls(ConstantValue.exactly(1.0F)).when(LootItemRandomChanceCondition.randomChance(0.1F * dropChanceModifier))
+            .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+                EpicFightSkills.ADAPTIVE_SKIN
+            )))
+        );
+
         event.add(EntityType.WITHER, LootPool.lootPool()
             .setRolls(ConstantValue.exactly(1.0F))
             .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
                 EpicFightSkills.DEATH_HARVEST
+            )))
+        );
+
+        event.add(EntityType.WITHER, LootPool.lootPool()
+            .setRolls(ConstantValue.exactly(1.0F))
+            .add(LootItem.lootTableItem(EpicFightItems.SKILLBOOK.get()).apply(SetSkillFunction.builder(
+                EpicFightSkills.REVELATION
             )))
         );
     }

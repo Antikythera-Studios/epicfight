@@ -43,6 +43,7 @@ public class PWitherRenderer extends PatchedLivingEntityRenderer<WitherBoss, Wit
 		Armature armature = entitypatch.getArmature();
 		
 		poseStack.pushPose();
+		poseStack.scale(entity.getScale(), entity.getScale(), entity.getScale());
 		this.mulPoseStack(poseStack, armature, entity, entitypatch, partialTicks);
 		this.setArmaturePose(entitypatch, armature, partialTicks);
 		

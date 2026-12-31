@@ -86,9 +86,7 @@ public class TransformSheet {
 		return interpolationCreated;
 	}
 	
-	/**
-	 * Transform each joint
-	 */
+	/// Runs the task on every keyframe with its index.
 	public void forEach(BiConsumer<Integer, Keyframe> task) {
 		this.forEach(task, 0, this.keyframes.length);
 	}
@@ -131,9 +129,20 @@ public class TransformSheet {
 		if (interpolationInfo == InterpolationInfo.INVALID) {
 			return JointTransform.empty();
 		}
-		
+
 		JointTransform trasnform = JointTransform.interpolate(this.keyframes[interpolationInfo.prev].transform(), this.keyframes[interpolationInfo.next].transform(), interpolationInfo.delta);
 		return trasnform;
+	}
+
+	/** Writes the interpolated transform into {@code dest}; returns the original
+	 *  {@link JointTransform#empty()} sentinel on {@link InterpolationInfo#INVALID}. */
+	public JointTransform getInterpolatedTransform(InterpolationInfo interpolationInfo, JointTransform dest) {
+		if (interpolationInfo == InterpolationInfo.INVALID) {
+			dest.clearAll();
+			return dest;
+		}
+
+		return JointTransform.interpolate(this.keyframes[interpolationInfo.prev].transform(), this.keyframes[interpolationInfo.next].transform(), interpolationInfo.delta, dest);
 	}
 	
 	public TransformSheet extend(TransformSheet target) {
@@ -219,18 +228,7 @@ public class TransformSheet {
 		return transform;
 	}
 	
-	/**
-	 * Transform the animation coord system to world coord system regarding origin point as @param worldDest
-	 * 
-	 * @param entitypatch
-	 * @param worldStart
-	 * @param worldDest
-	 * @param xRot
-	 * @param entityYRot
-	 * @param startFrame
-	 * @param endFrame
-	 * @return
-	 */
+	/// Converts the animation coordinates to world coordinates, using `destInWorld` as the origin.
 	public TransformSheet transformToWorldCoordOriginAsDest(LivingEntityPatch<?> entitypatch, Vec3 startInWorld, Vec3 destInWorld, float entityYRot, float destYRot, int startFrmae, int destFrame) {
 		TransformSheet byStart = this.copy(0, destFrame + 1);
 		TransformSheet byDest = this.copy(0, destFrame + 1);
@@ -292,6 +290,11 @@ public class TransformSheet {
 		
 		if (currentTime < 0.0F) {
 			currentTime = this.keyframes[this.keyframes.length - 1].time() + currentTime;
+		}
+		
+		// The negative-time wrap above can produce NaN again when the last keyframe time is non-finite
+		if (Float.isNaN(currentTime)) {
+			currentTime = 0.0F;
 		}
 		
 		// Binary search; each iteration must shrink the interval or the loop cannot end.

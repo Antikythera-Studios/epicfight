@@ -1,6 +1,7 @@
 package yesman.epicfight.world.capabilities.entitypatch;
 import yesman.epicfight.platform.neoforged.event.EventHooks;
 
+import yesman.epicfight.world.enchantment.EpicFightEnchantments;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -26,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Vector3f;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.*;
 import yesman.epicfight.api.animation.Pose;
@@ -97,6 +99,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     protected ResultType lastAttackResultType;
 
     protected Entity lastTryHurtEntity;
+    private final Vector3f drawnScale = new Vector3f(1.0F);
     protected LivingEntity grapplingTarget;
 
     protected ExpandedSyncedData expandedSynchedData;
@@ -207,6 +210,9 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         }
     }
 
+    private static final ThreadLocal<Vec3f[]> POSE_AXIS_STORAGE = ThreadLocal.withInitial(() -> new Vec3f[] {new Vec3f(), new Vec3f()});
+    private static final ThreadLocal<JointTransform> POSE_JT_SCRATCH = ThreadLocal.withInitial(JointTransform::empty);
+
     public void poseTick(DynamicAnimation animation, Pose pose, float elapsedTime, float partialTick) {
         if (pose.hasTransform("Head") && this.armature.hasJoint("Head")) {
             if (animation.doesHeadRotFollowEntityHead()) {
@@ -215,11 +221,16 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
                 // frontResult, so the yaw injected below survives the mirror untouched and we no
                 // longer pre-negate under isMirrorMode (which used to snap the head at the
                 // moment the F-swap flipped mirror state).
-                OpenMatrix4f toOriginalRotation = new OpenMatrix4f(this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"))).removeScale().removeTranslation().invert();
-                Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, null);
-                Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, null);
-                OpenMatrix4f headRotation = OpenMatrix4f.createRotatorDeg(headRelativeRot, yAxis).rotateDeg(-Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot()), xAxis);
-                pose.orElseEmpty("Head").frontResult(JointTransform.fromMatrix(headRotation), OpenMatrix4f::mul);
+                OpenMatrix4f[] scratch = Armature.evalScratch();
+                OpenMatrix4f toOriginalRotation = this.armature.getBoundTransformFor(pose, this.armature.searchJointByName("Head"), scratch[6]);
+                OpenMatrix4f.removeScale(toOriginalRotation, toOriginalRotation);
+                OpenMatrix4f.removeTranslation(toOriginalRotation, toOriginalRotation);
+                toOriginalRotation.invert();
+                Vec3f[] axes = POSE_AXIS_STORAGE.get();
+                Vec3f xAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.X_AXIS, axes[0]);
+                Vec3f yAxis = OpenMatrix4f.transform3v(toOriginalRotation, Vec3f.Y_AXIS, axes[1]);
+                OpenMatrix4f headRotation = OpenMatrix4f.ofRotationDegree(headRelativeRot, yAxis, scratch[7]).rotateDeg(-Mth.rotLerp(partialTick, this.original.xRotO, this.original.getXRot()), xAxis);
+                pose.orElseEmpty("Head").frontResult(JointTransform.fromMatrix(headRotation, POSE_JT_SCRATCH.get()), OpenMatrix4f::mul);
             }
         }
     }
@@ -623,6 +634,11 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
         return Mth.clamp(correct, -30.0F, 30.0F);
     }
 
+    /// The size other mods draw this entity at, on top of {@link #getModelMatrix}
+    public Vector3f getDrawnScale() {
+        return this.drawnScale;
+    }
+
     @Override
     public OpenMatrix4f getModelMatrix(float partialTicks) {
         float yRotO;
@@ -950,11 +966,13 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
     }
 
     public float getArmorNegation(InteractionHand hand) {
-        return (float) (hand == InteractionHand.MAIN_HAND ?
+        float armorNegation = (float) (hand == InteractionHand.MAIN_HAND ?
             this.original.getAttributeValue(EpicFightAttributes.ARMOR_NEGATION) :
                 this.isOffhandItemValid() ?
                     this.original.getAttributeValue(EpicFightAttributes.OFFHAND_ARMOR_NEGATION) :
                         this.original.getAttribute(EpicFightAttributes.ARMOR_NEGATION).getBaseValue());
+
+        return armorNegation * EpicFightEnchantments.getArmorNegationScale(this.getValidItemInHand(hand));
     }
 
     public float getImpact(InteractionHand hand) {
@@ -973,7 +991,7 @@ public abstract class LivingEntityPatch<T extends LivingEntity> extends Hurtable
             }
         }
 
-        return impact * (1.0F + i * 0.12F);
+        return impact * (1.0F + i * 0.12F) * EpicFightEnchantments.getImpactScale(this.getValidItemInHand(hand));
     }
 
     public float getReach(InteractionHand hand) {

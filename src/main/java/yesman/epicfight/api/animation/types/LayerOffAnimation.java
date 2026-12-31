@@ -1,5 +1,6 @@
 package yesman.epicfight.api.animation.types;
 
+import javax.annotation.Nullable;
 import net.minecraft.resources.ResourceLocation;
 import yesman.epicfight.api.animation.AnimationClip;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -16,6 +17,7 @@ import java.util.Optional;
 public class LayerOffAnimation extends DynamicAnimation implements AnimationAccessor<LayerOffAnimation> {
 	private AssetAccessor<? extends DynamicAnimation> lastAnimation;
 	private Pose lastPose;
+	private JointMaskEntry lastJointMask;
 	private final Priority layerPriority;
 	
 	public LayerOffAnimation(Priority layerPriority) {
@@ -34,23 +36,35 @@ public class LayerOffAnimation extends DynamicAnimation implements AnimationAcce
 		}
 	}
 	
+	private final ThreadLocal<Pose> lowerPoseScratch = ThreadLocal.withInitial(Pose::new);
+
 	@Override
 	public Pose getPoseByTime(LivingEntityPatch<?> entitypatch, float time, float partialTicks) {
-		Pose lowerLayerPose = entitypatch.getClientAnimator().getComposedLayerPoseBelow(this.layerPriority, partialTicks);
-		Pose interpolatedPose = Pose.interpolatePose(this.lastPose, lowerLayerPose, time / this.getTotalTime());
+		return this.getPoseByTime(entitypatch, time, partialTicks, new Pose());
+	}
+
+	@Override
+	public Pose getPoseByTime(LivingEntityPatch<?> entitypatch, float time, float partialTicks, Pose pose) {
+		entitypatch.getClientAnimator().getComposedLayerPoseBelow(this.layerPriority, partialTicks, this.lowerPoseScratch.get());
+		Pose interpolatedPose = Pose.interpolatePose(this.lastPose, this.lowerPoseScratch.get(), time / this.getTotalTime(), pose);
 		interpolatedPose.disableJoint((joint) -> !this.lastPose.hasTransform(joint.getKey()));
-		
+
 		return interpolatedPose;
 	}
 	
 	@Override
 	public Optional<JointMaskEntry> getJointMaskEntry(LivingEntityPatch<?> entitypatch, boolean useCurrentMotion) {
-		return this.lastAnimation.get().getJointMaskEntry(entitypatch, useCurrentMotion);
+		return this.lastJointMask != null ? Optional.of(this.lastJointMask) : this.lastAnimation.get().getJointMaskEntry(entitypatch, useCurrentMotion);
 	}
 	
 	@Override
 	public <V> Optional<V> getProperty(AnimationProperty<V> propertyType) {
 		return this.lastAnimation.get().getProperty(propertyType);
+	}
+	
+	/// Keeps the mask of the last animation since it can depend on the layer it was played at
+	public void setLastJointMask(@Nullable JointMaskEntry jointMask) {
+		this.lastJointMask = jointMask;
 	}
 	
 	public void setLastAnimation(AssetAccessor<? extends DynamicAnimation> animation) {

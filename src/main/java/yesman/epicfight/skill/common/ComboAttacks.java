@@ -3,8 +3,6 @@ package yesman.epicfight.skill.common;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
@@ -143,9 +141,7 @@ public class ComboAttacks extends Skill {
         boolean airAttack = !skillContainer.getExecutor().getOriginal().onGround() && !skillContainer.getExecutor().getOriginal().isInWater() && skillContainer.getExecutor().getOriginal().getDeltaMovement().y() > MIN_AIR_ATTACK_Y_VELOCITY;
 
         if (player.isPassenger()) {
-			Entity entity = player.getVehicle();
-
-			if ((entity instanceof PlayerRideableJumping rideable && rideable.canJump()) && cap.availableOnHorse(executor) && cap.getMountAttackMotion(executor) != null) {
+			if (executor.isOnDriveableMount() && cap.availableOnHorse(executor) && cap.getMountAttackMotion(executor) != null) {
 				comboCounter %= cap.getMountAttackMotion(executor).size();
 				attackMotion = cap.getMountAttackMotion(executor).get(comboCounter);
 				comboCounter++;
@@ -215,6 +211,10 @@ public class ComboAttacks extends Skill {
     /// Checks the consumption of the skill based on dash, air attack states
     protected boolean checkConsumption(SkillContainer container, boolean dash, boolean air) {
         float finalConsumption = air ? this.airAttackConsumption : this.dashAttackConsumption;
+
+        if (container.getExecutor().getOriginal().isCreative()) {
+            return true;
+        }
 
         if (this.resource == Resource.STAMINA) {
             finalConsumption = container.getExecutor().getModifiedStaminaConsume(finalConsumption);

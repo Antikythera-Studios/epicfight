@@ -12,6 +12,7 @@ import yesman.epicfight.registry.deferred_shim.DeferredHolderShim;
 import yesman.epicfight.registry.deferred_shim.DeferredRegisterShim;
 import org.jetbrains.annotations.NotNull;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.particle.BloodHitParticleType;
 import yesman.epicfight.particle.HitParticleType;
 
 public final class EpicFightParticles {
@@ -22,6 +23,7 @@ public final class EpicFightParticles {
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> ADRENALINE_PLAYER_BEATING = REGISTRY.register("adrenaline_player_beating", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> ASH_DIRECTIONAL = REGISTRY.register("ash_directional", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> BLOOD = REGISTRY.register("blood", () -> new SimpleParticleType(true));
+	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> BLOOD_CUT = REGISTRY.register("blood_cut", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> CATHARSIS = REGISTRY.register("catharsis", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> CUT = REGISTRY.register("cut", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> DUST_EXPANSIVE = REGISTRY.register("dust_expansive", () -> new SimpleParticleType(true));
@@ -39,8 +41,8 @@ public final class EpicFightParticles {
         }
     });
 	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> HIT_BLUNT = REGISTRY.register("hit_blunt", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
-	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> HIT_BLADE = REGISTRY.register("hit_blade", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
-	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> EVISCERATE = REGISTRY.register("eviscerate", () -> new HitParticleType(true, HitParticleType.CENTER_OF_TARGET, HitParticleType.ATTACKER_XY_ROTATION));
+	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> HIT_BLADE = REGISTRY.register("hit_blade", () -> new BloodHitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
+	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> EVISCERATE = REGISTRY.register("eviscerate", () -> new BloodHitParticleType(true, HitParticleType.CENTER_OF_TARGET, HitParticleType.ATTACKER_XY_ROTATION));
 	public static final DeferredHolderShim<ParticleType<?>, HitParticleType> BLADE_RUSH_SKILL = REGISTRY.register("blade_rush", () -> new HitParticleType(true, HitParticleType.RANDOM_WITHIN_BOUNDING_BOX, HitParticleType.ZERO));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> BREATH_FLAME = REGISTRY.register("breath_flame", () -> new SimpleParticleType(true));
 	public static final DeferredHolderShim<ParticleType<?>, SimpleParticleType> FORCE_FIELD = REGISTRY.register("force_field", () -> new SimpleParticleType(true));

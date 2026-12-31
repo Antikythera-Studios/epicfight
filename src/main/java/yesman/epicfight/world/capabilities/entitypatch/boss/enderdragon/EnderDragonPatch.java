@@ -5,6 +5,7 @@ import com.google.common.collect.Maps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -59,6 +60,7 @@ import yesman.epicfight.network.server.SPEntityPairingPacket;
 import yesman.epicfight.registry.entries.EpicFightAttributes;
 import yesman.epicfight.registry.entries.EpicFightItems;
 import yesman.epicfight.registry.entries.EpicFightSkills;
+import yesman.epicfight.skill.Skill;
 import yesman.epicfight.registry.entries.EpicFightSounds;
 import yesman.epicfight.world.capabilities.entitypatch.MobPatch;
 import yesman.epicfight.world.capabilities.entitypatch.boss.BossPatch;
@@ -326,21 +328,19 @@ public class EnderDragonPatch extends MobPatch<EnderDragon> implements InverseKi
 		super.onDeath(damageSource);
 
 		for (Player player : this.contributors.keySet()) {
-			ItemStack skillbook = new ItemStack(EpicFightItems.SKILLBOOK.get());
-			ItemStack modified = SetSkillFunction.builder(EpicFightSkills.DEMOLITION_LEAP.getRegisteredName())
-				.build()
-				.apply(skillbook,
-					new LootContext.Builder(
-						new LootParams.Builder(((ServerPlayer)player).serverLevel())
-							.withParameter(LootContextParams.THIS_ENTITY, this.original)
-							.withParameter(LootContextParams.ORIGIN, player.position())
-							.create(LootContextParamSets.ADVANCEMENT_ENTITY)
-					)
-					.create(Optional.empty())
-				);
+			LootContext lootContext = new LootContext.Builder(
+				new LootParams.Builder(((ServerPlayer)player).serverLevel())
+					.withParameter(LootContextParams.THIS_ENTITY, this.original)
+					.withParameter(LootContextParams.ORIGIN, player.position())
+					.create(LootContextParamSets.ADVANCEMENT_ENTITY)
+			).create(Optional.empty());
 			
-			if (!modified.is(Items.AIR)) {
-				player.addItem(modified);
+			for (Holder<Skill> skill : List.of(EpicFightSkills.DEMOLITION_LEAP, EpicFightSkills.METEOR_SLAM)) {
+				ItemStack skillbook = SetSkillFunction.builder(skill).build().apply(new ItemStack(EpicFightItems.SKILLBOOK.get()), lootContext);
+				
+				if (!skillbook.is(Items.AIR) && !player.addItem(skillbook)) {
+					player.drop(skillbook, false);
+				}
 			}
 		}
 	}

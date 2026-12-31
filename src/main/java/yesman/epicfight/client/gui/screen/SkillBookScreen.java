@@ -76,7 +76,7 @@ public class SkillBookScreen extends Screen {
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.LONGSWORD, new ItemStack(EpicFightItems.IRON_LONGSWORD.get()));
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.DAGGER, new ItemStack(EpicFightItems.IRON_DAGGER.get()));
         WEAPON_CATEGORY_ICONS.put(WeaponCategories.SHIELD, new ItemStack(Items.SHIELD));
-        WEAPON_CATEGORY_ICONS.put(WeaponCategories.BOW, new ItemStack(Items.BOW));
+        WEAPON_CATEGORY_ICONS.put(WeaponCategories.RANGED, new ItemStack(Items.BOW));
 
         ATTRIBUTE_ICONS.put(Attributes.MAX_HEALTH, new TextureInfo(SKILLBOOK_BACKGROUND, 22, 195, 10, 10));
         ATTRIBUTE_ICONS.put(EpicFightAttributes.MAX_STAMINA, new TextureInfo(SKILLBOOK_BACKGROUND, 42, 195, 10, 10));
@@ -191,10 +191,13 @@ public class SkillBookScreen extends Screen {
 
         boolean isUsing = skillContainer.isPresent();
         boolean meetsCondition = this.skill.getPriorSkill() == null || priorSkillContainer.isPresent();
+        boolean canEquip = this.playerpatch != null && this.playerpatch.getPlayerSkills().getSkillContainersFor(this.skill.getCategory()).stream().anyMatch(container -> container.canEquip(this.skill));
         Component tooltip = CommonComponents.EMPTY;
 
         if (!isUsing) {
-            if (meetsCondition) {
+            if (meetsCondition && !canEquip) {
+                tooltip = Component.translatable(GUI_MESSAGE_SKILL_CANNOT_EQUIP);
+            } else if (meetsCondition) {
                 tooltip = Component.translatable(GUI_MESSAGE_SKILL_BOOK_REPLACE, Component.translatable(this.skill.getTranslationKey()).getString());
             } else {
                 tooltip = Component.translatable(GUI_MESSAGE_SKILL_BOOK_MUST_LEARN, Component.translatable(this.skill.getPriorSkill().getTranslationKey()).getString());
@@ -215,7 +218,7 @@ public class SkillBookScreen extends Screen {
 
         if (isUsing) {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_APPLIED;
-        } else if (meetsCondition) {
+        } else if (meetsCondition && canEquip) {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_LEARN;
         } else {
             buttonMessage = GUI_WIDGET_SKILL_BOOK_UNUSABLE;
@@ -240,7 +243,7 @@ public class SkillBookScreen extends Screen {
         this.learnButton = new LearnButton(buttonBuilder);
         this.learnButton.setTooltip(Tooltip.create(tooltip, null));
 
-        if (isUsing || !meetsCondition || this.playerpatch == null) {
+        if (isUsing || !meetsCondition || !canEquip || this.playerpatch == null) {
             this.learnButton.active = false;
         }
 

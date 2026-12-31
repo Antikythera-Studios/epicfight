@@ -7,8 +7,8 @@
 			"scale": [1.875, 1.875, 0.85]
 		},
 		"thirdperson_lefthand": {
-			"rotation": [0, 90, -55],
-			"translation": [0, 13.25, -1.75],
+			"rotation": [20, 90, -55],
+			"translation": [0, 11.5, 2.5],
 			"scale": [1.875, 1.875, 0.85]
 		},
 		"firstperson_righthand": {

@@ -110,6 +110,11 @@ public class EpicFightDamageSource extends DamageSource {
 		return initialPosition;
 	}
 	
+	@Override
+	public Vec3 getSourcePosition() {
+		return this.initialPosition != null ? this.initialPosition : super.getSourcePosition();
+	}
+	
 	public void setChargeWeapon(boolean chargeWeapon) {
 		this.chargeWeapon = chargeWeapon;
 	}

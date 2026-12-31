@@ -1,6 +1,4 @@
 package yesman.epicfight.api.client.input;
-import net.minecraft.client.Minecraft;
-
 import net.minecraft.client.player.Input;
 import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +16,14 @@ public record PlayerInputState(
         boolean jumping,
         boolean sneaking
 ) {
-    public static PlayerInputState fromVanillaInput(Input input) {
+    private static final PlayerInputState NO_INPUT = new PlayerInputState(0.0F, 0.0F, false, false, false, false, false, false);
+
+    /// Reads the vanilla [Input]. A missing one, as on the camera player of replay mods, counts as no input.
+    public static PlayerInputState fromVanillaInput(@Nullable Input input) {
+        if (input == null) {
+            return NO_INPUT;
+        }
+
         return new PlayerInputState(
                 input.leftImpulse, input.forwardImpulse,
                 input.up, input.down,

@@ -511,5 +511,15 @@
 	"datapack_edit.mob_patch.combat_behavior.animation.tooltip": "Defines an attack animation",
 	"epicfight.messages.test_version_warning_line1": "Epic Fight is testing version.",
 	"epicfight.messages.test_version_warning_line2": "(%s)",
-	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off."
+	"epicfight.messages.shader_transform_fail": "Failed to create shader %s. Automatically switches animation shader mode off.",
+
+	"gui.epicfight.tooltip.settings.ui.health_bar": "A quale entità dovrebbe essere mostrata la barra della salute?\n\nFerito: entità che hanno meno di salute completa.\nObiettivo: il bersaglio corrente del giocatore.\nNessuno: disabilita la barra di salute.",
+	"gui.epicfight.widget.settings.ui.target_indicator": "Mostra L'indicatore Bersaglio",
+	"gui.epicfight.tooltip.settings.ui.target_indicator": "Attiva/Disattiva L'indicatore del bersaglio",
+	"gui.epicfight.widget.settings.model.export_armor_models": "Esporta Modelli Armatura",
+	"gui.epicfight.tooltip.settings.model.export_armor_models": "Esporta tutti i modelli di armatura personalizzati come pacchetto di risorse",
+	"gui.epicfight.widget.settings.controls.holding_threshold": "Contatore Per Lunga Premuta",
+	"gui.epicfight.tooltip.settings.controls.holding_threshold": "Determina quanti ticks ci vorranno per riconoscerli come una Lunga Premuta. Usato per armi innate e abilità per schivare",
+	"gui.epicfight.widget.settings.controls.auto_perspective_swithing": "Cambio Automatico Della Telecamera",
+	"gui.epicfight.tooltip.settings.controls.auto_perspective_swithing": "Scambia automaticamente da prima persona a terza persona quando stai scambiando da modalità Combattimento a Minatore"
 }

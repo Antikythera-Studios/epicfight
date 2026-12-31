@@ -116,25 +116,13 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 	}
 	
 	@Override
-	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-		int outlineColor = this.isFocused() ? -1 : this.isActive() ? -6250336 : -12566463;
-		
-		guiGraphics.fill(this._getX() - 1, this._getY() - 1, this._getX() + this.width + 1, this._getY() + this.height + 1, outlineColor);
-		guiGraphics.fill(this._getX(), this._getY(), this._getX() + this.width, this._getY() + this.height, -16777216);
+	public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		EditorTextures.field(guiGraphics, this._getX(), this._getY(), this.width, this.height, this.isActive(), this.isFocused());
 		
 		String correctedString = StringUtil.isNullOrEmpty(this.itemDisplayName) ? "" : this.font.plainSubstrByWidth(this.itemDisplayName, this.width - 16);
 		guiGraphics.drawString(this.font, correctedString, this._getX() + 4, this._getY() + this.height / 2 - this.font.lineHeight / 2 + 1, 16777215, false);
 		
-		RenderSystem.enableBlend();
-		
-		if (!this.isActive()) {
-			RenderSystem.setShaderColor(0.3F, 0.3F, 0.3F, 1.0F);
-		}
-		
-		guiGraphics.blit(POPUP_ICON, this._getX() + this.width - this.height, this._getY(), 0, 0.0F, 0.0F, this.height, this.height, this.height, this.height);
-		
-		RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-		RenderSystem.disableBlend();
+		EditorTextures.magnifier(guiGraphics, this._getX() + this.width - 12, this._getY() + this.height / 2 - 4, this.isActive());
 	}
 	
 	@Override
@@ -196,7 +184,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 		public void onClick(double x, double y) {
 			if (this.clickedPopupButton(x, y)) {
 				if (this.armature == null || this.armature.get() == null || this.mesh == null || this.mesh.get() == null) {
-					Minecraft.getInstance().setScreen(new MessageScreen<>("", "Define model and armature first.", this.owner, (button2) -> Minecraft.getInstance().setScreen(this.owner), 180, 60));
+					Minecraft.getInstance().setScreen(MessageScreen.error("datapack_edit.error.model_undefined_title", EditorException.of("model_undefined"), this.owner, (button2) -> Minecraft.getInstance().setScreen(this.owner)));
 				} else {
 					Minecraft.getInstance().setScreen(new SelectAnimationScreen(this.owner, this::_setValue, this::_setValue, this.getFilter(), this.armature, this.mesh));
 				}
@@ -224,6 +212,7 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 				
 				WeaponTypeReloadListener.entries().forEach((entry) -> map.put(entry.getValue(), entry.getKey()));
 				DatapackEditScreen.getSerializableWeaponTypes().forEach((entry) -> map.put(entry.getValue(), entry.getKey()));
+				DatapackEditScreen.getCurrentScreen().getUserWeaponTypes().forEach((name, provider) -> map.put(provider, name));
 				
 				return ParseUtil.nullParam(map.get(builder));
 			}, responder);
@@ -359,6 +348,62 @@ public abstract class PopupBox<T> extends AbstractWidget implements DataBindingC
 				RenderEngine.getInstance().getRendererEntries().forEach((rl) -> set.add(Pair.of(rl, rl)));
 				
 				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Renderer", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+			}
+		}
+	}
+	
+	public static class InnateSkillPopupBox extends PopupBox<ResourceLocation> {
+		public InnateSkillPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, ResourceLocation>> responder) {
+			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, ParseUtil::nullParam, responder);
+		}
+		
+		@Override
+		public void onClick(double x, double y) {
+			if (this.clickedPopupButton(x, y)) {
+				Set<Pair<ResourceLocation, ResourceLocation>> set = Sets.newHashSet();
+				DatapackEditScreen.getCurrentScreen().getInnateSkills().forEach((rl) -> set.add(Pair.of(rl, rl)));
+				
+				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Skill", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()));
+			}
+		}
+	}
+	
+	/// Shows the chosen icon on the left side of the box.
+	public static class SkillIconPopupBox extends PopupBox<ResourceLocation> {
+		public static final int PREVIEW_WIDTH = 20;
+		
+		private static final int ICON_SIZE = 16;
+		
+		public SkillIconPopupBox(Screen owner, Font font, int x1, int x2, int y1, int y2, HorizontalSizing horizontal, VerticalSizing vertical, Component title, Consumer<Pair<String, ResourceLocation>> responder) {
+			super(owner, font, x1, x2, y1, y2, horizontal, vertical, title, ParseUtil::nullParam, responder);
+		}
+		
+		private static void renderIcon(GuiGraphics guiGraphics, ResourceLocation icon, int x, int y) {
+			RenderSystem.enableBlend();
+			guiGraphics.blit(DatapackEditScreen.getCurrentScreen().getSkillIconTexture(icon), x, y, ICON_SIZE, ICON_SIZE, 0, 0, 1, 1, 1, 1);
+		}
+		
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+			super.renderWidget(guiGraphics, mouseX, mouseY, partialTicks);
+			
+			if (this.item != null) {
+				renderIcon(guiGraphics, this.item, this._getX() - PREVIEW_WIDTH, this._getY() + (this.height - ICON_SIZE) / 2);
+			}
+		}
+		
+		@Override
+		public void onClick(double x, double y) {
+			if (this.clickedPopupButton(x, y)) {
+				Set<Pair<ResourceLocation, ResourceLocation>> set = Sets.newHashSet();
+				DatapackEditScreen.getCurrentScreen().getSkillIcons().forEach((rl) -> set.add(Pair.of(rl, rl)));
+				
+				Minecraft.getInstance().setScreen(new SelectFromRegistryScreen<>(this.owner, set, "Icon", (name, item) -> this._setValue(item), (name, item) -> this._setValue(item), (c) -> {}, this.getFilter()) {
+					@Override
+					protected void renderIcon(GuiGraphics guiGraphics, ResourceLocation item, int x, int y) {
+						SkillIconPopupBox.renderIcon(guiGraphics, item, x, y);
+					}
+				});
 			}
 		}
 	}

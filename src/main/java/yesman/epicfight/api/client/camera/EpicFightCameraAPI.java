@@ -84,6 +84,10 @@ public final class EpicFightCameraAPI {
     private int zoomTick = 0;
     private int zoomOutDelay = 0;
 
+    // Scale of the horizontal camera location, 0 while holding an item that centers the camera
+    private float horizontalOffsetO = 1.0F;
+    private float horizontalOffset = 1.0F;
+
     // Camera rotations for TPS mode and lock-on
     private float cameraXRotO;
     private float cameraXRot;
@@ -276,6 +280,15 @@ public final class EpicFightCameraAPI {
 
         boolean newlyFoundFocusingEntity = false;
 
+        if (flag && this.focusingEntity != null) {
+            LivingEntity rider = this.getLockOnTarget(this.focusingEntity);
+
+            if (rider != this.focusingEntity) {
+                this.setFocusingEntity(rider);
+                newlyFoundFocusingEntity = true;
+            }
+        }
+
         // Search a next target when trying to lock there is no focusing entity
         if (flag && this.focusingEntity == null) {
             newlyFoundFocusingEntity = this.setNextLockOnTarget(0, false, false);
@@ -367,6 +380,7 @@ public final class EpicFightCameraAPI {
             .filter(entity ->
                 this.predicateFocusableEntity(entity) &&
                 !entity.is(this.focusingEntity) &&
+                this.getLockOnTarget((LivingEntity)entity) == entity &&
                 MathUtils.canBeSeen(entity, this.minecraft.player, lockOnRange) &&
                 (
                     frustum == null || // No frustum captured yet — skip frustum culling, rely on distance + canBeSeen
@@ -449,7 +463,7 @@ public final class EpicFightCameraAPI {
 
         Vec3 fromEyeToDest = this.crosshairHitResult.getLocation().subtract(this.minecraft.player.getEyePosition());
         float xRot = (float)MathUtils.getXRotOfVector(fromEyeToDest);
-        float yRot = (float)MathUtils.getYRotOfVector(fromEyeToDest);
+        float yRot = this.getYRotToward(fromEyeToDest);
 
         this.minecraft.player.setXRot(xRot);
         this.minecraft.player.setYRot(yRot);
@@ -472,6 +486,11 @@ public final class EpicFightCameraAPI {
                 )
             );
         }
+    }
+
+    /// Returns the y rotation toward the crosshair's destination, or the camera's when it looks almost straight up or down
+    private float getYRotToward(Vec3 toDestination) {
+        return Math.abs(this.cameraXRot) > 80.0F ? this.cameraYRot : (float)MathUtils.getYRotOfVector(toDestination);
     }
 
     /// Returns a rotated movement vector for @param relative, scaled by @param magnitude
@@ -571,7 +590,19 @@ public final class EpicFightCameraAPI {
             }
         }
 
+        this.horizontalOffsetO = this.horizontalOffset;
+        this.horizontalOffset = Mth.approach(this.horizontalOffset, this.isHoldingCenteredCameraItem() ? 0.0F : 1.0F, 0.2F);
+
         if (this.quickShiftDelay > 0) --this.quickShiftDelay;
+    }
+
+    private boolean isHoldingCenteredCameraItem() {
+        LocalPlayer player = this.minecraft.player;
+
+        return player != null && (
+            ClientConfig.centeredCameraItems.contains(player.getMainHandItem().getItem()) ||
+            player.isUsingItem() && ClientConfig.centeredCameraItems.contains(player.getUseItem().getItem())
+        );
     }
 
     /// An update task that is conducted after the client tick ends, where all the player states are updated
@@ -629,12 +660,18 @@ public final class EpicFightCameraAPI {
         if (entityHitResult != null) {
             this.crosshairHitResult = entityHitResult;
 
-            if (!entityHitResult.getEntity().is(this.focusingEntity)) {
-                if (entityHitResult.getEntity() instanceof LivingEntity livingentity) {
-                    if (!(entityHitResult.getEntity() instanceof ArmorStand) && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
+            Entity hitEntity = entityHitResult.getEntity();
+
+            if (this.lockingOnTarget && hitEntity instanceof LivingEntity livingentity) {
+                hitEntity = this.getLockOnTarget(livingentity);
+            }
+
+            if (!hitEntity.is(this.focusingEntity)) {
+                if (hitEntity instanceof LivingEntity livingentity) {
+                    if (!(hitEntity instanceof ArmorStand) && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
                         this.setFocusingEntity(livingentity);
                     }
-                } else if (entityHitResult.getEntity() instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
+                } else if (hitEntity instanceof net.minecraft.world.entity.boss.EnderDragonPart enderDragonPart) {
                     Entity parent = enderDragonPart.parentMob;
 
                     if (parent instanceof LivingEntity parentLivingEntity && (!this.lockingOnTarget || InputManager.isActionActive(EpicFightInputAction.LOCK_ON_SHIFT_FREELY))) {
@@ -796,7 +833,7 @@ public final class EpicFightCameraAPI {
 
                         toHitResult = toHitResult.subtract(localPlayer.getEyePosition());
                         desiredXRot = (float)MathUtils.getXRotOfVector(toHitResult);
-                        desiredYRot = shouldCoupling ? (Math.abs(this.cameraXRot) > 80.0F ? this.cameraYRot : (float)MathUtils.getYRotOfVector(toHitResult)) : this.cameraYRot;
+                        desiredYRot = shouldCoupling ? this.getYRotToward(toHitResult) : this.cameraYRot;
                     }
                 } else {
                     desiredXRot = 0.0F;
@@ -855,7 +892,7 @@ public final class EpicFightCameraAPI {
                 Mth.lerp(partialTick, camera.getEntity().zo, camera.getEntity().getZ())
             );
 
-            Vec3f relocation = new Vec3f(ClientConfig.cameraHorizontalLocation * 0.2F, ClientConfig.cameraVerticalLocation * 0.2F, 0.0F);
+            Vec3f relocation = new Vec3f(ClientConfig.cameraHorizontalLocation * 0.2F * Mth.lerp(partialTick, this.horizontalOffsetO, this.horizontalOffset), ClientConfig.cameraVerticalLocation * 0.2F, 0.0F);
             OpenMatrix4f.transform3v(OpenMatrix4f.createRotatorDeg(-yRot, Vec3f.Y_AXIS), relocation, relocation);
             double cameraZoom = ClientConfig.cameraZoom * 0.5D - (partialZoomTick * 0.1D);
             double hitDistance = 1.0D;
@@ -1060,6 +1097,19 @@ public final class EpicFightCameraAPI {
 
     private boolean predicateFocusableEntity(Entity entity) {
         return entity instanceof LivingEntity livingEntity && !entity.isSpectator() && entity.isPickable() && entity.isAlive() && !entity.is(this.minecraft.player) && this.minecraft.player.canAttack(livingEntity);
+    }
+
+    /// Returns the top rider of the entity when [ClientConfig#lockOnRider] is turned on, or the entity itself
+    private LivingEntity getLockOnTarget(LivingEntity entity) {
+        if (ClientConfig.lockOnRider) {
+            for (Entity passenger : entity.getPassengers()) {
+                if (this.predicateFocusableEntity(passenger) && !passenger.isInvisibleTo(this.minecraft.player)) {
+                    return this.getLockOnTarget((LivingEntity)passenger);
+                }
+            }
+        }
+
+        return entity;
     }
 
     private CoupleTPSCamera predicateCouplingPlayer() {

@@ -73,7 +73,7 @@ public class LiechtenauerSkill extends WeaponInnateSkill {
                     Vec3 sourceLocation = damageSource.getSourcePosition();
 
                     if (sourceLocation != null) {
-                        Vec3 viewVector = skillContainer.getExecutor().getOriginal().getViewVector(1.0F);
+                        Vec3 viewVector = Vec3.directionFromRotation(0.0F, skillContainer.getExecutor().getOriginal().getViewYRot(1.0F));
                         Vec3 toSourceLocation = sourceLocation.subtract(skillContainer.getExecutor().getOriginal().position()).normalize();
 
                         if (toSourceLocation.dot(viewVector) > 0.0D) {
@@ -161,13 +161,9 @@ public class LiechtenauerSkill extends WeaponInnateSkill {
 
     @Override
     public boolean canExecute(SkillContainer container) {
-        if (container.getExecutor().isLogicalClient()) {
-            return super.canExecute(container);
-        } else {
-            InteractionHand hand = container.getExecutor().getPrimaryHand();
-            ItemStack itemstack = container.getExecutor().getOriginal().getItemInHand(hand);
-            return EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this && container.getExecutor().getOriginal().getVehicle() == null;
-        }
+        InteractionHand hand = container.getExecutor().getPrimaryHand();
+        ItemStack itemstack = container.getExecutor().getOriginal().getItemInHand(hand);
+        return EpicFightCapabilities.getItemStackCapability(itemstack).getInnateSkill(container.getExecutor(), itemstack) == this && container.getExecutor().getOriginal().getVehicle() == null;
     }
 
     @Override
