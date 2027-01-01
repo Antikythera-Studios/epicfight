@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Additions
 - The player in battle mode now fades when the camera is close with Shoulder Surfing, like the vanilla player (#2285).
+### Fixes
+- Fixed worn-layer render-type probing interrupting third-party render layers (such as Accessories) with `TypeProbe$Enough` and leaving offscreen capture or renderer state unrestored (#2637).
 
 ## [21.18.0] - 2026-12-24
 ### Additions

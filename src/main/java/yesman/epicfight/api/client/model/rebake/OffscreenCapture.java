@@ -17,46 +17,106 @@ public final class OffscreenCapture {
 	private OffscreenCapture() {
 	}
 
-	@Nullable
-	private static Redirect active;
+	private static final ThreadLocal<Redirect> ACTIVE = new ThreadLocal<> ();
 
 	public static boolean isActive() {
-		return active != null;
+		return ACTIVE.get() != null;
 	}
 
 	@Nullable
 	public static MultiBufferSource.BufferSource redirect() {
-		return active;
+		return ACTIVE.get();
 	}
 
 	@Nullable
 	private static RenderBuffers captureBuffers;
 
 	public static Scope begin(MultiBufferSource buffers) {
-		Redirect previous = active;
-		active = new Redirect(buffers);
-
 		Minecraft minecraft = Minecraft.getInstance();
-		LevelRenderer levelRenderer = minecraft.levelRenderer;
+		LevelRenderer levelRenderer = minecraft != null ? minecraft.levelRenderer : null;
 
-		if (captureBuffers == null) {
-			captureBuffers = new RenderBuffers(1);
+		AccessorRenderBuffersHolder.OfMinecraft client =
+			minecraft instanceof AccessorRenderBuffersHolder.OfMinecraft holder ? holder : null;
+		AccessorRenderBuffersHolder.OfLevelRenderer level =
+			levelRenderer instanceof AccessorRenderBuffersHolder.OfLevelRenderer holder ? holder : null;
+
+		RenderBuffers capture = null;
+
+		if (client != null || level != null) {
+			if (captureBuffers == null) {
+				captureBuffers = new RenderBuffers(1);
+			}
+
+			capture = captureBuffers;
 		}
 
-		AccessorRenderBuffersHolder.OfMinecraft client = (AccessorRenderBuffersHolder.OfMinecraft) minecraft;
-		AccessorRenderBuffersHolder.OfLevelRenderer level =
-			(AccessorRenderBuffersHolder.OfLevelRenderer) levelRenderer;
-		RenderBuffers savedClient = client.epicfight$getRenderBuffers();
-		RenderBuffers savedLevel = level.epicfight$getRenderBuffers();
+		RenderBuffers savedClient = client != null ? client.epicfight$getRenderBuffers() : null;
+		RenderBuffers savedLevel = level != null ? level.epicfight$getRenderBuffers() : null;
+		Redirect previous = ACTIVE.get();
+		Redirect redirect = new Redirect(buffers);
 
-		client.epicfight$setRenderBuffers(captureBuffers);
-		level.epicfight$setRenderBuffers(captureBuffers);
+		boolean clientSwapped = false;
+		boolean levelSwapped = false;
 
-		return () -> {
-			client.epicfight$setRenderBuffers(savedClient);
-			level.epicfight$setRenderBuffers(savedLevel);
-			active = previous;
+		try {
+			if (client != null) {
+				client.epicfight$setRenderBuffers(capture);
+				clientSwapped = true;
+			}
+
+			if (level != null) {
+				level.epicfight$setRenderBuffers(capture);
+				levelSwapped = true;
+			}
+
+			ACTIVE.set(redirect);
+		} catch (Throwable t) {
+			if (levelSwapped) {
+				level.epicfight$setRenderBuffers(savedLevel);
+			}
+
+			if (clientSwapped) {
+				client.epicfight$setRenderBuffers(savedClient);
+			}
+
+			restoreActive(previous);
+			throw t;
+		}
+
+		return new Scope() {
+			private boolean closed;
+
+			@Override
+			public void close() {
+				if (this.closed) {
+					return;
+				}
+
+				this.closed = true;
+
+				try {
+					if (client != null) {
+						client.epicfight$setRenderBuffers(savedClient);
+					}
+				} finally {
+					try {
+						if (level != null) {
+							level.epicfight$setRenderBuffers(savedLevel);
+						}
+					} finally {
+						restoreActive(previous);
+					}
+				}
+			}
 		};
+	}
+
+	private static void restoreActive(@Nullable Redirect previous) {
+		if (previous == null) {
+			ACTIVE.remove();
+		} else {
+			ACTIVE.set(previous);
+		}
 	}
 
 	public interface Scope extends AutoCloseable {
@@ -78,6 +138,10 @@ public final class OffscreenCapture {
 		@Override
 		public VertexConsumer getBuffer(RenderType renderType) {
 			return this.buffers.getBuffer(renderType);
+		}
+
+		@Override
+		public void endLastBatch() {
 		}
 
 		@Override

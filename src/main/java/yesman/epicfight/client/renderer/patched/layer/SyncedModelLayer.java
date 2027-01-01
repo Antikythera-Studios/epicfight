@@ -67,31 +67,34 @@ public class SyncedModelLayer<E extends LivingEntity, T extends LivingEntityPatc
 			}
 
 			poseStack.pushPose();
-			pullForward(poseStack);
 
-			for (int i = 0; i < worn.size(); i++) {
-				WornRebaker.Baked pass = worn.get(i);
-				pass.mesh().initialize();
-				pass.mesh().draw(poseStack, buffer, now.get(i), packedLight,
-					1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY,
-					entitypatch.getArmature(), poses);
+			try {
+				pullForward(poseStack);
+
+				for (int i = 0; i < worn.size(); i++) {
+					WornRebaker.Baked pass = worn.get(i);
+					pass.mesh().initialize();
+					pass.mesh().draw(poseStack, buffer, now.get(i), packedLight,
+						1.0F, 1.0F, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY,
+						entitypatch.getArmature(), poses);
+				}
+			} finally {
+				poseStack.popPose();
 			}
-
-			poseStack.popPose();
 
 			return;
 		}
 
 		poseStack.pushPose();
-		pullForward(poseStack);
-		VanillaPoseSync.pushPartSpace(poseStack);
 
 		try {
+			pullForward(poseStack);
+			VanillaPoseSync.pushPartSpace(poseStack);
 			vanillaLayer.render(poseStack, buffer, packedLight, entityliving, 0.0F, 0.0F, partialTicks, bob, yRot, xRot);
 		} catch (Exception e) {
 			EpicFightMod.LOGGER.debug("A render layer failed to draw: {}", e.toString());
+		} finally {
+			poseStack.popPose();
 		}
-
-		poseStack.popPose();
 	}
 }
