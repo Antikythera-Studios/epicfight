@@ -61,6 +61,8 @@ public final class EpicFightEventHooks {
         public static final CancelableEventHook<TickPlayerEpicFightModeEvent> TICK_EPICFIGHT_MODE = CancelableEventHook.createCancelableEventHook();
         public static final EventHook<TogglePlayerModeEvent> TOGGLE_MODE = CancelableEventHook.createCancelableEventHook();
         public static final EventHook<StartUsingItemEvent> USE_ITEM = EventHook.createEventHook();
+        public static final EventHook<InitiateSkillEvent> SKILL_ON_INITIATE = EventHook.createEventHook();
+        public static final EventHook<SkillRemoveEvent> SKILL_ON_REMOVED = EventHook.createEventHook();
 
         private Player() {}
     }

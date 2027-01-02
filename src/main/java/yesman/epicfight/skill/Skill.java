@@ -26,8 +26,10 @@ import yesman.epicfight.api.animation.types.EntityState;
 import yesman.epicfight.api.event.EntityEventListener;
 import yesman.epicfight.api.event.EpicFightEventHooks;
 import yesman.epicfight.api.event.IdentifierProvider;
+import yesman.epicfight.api.event.types.player.InitiateSkillEvent;
 import yesman.epicfight.api.event.types.player.SkillCancelEvent;
 import yesman.epicfight.api.event.types.player.SkillCastEvent;
+import yesman.epicfight.api.event.types.player.SkillRemoveEvent;
 import yesman.epicfight.api.utils.side.ClientOnly;
 import yesman.epicfight.client.events.engine.ControlEngine;
 import yesman.epicfight.client.gui.BattleModeGui;
@@ -258,6 +260,16 @@ public abstract class Skill implements IdentifierProvider {
 		}
 
 		this.onInitiate(container);
+
+        InitiateSkillEvent skillInitiateEvent = new InitiateSkillEvent(
+                container.getExecutor(),
+                container.getSkill() ,
+                container
+        );
+
+        EpicFightEventHooks.Player.SKILL_ON_INITIATE.postWithListener(skillInitiateEvent, eventListener);
+
+
 	}
 
 	/// Kept so addons made for older versions still work, new ones use [#onInitiate(SkillContainer, EntityEventListener)].
@@ -278,6 +290,13 @@ public abstract class Skill implements IdentifierProvider {
         // Removes all components created by this skill
         container.getExecutor().getEventListener().removeListenersBelongTo(this);
         container.getExecutor().getEntityDecorations().removeAll(this);
+
+        SkillRemoveEvent skillRemovedEvent = new SkillRemoveEvent(
+                container.getExecutor(),
+                container.getSkill()
+        );
+
+        EpicFightEventHooks.Player.SKILL_ON_REMOVED.post(skillRemovedEvent);
     }
 
 	/// Initiates the skill for local and remote players.
